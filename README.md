@@ -28,7 +28,8 @@ Modules the integration doesn't know yet are not created as devices; they are li
 - control without command variables: wall buttons can be pressed from Home Assistant, and relays,
   dimmer outputs and indicator LEDs are controlled through the front buttons of their modules or
   by writing the outputs themselves
-- Home Assistant entities for lights, switches, buttons, binary sensors, sensors, and numbers
+- Home Assistant entities for lights, switches, buttons, binary sensors, sensors, numbers, times
+  and dates
 - the program's other published variables (flags, setpoints, commands) as entities you enable
   when you need them
 - grouped/block polling by default, with automatic fallback to one-by-one reads on grouped-read errors
@@ -200,6 +201,9 @@ entities belong to a device that stands for the PLC itself and is named by its t
 | --- | --- |
 | `BOOL` in the program's memory (`R`) | switch: on writes 1, off writes 0 |
 | a number in the program's memory (integer types, `REAL`, `LREAL`) | number: shows the value and sets it |
+| `TIME` in the program's memory | two entities: a number (a duration in seconds) and a time (a time of day) |
+| `TOD`, `DATE`, `DT` in the program's memory | time, date, date and time: shows the value and sets it |
+| `STRING` | sensor: shows the text |
 | published for reading only (`PUB_OUT`), or outside the program's memory | binary sensor or sensor |
 
 They are created **disabled**: nothing tells a command from a status flag, and a program can
@@ -207,8 +211,14 @@ publish hundreds of variables. Enable the ones you need on the device's page; on
 read. This is also how a program without `_ON` / `_OFF` variables is controlled: enable the
 variables it takes its commands from. Home Assistant writes the value as it is, and what happens
 next is up to the program; a command the program clears itself shows as off again a moment later.
-An entity you never enabled goes away when the program stops publishing its variable. Time, date
-and text variables get no entity.
+An entity you never enabled goes away when the program stops publishing its variable.
+
+**A `TIME` variable has two entities**, because nothing in the PLC tells whether it is a duration
+(a run-on time) or a time of day (a schedule): `NAME (duration)` and `NAME (time of day)`. Enable
+the one that fits. The time of day is not available while the variable holds 24 hours or more.
+A date and time is the PLC's local time and is taken as a time of Home Assistant's time zone.
+Texts are read in the Central European code page (Windows-1250); a `STRING` longer than 239
+characters gets no entity.
 
 Without a map, setup can still continue: the integration reads the I/O configuration compiled into
 the PLC program (which module sits where in the PLC's memory) and creates an entity for every input

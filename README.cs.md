@@ -184,6 +184,9 @@ proměnné. Patří k zařízení, které představuje samotné PLC a jmenuje se
 | --- | --- |
 | `BOOL` v paměti programu (`R`) | spínač: zapnutí zapíše 1, vypnutí 0 |
 | číslo v paměti programu (celočíselné typy, `REAL`, `LREAL`) | číslo: zobrazuje hodnotu a umožňuje ji nastavit |
+| `TIME` v paměti programu | dvě entity: číslo (doba trvání v sekundách) a čas (čas dne) |
+| `TOD`, `DATE`, `DT` v paměti programu | čas, datum, datum a čas: zobrazuje hodnotu a umožňuje ji nastavit |
+| `STRING` | senzor: zobrazuje text |
 | zveřejněná jen pro čtení (`PUB_OUT`) nebo mimo paměť programu | binární senzor nebo senzor |
 
 Tyto entity vznikají **zakázané**: povel se od stavového příznaku rozeznat nedá a program může
@@ -192,7 +195,13 @@ integrace začne číst. Stejně se ovládá i program, který nemá proměnné 
 proměnné, přes které přijímá povely. Home Assistant zapíše hodnotu tak, jak je, a co s ní program
 udělá, záleží na programu. Povel, který si program sám vynuluje, se za okamžik zase zobrazí jako
 vypnutý. Entita, kterou jste nikdy nepovolili, zmizí, jakmile program její proměnnou přestane
-zveřejňovat. Proměnné typu čas, datum a text entity nemají.
+zveřejňovat.
+
+**Proměnná typu `TIME` má dvě entity**, protože v PLC není nikde uvedeno, jestli jde o dobu trvání
+(třeba doběh) nebo o čas dne (třeba časový program): `NÁZEV (duration)` a `NÁZEV (time of day)`.
+Povolte tu, která odpovídá. Čas dne není dostupný, dokud je v proměnné 24 hodin nebo víc. Datum
+a čas je místní čas PLC a integrace ho bere jako čas v časovém pásmu Home Assistanta. Texty se
+čtou ve středoevropské znakové sadě (Windows-1250). `STRING` delší než 239 znaků entitu nemá.
 
 Nastavení může pokračovat i bez mapy. Integrace pak přečte konfiguraci I/O, která je součástí
 programu PLC (který modul leží kde v paměti PLC), a vytvoří entitu pro každý vstup a výstup

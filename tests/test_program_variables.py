@@ -154,6 +154,26 @@ LastAlarmText R B 500 STRING[20] PUB_INOUT
     }
 
 
+def test_time_date_and_text_lines_as_the_vendors_tool_writes_them():
+    """Type names, storage letters and sizes of a .pub built by the PLC's own tool."""
+    entries = parse_pub_text(
+        """
+v_time R L 15 TIME PUB_INOUT
+v_tod R L 23 TOD PUB_INOUT
+v_date R D 27 DATE PUB_INOUT
+v_dt R D 35 DT PUB_INOUT
+v_str R B 43 STRING[20] PUB_INOUT
+v_str_default R B 64 STRING[80] PUB_INOUT
+v_lreal R D 145 LREAL PUB_INOUT
+e_tod R L 153 TOD PUB_INOUT
+"""
+    )
+    # each variable ends where the next one starts
+    assert [(e.address, e.byte_size) for e in entries] == [
+        (15, 4), (23, 4), (27, 8), (35, 8), (43, 21), (64, 81), (145, 8), (153, 4)
+    ]
+
+
 def test_variables_keep_their_entities_when_the_modules_are_the_programs():
     """An entry set up without a map and given one later: the same variables."""
     pub = HALL_LAMP + "HeatingSetpoint R F 200 REAL PUB_INOUT\n"
