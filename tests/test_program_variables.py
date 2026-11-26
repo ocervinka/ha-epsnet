@@ -101,17 +101,57 @@ SpareAnalog X F 904 REAL PUB_INOUT
     assert all(not spec.enabled_by_default for spec in variables.values())
 
 
-def test_types_that_are_not_one_plain_value_and_far_addresses_are_left_out():
+def test_far_addresses_and_texts_too_long_for_one_read_are_left_out():
     catalog = _catalog(
         """
-StairsDelay R L 400 TIME PUB_INOUT
-LastAlarmText R B 500 STRING PUB_OUT
+LongText R B 500 STRING[255] PUB_OUT
 FarFlag R B 70000 .0 BOOL PUB_INOUT
 LastWord R W 65535 UINT PUB_INOUT
 LastByte R B 65535 USINT PUB_INOUT
 """
     )
     assert set(_variables(catalog)) == {"LastByte"}
+
+
+def test_time_date_and_text_variables():
+    catalog = _catalog(
+        """
+StairsDelay R L 400 TIME PUB_INOUT
+PumpRunTime R L 404 TIME PUB_OUT
+WakeUp R L 408 TOD PUB_INOUT
+FilterChanged R D 416 DATE PUB_INOUT
+LastAlarm R D 424 DT PUB_INOUT
+BootTime R D 432 DT PUB_OUT
+LastAlarmText R B 500 STRING[20] PUB_INOUT
+"""
+    )
+    shown = {
+        spec.key: (spec.name, spec.platform, spec.set_value_name, spec.variable_kind)
+        for spec in catalog.entities
+        if spec.variable
+    }
+    assert shown == {
+        # nothing tells a duration from a time of day: one entity of each
+        "var:StairsDelay#duration": ("StairsDelay (duration)", "number", "StairsDelay", "duration"),
+        "var:StairsDelay#time": ("StairsDelay (time of day)", "time", "StairsDelay", "time_of_day"),
+        "var:PumpRunTime#duration": ("PumpRunTime (duration)", "sensor", None, "duration"),
+        "var:PumpRunTime#time": ("PumpRunTime (time of day)", "sensor", None, "time_of_day"),
+        "var:WakeUp": ("WakeUp", "time", "WakeUp", "time_of_day"),
+        "var:FilterChanged": ("FilterChanged", "date", "FilterChanged", "date"),
+        "var:LastAlarm": ("LastAlarm", "datetime", "LastAlarm", "date_time"),
+        "var:BootTime": ("BootTime", "sensor", None, "date_time"),
+        # a text is only shown
+        "var:LastAlarmText": ("LastAlarmText", "sensor", None, "text"),
+    }
+    assert all(
+        not spec.enabled_by_default and spec.device_key == PROGRAM_VARIABLES_DEVICE_KEY
+        for spec in catalog.entities
+        if spec.variable
+    )
+    # both entities of a TIME variable read the one variable
+    assert {s.state_name for s in catalog.entities if s.key.startswith("var:StairsDelay")} == {
+        "StairsDelay"
+    }
 
 
 def test_variables_keep_their_entities_when_the_modules_are_the_programs():

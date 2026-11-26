@@ -1108,6 +1108,109 @@ async def test_an_enabled_program_variable_is_read_and_written(
         await hass.config_entries.async_unload(entry.entry_id)
 
 
+TIME_DATE_TEXT_VARIABLES = FREE_NAMES + """
+StairsDelay R L 400 TIME PUB_INOUT
+WakeUp R L 404 TIME PUB_INOUT
+PumpRunTime R L 408 TIME PUB_OUT
+FilterChanged R D 416 DATE PUB_INOUT
+LastAlarm R D 424 DT PUB_INOUT
+LastAlarmText R B 500 STRING[20] PUB_INOUT
+"""
+
+
+async def test_time_date_and_text_variables_are_shown_and_set(
+    hass: HomeAssistant, tmp_path
+) -> None:
+    """A TIME variable is a duration and a time of day; the user enables one."""
+    await hass.config.async_set_time_zone("Europe/Prague")
+    values = {
+        "StairsDelay": 90_500,  # milliseconds
+        "WakeUp": 6 * 3_600_000 + 30 * 60_000,
+        "PumpRunTime": 86_400_000,  # 24 hours: no time of day
+        "FilterChanged": 1431302400.0,  # seconds since 1970, the PLC's local time
+        "LastAlarm": 1795348017.0,
+        "LastAlarmText": "Chyba čidla",
+    }
+
+    async def _get_values(entries, *_a, **_k):
+        return {e.name: values.get(e.name, 0) for e in entries}
+
+    set_value = AsyncMock()
+    with _patch_plc_with_a_program_layout(), patch(f"{_CLIENT}.set_value", set_value), patch(
+        f"{_CLIENT}.get_values", AsyncMock(side_effect=_get_values)
+    ):
+        from homeassistant.helpers import entity_registry as er
+
+        entry = await _set_up_with_file(hass, tmp_path, TIME_DATE_TEXT_VARIABLES)
+        registry = er.async_get(hass)
+        created = {
+            item.entity_id
+            for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if item.unique_id.startswith(f"{entry.entry_id}_var:")
+        }
+        assert created == {
+            "number.cpu_heatingsetpoint",  # of the names the other tests use
+            "number.cpu_stairsdelay_duration",
+            "time.cpu_stairsdelay_time_of_day",
+            "number.cpu_wakeup_duration",
+            "time.cpu_wakeup_time_of_day",
+            "sensor.cpu_pumpruntime_duration",
+            "sensor.cpu_pumpruntime_time_of_day",
+            "date.cpu_filterchanged",
+            "datetime.cpu_lastalarm",
+            "sensor.cpu_lastalarmtext",
+        }
+        assert hass.states.get("number.cpu_stairsdelay_duration") is None  # all start disabled
+
+        await _enable(
+            hass, entry,
+            "number.cpu_stairsdelay_duration",
+            "time.cpu_wakeup_time_of_day",
+            "sensor.cpu_pumpruntime_duration",
+            "sensor.cpu_pumpruntime_time_of_day",
+            "date.cpu_filterchanged",
+            "datetime.cpu_lastalarm",
+            "sensor.cpu_lastalarmtext",
+        )
+        delay = hass.states.get("number.cpu_stairsdelay_duration")
+        assert (delay.state, delay.attributes["unit_of_measurement"]) == ("90.5", "s")
+        assert hass.states.get("time.cpu_wakeup_time_of_day").state == "06:30:00"
+        assert hass.states.get("sensor.cpu_pumpruntime_duration").state == "86400.0"
+        assert hass.states.get("sensor.cpu_pumpruntime_time_of_day").state == "unavailable"
+        assert hass.states.get("date.cpu_filterchanged").state == "2015-05-11"
+        # 11:46:57 in the PLC is 11:46:57 in Home Assistant's time zone
+        assert hass.states.get("datetime.cpu_lastalarm").state == "2026-11-22T10:46:57+00:00"
+        assert hass.states.get("sensor.cpu_lastalarmtext").state == "Chyba čidla"
+
+        await hass.services.async_call(
+            "number", "set_value",
+            {"entity_id": "number.cpu_stairsdelay_duration", "value": 120}, blocking=True,
+        )
+        await hass.services.async_call(
+            "time", "set_value",
+            {"entity_id": "time.cpu_wakeup_time_of_day", "time": "07:15:00"}, blocking=True,
+        )
+        await hass.services.async_call(
+            "date", "set_value",
+            {"entity_id": "date.cpu_filterchanged", "date": "2026-11-26"}, blocking=True,
+        )
+        await hass.services.async_call(
+            "datetime", "set_value",
+            {"entity_id": "datetime.cpu_lastalarm", "datetime": "2026-11-26T08:00:00+01:00"},
+            blocking=True,
+        )
+        written = [(call.args[0].name, call.args[1]) for call in set_value.await_args_list]
+        assert written == [
+            ("StairsDelay", 120_000),
+            ("WakeUp", 26_100_000),
+            ("FilterChanged", 1795651200.0),
+            ("LastAlarm", 1795680000.0),
+        ]
+        assert isinstance(written[0][1], int) and isinstance(written[1][1], int)
+        assert hass.states.get("time.cpu_wakeup_time_of_day").state == "07:15:00"
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_a_variable_the_program_drops_takes_its_unused_entity_along(
     hass: HomeAssistant, tmp_path
 ) -> None:

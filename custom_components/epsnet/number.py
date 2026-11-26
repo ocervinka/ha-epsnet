@@ -6,6 +6,12 @@ from homeassistant.components.number import NumberEntity, NumberMode
 
 from .const import DOMAIN
 from .entity import EpsnetEntity
+from .variable_values import (
+    DURATION,
+    DURATION_RANGE,
+    duration_milliseconds,
+    duration_seconds,
+)
 
 # What each integer type can hold.
 _INTEGER_RANGES = {
@@ -38,7 +44,9 @@ def readable_real(value):
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     runtime = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        EpsnetNumberEntity(runtime.coordinator, spec, entry_id=entry.entry_id)
+        (EpsnetDurationEntity if spec.variable_kind == DURATION else EpsnetNumberEntity)(
+            runtime.coordinator, spec, entry_id=entry.entry_id
+        )
         for spec in runtime.catalog.entities_for_platform("number")
     )
 
@@ -70,3 +78,22 @@ class EpsnetNumberEntity(EpsnetEntity, NumberEntity):
         new = int(value) if self._attr_native_step == 1 else float(value)
         await self.coordinator.async_set_scalar(self.spec.set_value_name, new)
         self._set_optimistic_state(new)
+
+
+class EpsnetDurationEntity(EpsnetEntity, NumberEntity):
+    """A variable of the PLC program as a duration, in seconds."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_device_class = "duration"
+    _attr_native_unit_of_measurement = "s"
+    _attr_native_min_value, _attr_native_max_value = DURATION_RANGE
+    _attr_native_step = 0.001
+
+    @property
+    def native_value(self) -> float | None:
+        return duration_seconds(self._state_value)
+
+    async def async_set_native_value(self, value: float) -> None:
+        milliseconds = duration_milliseconds(value)
+        await self.coordinator.async_set_scalar(self.spec.set_value_name, milliseconds)
+        self._set_optimistic_state(milliseconds)

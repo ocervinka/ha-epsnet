@@ -19,8 +19,10 @@ from .models import (
     RuntimeDiscoveredDevice,
     RuntimeExactDescriptor,
     RuntimeInventory,
+    SIGNED_INT_TYPES,
     ScalarValue,
     ValueKind,
+    byte_size_for_data_type,
 )
 from .program_layout import (
     IMAGE_MAGIC,
@@ -100,7 +102,8 @@ _MGMT_RETRY_DELAY = 2.0
 #   <name> <R|X|S|Y> <B|F|...> <addr> [.bit] <type> PUB_<dir>
 _PUB_LINE_RE = re.compile(
     rb"[A-Za-z_][\w]{0,60} [RXSY] [BFWLD] \d+(?: \.\d+)? "
-    rb"(?:BOOL|INT|UINT|SINT|USINT|DINT|UDINT|REAL|WORD|DWORD|BYTE) PUB_[A-Z]+"
+    rb"(?:BOOL|INT|UINT|SINT|USINT|DINT|UDINT|REAL|LREAL|WORD|DWORD|BYTE"
+    rb"|TIME|TOD|DATE|DT|STRING\[\d+\]) PUB_[A-Z]+"
 )
 
 _ZONE_CODES = {
@@ -109,28 +112,6 @@ _ZONE_CODES = {
     "S": 0x02,
     "R": 0x03,
 }
-
-_BYTE_SIZES = {
-    "BOOL": 1,
-    "BYTE": 1,
-    "USINT": 1,
-    "SINT": 1,
-    "INT": 2,
-    "UINT": 2,
-    "WORD": 2,
-    "DINT": 4,
-    "UDINT": 4,
-    "DWORD": 4,
-    "REAL": 4,
-    "TIME": 4,
-    "TIME_OF_DAY": 4,
-    "DATE": 4,
-    "LREAL": 8,
-    "DATE_AND_TIME": 8,
-}
-
-_SIGNED_INT_TYPES = {"SINT", "INT", "DINT", "TIME", "TIME_OF_DAY"}
-
 
 class EpsnetError(RuntimeError):
     """Base direct EPSNET communication error."""
@@ -289,13 +270,10 @@ def _zone_code(point: PointLike) -> int:
 def _byte_size(point: PointLike) -> int:
     if point.value_kind is ValueKind.BOOL:
         return 1
-    normalized = point.data_type.upper()
     try:
-        return _BYTE_SIZES[normalized]
-    except KeyError as err:
-        raise EpsnetProtocolError(
-            f"Unsupported data type {point.data_type!r} for {point.name!r}"
-        ) from err
+        return byte_size_for_data_type(point.data_type, point_name=point.name)
+    except ValueError as err:
+        raise EpsnetProtocolError(str(err)) from err
 
 
 def _encode_value(point: PointLike, value: ScalarValue) -> bytes:
@@ -307,7 +285,7 @@ def _encode_value(point: PointLike, value: ScalarValue) -> bytes:
 
     normalized = point.data_type.upper()
     if point.value_kind is ValueKind.FLOAT:
-        if normalized == "LREAL":
+        if _byte_size(point) == 8:
             return struct.pack("<d", float(value))
         return struct.pack("<f", float(value))
 
@@ -317,7 +295,7 @@ def _encode_value(point: PointLike, value: ScalarValue) -> bytes:
         return integer.to_bytes(
             size,
             byteorder="little",
-            signed=normalized in _SIGNED_INT_TYPES,
+            signed=normalized in SIGNED_INT_TYPES,
         )
 
     raise EpsnetProtocolError(f"Unsupported writable value kind {point.value_kind!r}")
@@ -337,7 +315,7 @@ def _decode_value(point: PointLike, payload: bytes) -> ScalarValue:
 
     normalized = point.data_type.upper()
     if point.value_kind is ValueKind.FLOAT:
-        if normalized == "LREAL":
+        if len(payload) == 8:
             return float(struct.unpack("<d", payload)[0])
         return float(struct.unpack("<f", payload)[0])
 
@@ -345,10 +323,12 @@ def _decode_value(point: PointLike, payload: bytes) -> ScalarValue:
         return int.from_bytes(
             payload,
             byteorder="little",
-            signed=normalized in _SIGNED_INT_TYPES,
+            signed=normalized in SIGNED_INT_TYPES,
         )
 
-    return payload.rstrip(b"\x00").decode("utf-8", errors="replace")
+    # a string ends at its first zero byte; what follows is left over from
+    # longer texts. The PLC's tools write texts in the Central European code page
+    return payload.split(b"\x00", 1)[0].decode("cp1250", errors="replace")
 
 
 def _point_end_address(point: PointLike) -> int:

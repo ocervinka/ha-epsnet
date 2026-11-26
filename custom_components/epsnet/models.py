@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -27,6 +28,9 @@ class EpsnetReadMetrics:
     block_max_seconds: float | None = None
 
 
+# Bytes of each elementary type in the PLC's memory. A duration (TIME) and a
+# time of day (TOD) are a count of milliseconds; a date and a date with time are
+# an 8-byte floating-point count of seconds since 1970, in the PLC's local time.
 _BYTE_SIZES = {
     "BOOL": 1,
     "BYTE": 1,
@@ -40,11 +44,28 @@ _BYTE_SIZES = {
     "DWORD": 4,
     "REAL": 4,
     "TIME": 4,
+    "TOD": 4,
     "TIME_OF_DAY": 4,
-    "DATE": 4,
     "LREAL": 8,
+    "DATE": 8,
+    "DT": 8,
     "DATE_AND_TIME": 8,
 }
+
+_INT_TYPES = frozenset(
+    {"BYTE", "USINT", "SINT", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD",
+     "TIME", "TOD", "TIME_OF_DAY"}
+)
+_FLOAT_TYPES = frozenset({"REAL", "LREAL", "DATE", "DT", "DATE_AND_TIME"})
+SIGNED_INT_TYPES = frozenset({"SINT", "INT", "DINT", "TIME", "TOD", "TIME_OF_DAY"})
+
+_STRING_RE = re.compile(r"^STRING\[(\d+)\]$")
+
+
+def string_length(data_type: str) -> int | None:
+    """Characters a ``STRING[n]`` holds; None for any other type."""
+    match = _STRING_RE.match(data_type.upper())
+    return int(match.group(1)) if match else None
 
 
 class ValueKind(StrEnum):
@@ -60,34 +81,23 @@ def _value_kind_for_data_type(data_type: str) -> ValueKind:
     normalized = data_type.upper()
     if normalized == "BOOL":
         return ValueKind.BOOL
-    if normalized in {"REAL", "LREAL"}:
+    if normalized in _FLOAT_TYPES:
         return ValueKind.FLOAT
-    if normalized in {
-        "BYTE",
-        "USINT",
-        "SINT",
-        "INT",
-        "UINT",
-        "WORD",
-        "DINT",
-        "UDINT",
-        "TIME",
-        "TIME_OF_DAY",
-        "DATE",
-        "DATE_AND_TIME",
-        "DWORD",
-    }:
+    if normalized in _INT_TYPES:
         return ValueKind.INT
     return ValueKind.STRING
 
 
-def _byte_size_for_data_type(data_type: str, *, point_name: str) -> int:
-    try:
-        return _BYTE_SIZES[data_type.upper()]
-    except KeyError as err:
-        raise ValueError(
-            f"Unsupported data type {data_type!r} for {point_name!r}"
-        ) from err
+def byte_size_for_data_type(data_type: str, *, point_name: str) -> int:
+    """Bytes a value of the type takes; a string has one more for its end mark."""
+    normalized = data_type.upper()
+    size = _BYTE_SIZES.get(normalized)
+    if size is not None:
+        return size
+    length = string_length(normalized)
+    if length is not None:
+        return length + 1
+    raise ValueError(f"Unsupported data type {data_type!r} for {point_name!r}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +133,7 @@ class PubEntry:
     @property
     def byte_size(self) -> int:
         """Return the exported byte width for this value."""
-        return _byte_size_for_data_type(self.data_type, point_name=self.name)
+        return byte_size_for_data_type(self.data_type, point_name=self.name)
 
     def to_point(
         self,
@@ -173,7 +183,7 @@ class EpsnetPoint:
     @property
     def byte_size(self) -> int:
         """Return the exported byte width for this value."""
-        return _byte_size_for_data_type(self.data_type, point_name=self.name)
+        return byte_size_for_data_type(self.data_type, point_name=self.name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -542,6 +552,9 @@ class EntitySpec:
     # a published variable no module entity uses, offered as it is: its value,
     # written directly when the variable lies in the program's memory
     variable: bool = False
+    # what a time, date or text variable is shown as (variable_values); None
+    # for a variable shown as the number or the bit it is
+    variable_kind: str | None = None
     # the input that is written to act as a press: a wall button's own input
     # (a button entity), or the front button of a relay or dimmer output that
     # has no command variables (a switch that presses it to change the output)

@@ -33,6 +33,15 @@ from .models import (
     RuntimeDiscoveredDevice,
     RuntimeInventory,
     ValueKind,
+    string_length,
+)
+from .variable_values import (
+    DATE,
+    DATE_TIME,
+    DURATION,
+    KINDS_BY_DATA_TYPE,
+    TEXT,
+    TIME_OF_DAY,
 )
 
 _STATE_PREFIX = "state_"
@@ -1207,11 +1216,18 @@ def _build_variable_entity_specs(
             continue  # a module's input or output: the module's entities show it
         data_type = entry.data_type.upper()
         is_bool = data_type == "BOOL"
-        if not is_bool and data_type not in _VARIABLE_NUMBER_TYPES:
+        text_length = string_length(data_type)
+        kinds = KINDS_BY_DATA_TYPE.get(data_type, ())
+        if text_length is not None:
+            kinds = (TEXT,) if text_length < _LONGEST_READ else ()
+        if not is_bool and not kinds and data_type not in _VARIABLE_NUMBER_TYPES:
             continue
         if entry.address < 0 or entry.address + entry.byte_size - 1 > _LAST_ADDRESS:
             continue
         writable = entry.writable and entry.register == "R"
+        if kinds:
+            specs.extend(_time_date_text_specs(entry, kinds, writable))
+            continue
         if is_bool:
             platform = "switch" if writable else "binary_sensor"
         else:
@@ -1227,6 +1243,50 @@ def _build_variable_entity_specs(
                 enabled_by_default=False,
                 device_key=PROGRAM_VARIABLES_DEVICE_KEY,
                 variable=True,
+            )
+        )
+    return specs
+
+
+# (platform when it can be set, platform when it is only shown)
+_KIND_PLATFORMS = {
+    DURATION: ("number", "sensor"),
+    TIME_OF_DAY: ("time", "sensor"),
+    DATE: ("date", "sensor"),
+    DATE_TIME: ("datetime", "sensor"),
+    TEXT: ("sensor", "sensor"),  # a text is only shown
+}
+# A variable offered as two kinds: how the entities are told apart. The key
+# suffix cannot be part of a variable's name.
+_KIND_SUFFIXES = {
+    DURATION: ("#duration", " (duration)"),
+    TIME_OF_DAY: ("#time", " (time of day)"),
+}
+# one read carries at most this many bytes
+_LONGEST_READ = 0xF0
+
+
+def _time_date_text_specs(
+    entry: PubEntry, kinds: tuple[str, ...], writable: bool
+) -> list[EntitySpec]:
+    """The entities of a time, date or text variable, one for each kind."""
+    specs = []
+    for kind in kinds:
+        key_suffix, name_suffix = _KIND_SUFFIXES[kind] if len(kinds) > 1 else ("", "")
+        settable, shown = _KIND_PLATFORMS[kind]
+        can_set = writable and kind != TEXT
+        specs.append(
+            EntitySpec(
+                key=PROGRAM_VARIABLE_KEY_PREFIX + entry.name + key_suffix,
+                platform=settable if can_set else shown,
+                name=entry.name + name_suffix,
+                state_name=entry.name,
+                value_kind=entry.value_kind,
+                set_value_name=entry.name if can_set else None,
+                enabled_by_default=False,
+                device_key=PROGRAM_VARIABLES_DEVICE_KEY,
+                variable=True,
+                variable_kind=kind,
             )
         )
     return specs

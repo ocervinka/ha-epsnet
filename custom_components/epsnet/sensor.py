@@ -5,11 +5,22 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .coordinator import EpsnetPollMetricsSnapshot
 from .const import DOMAIN
 from .entity import EpsnetEntity
 from .number import readable_real
+from .variable_values import (
+    DATE,
+    DATE_TIME,
+    DURATION,
+    TIME_OF_DAY,
+    calendar_date,
+    date_time,
+    duration_seconds,
+    time_of_day,
+)
 
 # (metric_key, unit, device_class). The metric key doubles as the translation
 # key (entity.sensor.<key>.name in translations/*.json). Duration metrics report
@@ -138,14 +149,43 @@ class EpsnetTemperatureSensorEntity(EpsnetEntity, SensorEntity):
 
 
 class EpsnetVariableSensorEntity(EpsnetEntity, SensorEntity):
-    """A numeric variable of the PLC program that is only shown."""
+    """A variable of the PLC program that is only shown.
+
+    A number as it is; a time, date or text variable as ``spec.variable_kind``
+    says (a time of day as text: a sensor has no such kind of value).
+    """
 
     def __init__(self, coordinator, spec, *, entry_id: str) -> None:
         super().__init__(coordinator, spec, entry_id=entry_id)
         entry = coordinator.catalog.entries_by_name[spec.state_name]
         self._is_real = entry.data_type.upper() == "REAL"
+        self._kind = spec.variable_kind
+        if self._kind == DURATION:
+            self._attr_device_class = "duration"
+            self._attr_native_unit_of_measurement = "s"
+        elif self._kind == DATE:
+            self._attr_device_class = "date"
+        elif self._kind == DATE_TIME:
+            self._attr_device_class = "timestamp"
 
     @property
-    def native_value(self) -> float | int | str | None:
+    def available(self) -> bool:
+        if self._kind == TIME_OF_DAY and time_of_day(self._state_value) is None:
+            return False
+        return super().available
+
+    @property
+    def native_value(self):
         value = self._state_value
+        if self._kind == DURATION:
+            return duration_seconds(value)
+        if self._kind == TIME_OF_DAY:
+            moment = time_of_day(value)
+            if moment is None:
+                return None
+            return moment.isoformat(timespec="milliseconds" if moment.microsecond else "seconds")
+        if self._kind == DATE:
+            return calendar_date(value)
+        if self._kind == DATE_TIME:
+            return date_time(value, dt_util.get_default_time_zone())
         return readable_real(value) if self._is_real else value
