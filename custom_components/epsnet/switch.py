@@ -50,10 +50,7 @@ class EpsnetSwitchEntity(EpsnetEntity, SwitchEntity):
         if self.spec.variable:
             await self._async_write_variable(True)
             return
-        if self.spec.on_command_name is None:
-            raise HomeAssistantError(f"{self.name} does not support turning on")
-        await self.coordinator.async_press_command(self.spec.on_command_name)
-        self._set_optimistic_state(True)
+        await self._async_command(True, self.spec.on_command_name)
 
     async def async_turn_off(self, **kwargs) -> None:
         if self.spec.direct_output:
@@ -62,10 +59,21 @@ class EpsnetSwitchEntity(EpsnetEntity, SwitchEntity):
         if self.spec.variable:
             await self._async_write_variable(False)
             return
-        if self.spec.off_command_name is None:
-            raise HomeAssistantError(f"{self.name} does not support turning off")
-        await self.coordinator.async_press_command(self.spec.off_command_name)
-        self._set_optimistic_state(False)
+        await self._async_command(False, self.spec.off_command_name)
+
+    async def _async_command(self, on: bool, command_name: str | None) -> None:
+        """Press the command variable for ``on``, or the one that flips the output."""
+        if command_name is not None:
+            await self.coordinator.async_press_command(command_name)
+        elif self.spec.toggle_command_name is not None:
+            await self.coordinator.async_toggle_output(
+                self.spec.state_name, on, self.spec.toggle_command_name
+            )
+        else:
+            raise HomeAssistantError(
+                f"{self.name} does not support turning {'on' if on else 'off'}"
+            )
+        self._set_optimistic_state(on)
 
     async def _async_write_variable(self, value: bool) -> None:
         if self.spec.set_value_name is None:

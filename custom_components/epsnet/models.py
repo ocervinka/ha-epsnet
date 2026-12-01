@@ -592,6 +592,8 @@ class EntitySpec:
     value_kind: ValueKind
     on_command_name: str | None = None
     off_command_name: str | None = None
+    # a command variable that flips the output: pressed when it is not as wanted
+    toggle_command_name: str | None = None
     set_value_name: str | None = None
     device_class: str | None = None
     native_unit_of_measurement: str | None = None

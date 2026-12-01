@@ -31,6 +31,7 @@ from custom_components.epsnet.file_catalog import (
 from custom_components.epsnet.module_names import channel_name
 from custom_components.epsnet.pubfile import parse_pub_text
 from tests.test_integration import (
+    _CLIENT,
     FREE_NAMES,
     _change_config,
     _config_text,
@@ -620,7 +621,7 @@ async def test_entities_of_the_version_before_the_file_are_removed_once(
         await hass.async_block_till_done()
         assert registry.async_get(old_light) is None
         assert registry.async_get(old_relay) is None
-        assert registry.async_get("switch.sa2_012m_2b3c_relay_1").unique_id == (
+        assert registry.async_get("light.sa2_012m_2b3c_relay_1").unique_id == (
             f"{entry.entry_id}_sa2-012m-1_re1")
         assert devices.async_get(old_device.id) is None
         # a variable is still the same entity, and so are the read statistics
@@ -668,4 +669,176 @@ async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
         from homeassistant.helpers import entity_registry as er
 
         assert er.async_get(hass).async_get("number.cpu_heatingsetpoint") is not None
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- the import: program names and command variables -------------------------
+
+COMMANDS = """
+state_HALL_light_stairs Y B 1 .0 BOOL PUB_OUT
+HALL_light_stairs R B 100 .0 BOOL PUB_INOUT
+HALL_light_stairs_ON R B 101 .0 BOOL PUB_INOUT
+HALL_light_stairs_OFF R B 101 .1 BOOL PUB_INOUT
+HALL_light_stairs_TRIG R B 101 .2 BOOL PUB_INOUT
+state_HALL_pump Y B 1 .1 BOOL PUB_OUT
+HALL_pump_TRIG R B 102 .0 BOOL PUB_INOUT
+state_HALL_fan Y B 1 .2 BOOL PUB_OUT
+HALL_fan_ON R B 103 .0 BOOL PUB_INOUT
+state_HALL_valve Y B 1 .3 BOOL PUB_OUT
+HALL_valve_ON R B 104 .0 BOOL PUB_OUT
+HALL_valve_OFF R B 104 .1 BOOL PUB_INOUT
+state_DIM_light_table Y F 3 REAL PUB_OUT
+DIM_light_table R F 200 REAL PUB_INOUT
+DIM_light_table_ON R B 204 .0 BOOL PUB_INOUT
+DIM_light_table_OFF R B 204 .1 BOOL PUB_INOUT
+"""
+
+
+def test_the_import_attaches_command_variables_by_the_exact_patterns():
+    config = first_config(_house().program_layout, parse_pub_text(COMMANDS), "en")
+    relays = config.modules[1]
+    stairs = relays.channels["re1"]
+    assert stairs.program_name == "HALL_light_stairs"
+    assert (stairs.shown_as, stairs.control) == ("light", "commands")
+    assert stairs.commands == {
+        "on": "HALL_light_stairs_ON",
+        "off": "HALL_light_stairs_OFF",
+        "toggle": "HALL_light_stairs_TRIG",
+    }
+    # a toggle alone is enough; an "on" alone is not
+    assert relays.channels["re2"].commands == {"toggle": "HALL_pump_TRIG"}
+    assert (relays.channels["re3"].commands, relays.channels["re3"].control) == ({}, "direct")
+    # a variable that cannot be written is no command
+    assert relays.channels["re4"].commands == {}
+    # nothing in the program at this relay: written directly, no program name
+    assert (relays.channels["re5"].program_name, relays.channels["re5"].control) == (
+        None, "direct")
+    assert relays.program_name == "HALL"
+    # a dimmer output also takes its level: the variable of its own name
+    table = config.modules[2].channels["out1"]
+    assert table.commands == {
+        "on": "DIM_light_table_ON", "off": "DIM_light_table_OFF", "level": "DIM_light_table"}
+    assert {v.name: (v.used_by, v.by) for v in config.attached}["DIM_light_table"] == (
+        "da2-22m-1/out1", "pattern")
+    # the relay's own copy of its state is no level: it stays a free variable
+    assert "HALL_light_stairs" in {v.name for v in config.free}
+    assert "HALL_light_stairs_ON" not in {v.name for v in config.free}
+    assert load_config(dump_config(config)) == config
+
+    specs = _specs(build_file_catalog(config, _house()))
+    light = specs["sa2-012m-1_re1"]
+    assert (light.platform, light.on_command_name, light.toggle_command_name) == (
+        "light", "HALL_light_stairs_ON", "HALL_light_stairs_TRIG")
+    dimmer = specs["da2-22m-1_out1"]
+    assert (dimmer.platform, dimmer.supports_brightness, dimmer.set_value_name) == (
+        "light", True, "DIM_light_table")
+    assert not dimmer.direct_output
+    assert "var:HALL_light_stairs_ON" not in specs and "var:HALL_light_stairs" in specs
+
+
+def test_names_loaded_later_change_no_name_kind_or_assignment_made_by_hand():
+    from custom_components.epsnet.config_edit import update_text
+    from custom_components.epsnet.file_catalog import import_map
+
+    layout = _house().program_layout
+    text = dump_config(first_config(layout, (), "en"))
+    text = text.replace(
+        "      re1:\n        name: Relay 1\n        control: direct\n",
+        "      # the stairs, wired in 2019\n      re1:\n        name: Stairs\n"
+        "        control: direct\n",
+    ).replace(
+        "      re2:\n        name: Relay 2\n        control: direct\n",
+        "      re2:\n        name: Pump\n        control: never\n",
+    )
+    before = load_config(text)
+    after = import_map(before, layout, parse_pub_text(COMMANDS))
+    stairs = after.modules[1].channels["re1"]
+    # the name and the kind stay; the commands are found, the control the user set stays
+    assert (stairs.name, stairs.shown_as, stairs.control) == ("Stairs", None, "direct")
+    assert stairs.commands["on"] == "HALL_light_stairs_ON"
+    pump = after.modules[1].channels["re2"]
+    assert (pump.control, pump.commands) == ("never", {"toggle": "HALL_pump_TRIG"})
+
+    new_text = update_text(text, after)
+    assert load_config(new_text) == after
+    assert (
+        "      # the stairs, wired in 2019\n      re1:\n        name: Stairs\n"
+        "        program_name: HALL_light_stairs\n        commands:\n"
+        "          on: HALL_light_stairs_ON\n          off: HALL_light_stairs_OFF\n"
+        "          toggle: HALL_light_stairs_TRIG\n        control: direct\n"
+    ) in new_text
+    assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in new_text
+
+    # loaded once more: nothing to change, and commands set by hand stay
+    by_hand = new_text.replace("          on: HALL_light_stairs_ON\n", "          on: HALL_fan_ON\n")
+    by_hand = by_hand.replace(
+        "    - var: HALL_fan_ON\n      address: R 103.0\n      type: BOOL\n", ""
+    ).replace(
+        "  attached:\n",
+        "  attached:\n    - var: HALL_fan_ON\n      address: R 103.0\n      type: BOOL\n"
+        "      used_by: sa2-012m-1/re1\n      by: hand\n",
+    )
+    again = import_map(load_config(by_hand), layout, parse_pub_text(COMMANDS))
+    assert again.modules[1].channels["re1"].commands["on"] == "HALL_fan_ON"
+    assert update_text(by_hand, again) == by_hand
+
+    # names the program no longer has: the program names go
+    cleared = import_map(after, layout, ())
+    assert cleared.modules[1].channels["re1"].program_name is None
+    assert "program_name" not in update_text(new_text, cleared).split("variables:")[0]
+
+
+def test_a_layout_the_edits_cannot_follow_gives_the_file_written_anew():
+    from custom_components.epsnet.config_edit import update_text
+    from custom_components.epsnet.file_catalog import import_map
+
+    layout = _house().program_layout
+    config = first_config(layout, (), "en")
+    text = dump_config(config).replace(
+        "      re1:\n        name: Relay 1\n        control: direct\n",
+        "      re1: {name: Relay 1, control: direct}\n",
+    )
+    assert load_config(text) == config
+    after = import_map(config, layout, parse_pub_text(COMMANDS))
+    assert update_text(text, after) == dump_config(after)
+
+
+async def test_a_light_with_command_variables_presses_them(hass: HomeAssistant) -> None:
+    written: list[tuple[str, object]] = []
+    values = {"sa2-012m-1_re2": 0}
+
+    async def _set_value(entry, value):
+        written.append((entry.name, value))
+        if entry.name == "HALL_pump_TRIG":
+            values["sa2-012m-1_re2"] = 0 if values["sa2-012m-1_re2"] else 1
+
+    async def _get_values(entries, *_a, **_k):
+        return {e.name: values.get(e.name, 0) for e in entries}
+
+    with _patch_plc_with_a_program_layout(COMMANDS), patch.multiple(
+        _CLIENT,
+        set_value=AsyncMock(side_effect=_set_value),
+        get_values=AsyncMock(side_effect=_get_values),
+    ):
+        entry = await _set_up(hass)
+        light = "light.sa2_012m_2b3c_relay_1"
+        await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
+        await hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
+        assert written == [("HALL_light_stairs_ON", True), ("HALL_light_stairs_OFF", True)]
+
+        # a toggle flips the output: pressed only when the output is not as wanted
+        pump = "switch.sa2_012m_2b3c_relay_2"
+        await hass.services.async_call("switch", "turn_off", {"entity_id": pump}, blocking=True)
+        assert len(written) == 2
+        await hass.services.async_call("switch", "turn_on", {"entity_id": pump}, blocking=True)
+        assert written[2:] == [("HALL_pump_TRIG", True)]
+        await hass.services.async_call("switch", "turn_on", {"entity_id": pump}, blocking=True)
+        assert len(written) == 3
+
+        # a dimmer: on and off by its commands, a brightness into its level
+        table = "light.da2_22m_3c4d_output_1"
+        await hass.services.async_call(
+            "light", "turn_on", {"entity_id": table, "brightness": 102}, blocking=True
+        )
+        assert written[3:] == [("DIM_light_table", 40.0)]
         await hass.config_entries.async_unload(entry.entry_id)

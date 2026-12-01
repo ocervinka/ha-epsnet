@@ -101,6 +101,10 @@ class EpsnetLightEntity(EpsnetEntity, LightEntity):
             )
         elif self.spec.on_command_name is not None:
             await self.coordinator.async_press_command(self.spec.on_command_name)
+        elif self.spec.toggle_command_name is not None:
+            await self.coordinator.async_toggle_output(
+                self.spec.state_name, True, self.spec.toggle_command_name
+            )
         elif self.spec.set_value_name is not None:
             await self.coordinator.async_set_scalar(
                 self.spec.set_value_name, self.spec.brightness_scale
@@ -115,6 +119,10 @@ class EpsnetLightEntity(EpsnetEntity, LightEntity):
             return
         if self.spec.off_command_name is not None:
             await self.coordinator.async_press_command(self.spec.off_command_name)
+        elif self.spec.toggle_command_name is not None:
+            await self.coordinator.async_toggle_output(
+                self.spec.state_name, False, self.spec.toggle_command_name
+            )
         elif self.spec.set_value_name is not None:
             await self.coordinator.async_set_scalar(self.spec.set_value_name, 0)
         else:

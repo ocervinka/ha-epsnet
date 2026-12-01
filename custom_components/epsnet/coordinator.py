@@ -520,6 +520,16 @@ class EpsnetDataCoordinator(
         off_value: ScalarValue = False if isinstance(on_value, bool) else 0.0
         return await self.async_write_output(state_name, on_value if on else off_value)
 
+    async def async_toggle_output(self, state_name: str, on: bool, toggle_name: str) -> None:
+        """Bring an output to ``on`` by its toggle command variable.
+
+        The output is read first: the command is pressed only when the output
+        is not as wanted, since a press flips it.
+        """
+        value = await self._async_read_output(state_name)
+        if output_is_on(value) != on:
+            await self.async_press_command(toggle_name)
+
     async def async_write_output(self, state_name: str, value: ScalarValue) -> ScalarValue | None:
         """Write a value into an output and read it back a moment later.
 

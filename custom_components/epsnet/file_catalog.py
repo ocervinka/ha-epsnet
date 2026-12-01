@@ -18,9 +18,11 @@ from .config_file import (
     DEFAULT_PATTERNS,
     DEFAULT_STRIP,
     ChannelConfig,
+    OUTPUT_ROLES,
     ConfigFile,
     ModuleConfig,
     VariableConfig,
+    channels_by_key,
     has_front_buttons,
 )
 from .models import (
@@ -285,10 +287,139 @@ def first_config(
                 channels=channels,
             )
         )
-    return with_variable_lists(
+    return import_map(
         ConfigFile(modules=tuple(modules), strip=DEFAULT_STRIP, patterns=DEFAULT_PATTERNS),
         layout,
         entries,
+        first=True,
+    )
+
+
+# -- the import of a variable map --------------------------------------------
+
+
+# a relay whose variable in the program has one of these in its name is
+# written into the file as a light (English, Czech and Slovak)
+_LIGHT_WORDS = ("light", "svetl", "světl", "lamp")
+
+
+def _strip(name: str, prefixes: tuple[str, ...]) -> str:
+    for prefix in prefixes:
+        if name.startswith(prefix) and len(name) > len(prefix):
+            return name[len(prefix) :]
+    return name
+
+
+def _is_command(role: str, variable: VariableConfig, output_role: str) -> bool:
+    """A variable can be what the pattern says: a bit to press, or a level to set."""
+    if variable.access == "read_only":
+        return False
+    if role == "level":
+        return output_role == "dimmer" and variable.data_type in _NUMBER_TYPES
+    return variable.data_type == "BOOL"
+
+
+def _shared_prefix(names: list[str]) -> str | None:
+    """What the names of a module's variables start with, up to an underscore."""
+    if len(names) < 2:
+        return None
+    parts = [name.split("_") for name in names]
+    shared = []
+    for tokens in zip(*parts):
+        if len(set(tokens)) != 1:
+            break
+        shared.append(tokens[0])
+    if not shared or len(shared) == min(len(p) for p in parts):
+        shared = shared[:-1]
+    return "_".join(shared) or None
+
+
+def import_map(
+    config: ConfigFile,
+    layout: ProgramIoLayout | None,
+    entries: tuple[PubEntry, ...],
+    *,
+    first: bool = False,
+) -> ConfigFile:
+    """``config`` after the variable names were loaded (again).
+
+    - the three variable lists are made from the map;
+    - each module, input and output gets ``program_name``: the name of the
+      variable at its address, and what a module's variables start with;
+    - an output without command variables gets those the patterns find by
+      its own name in the map (after the ``strip`` prefixes), exactly;
+    - an output without ``control:`` gets one: ``commands`` when it has
+      command variables, else ``direct``;
+    - in the first file only (``first``): a relay whose variable is called a
+      light is written as one. Later an ``as:`` is the user's alone, so an
+      entity never changes its kind because names were loaded.
+
+    Never changed: a name, command variables an output already has, a
+    ``control:`` that is there.
+    """
+    config = with_variable_lists(config, layout, entries)
+    variable_at = {}
+    for variable in config.inputs_outputs:
+        if variable.used_by is not None:
+            variable_at.setdefault(variable.used_by, variable)
+    free = {variable.name: variable for variable in config.free}
+    attached = list(config.attached)
+    modules = []
+    for module in config.modules:
+        roles = {key: channel.role for key, channel in channels_by_key(module.info).items()}
+        channels = {}
+        stems = []
+        for key, channel in module.channels.items():
+            variable = variable_at.get(f"{module.id}/{key}")
+            # without the prefix that only tells the output from its commands
+            program_name = _strip(variable.name, config.strip) if variable is not None else None
+            if program_name is not None:
+                stems.append(program_name)
+            commands = channel.commands
+            control = channel.control
+            if roles.get(key) in OUTPUT_ROLES:
+                if not commands and program_name is not None:
+                    stem = program_name
+                    for pattern in config.patterns:
+                        found = {}
+                        for role, template in pattern.roles.items():
+                            candidate = free.get(template.replace("{name}", stem))
+                            if candidate is not None and _is_command(role, candidate, roles[key]):
+                                found[role] = candidate.name
+                        if ("on" in found and "off" in found) or "toggle" in found or "level" in found:
+                            commands = found
+                            break
+                    for name in commands.values():
+                        attached.append(
+                            replace(
+                                free.pop(name),
+                                used_by=f"{module.id}/{key}",
+                                by="pattern",
+                                entity_name=None,
+                                enabled=None,
+                            )
+                        )
+                if control is None:
+                    control = "commands" if commands else "direct"
+            shown_as = channel.shown_as
+            if first and roles.get(key) == "relay" and program_name is not None:
+                if any(word in program_name.lower() for word in _LIGHT_WORDS):
+                    shown_as = "light"
+            channels[key] = replace(
+                channel,
+                program_name=program_name,
+                commands=commands,
+                control=control,
+                shown_as=shown_as,
+            )
+        modules.append(
+            replace(module, program_name=_shared_prefix(stems), channels=channels)
+        )
+    return replace(
+        config,
+        modules=tuple(modules),
+        attached=tuple(attached),
+        free=tuple(v for v in config.free if v.name in free),
     )
 
 
@@ -493,6 +624,7 @@ class _Builder:
             return {
                 "on_command_name": channel.commands.get("on"),
                 "off_command_name": channel.commands.get("off"),
+                "toggle_command_name": channel.commands.get("toggle"),
                 "set_value_name": channel.commands.get("level"),
             }
         # never: the entity only shows the state

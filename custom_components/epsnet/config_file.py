@@ -180,7 +180,9 @@ class ConfigFile:
 # output's own variable, without its "state_" prefix.
 DEFAULT_STRIP = ("state_",)
 DEFAULT_PATTERNS = (
-    AttachPattern({"on": "{name}_ON", "off": "{name}_OFF", "toggle": "{name}_TRIG"}),
+    AttachPattern(
+        {"on": "{name}_ON", "off": "{name}_OFF", "toggle": "{name}_TRIG", "level": "{name}"}
+    ),
 )
 
 

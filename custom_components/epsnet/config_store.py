@@ -15,15 +15,10 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
-from .config_file import (
-    ConfigFile,
-    ConfigFileError,
-    dump_config,
-    load_config,
-    replace_variable_lists,
-)
+from .config_edit import update_text
+from .config_file import ConfigFile, ConfigFileError, dump_config, load_config
 from .const import CONFIG_FILE_DIRECTORY, DOMAIN
-from .file_catalog import first_config, with_variable_lists
+from .file_catalog import first_config, import_map
 from .map_sources import entries_crc
 from .models import PubEntry
 from .program_layout import ProgramIoLayout
@@ -126,19 +121,20 @@ async def async_resolve_config(
 async def _async_follow_the_map(
     hass, store, applied: dict, path: Path, config: ConfigFile, layout, entries, map_crc: int
 ) -> ConfigFile:
-    """The variable names were loaded again: the integration's lists follow.
+    """The variable names were loaded again: the file takes them in.
 
-    Both in what is applied and in the file, whose other parts stay as the
-    user has them, applied or not.
+    The variable lists, the program names and the command variables the
+    patterns find (``import_map``), both in what is applied and in the file,
+    whose other parts stay as the user has them, applied or not.
     """
-    config = with_variable_lists(config, layout, entries)
-    text = replace_variable_lists(applied["text"], config)
+    config = import_map(config, layout, entries)
+    text = update_text(applied["text"], config)
     on_disk = await hass.async_add_executor_job(_read, path)
     if on_disk is None or on_disk == applied["text"]:
         await hass.async_add_executor_job(_write, path, text)
     else:
         try:
-            edited = with_variable_lists(load_config(on_disk), layout, entries)
+            edited = import_map(load_config(on_disk), layout, entries)
         except ConfigFileError as err:
             LOGGER.warning(
                 "%s has errors, so its variable lists were not updated (%s); "
@@ -148,7 +144,7 @@ async def _async_follow_the_map(
             )
         else:
             await hass.async_add_executor_job(
-                _write, path, replace_variable_lists(on_disk, edited)
+                _write, path, update_text(on_disk, edited)
             )
     await store.async_save({**applied, "text": text, "map_crc": map_crc})
     return config

@@ -968,10 +968,13 @@ async def test_setup_with_a_file_of_free_names_names_the_inputs_and_outputs(
         assert names["wsb2-40-1_up1"] == "Button 1 up"
         assert names["wsb2-40-1_temperature"] == "Temperature"
         assert names["sa2-012m-1_re1"] == "Relay 1"
-        assert registry.async_get("switch.sa2_012m_2b3c_relay_1").unique_id == (
+        # a relay the program calls a lamp is written into the first file as a light
+        assert registry.async_get("light.sa2_012m_2b3c_relay_1").unique_id == (
             f"{entry.entry_id}_sa2-012m-1_re1")
-        assert hass.states.async_entity_ids("light") == [
-            "light.da2_22m_3c4d_output_1", "light.da2_22m_3c4d_output_2"]
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_2") is not None
+        assert sorted(hass.states.async_entity_ids("light")) == [
+            "light.da2_22m_3c4d_output_1", "light.da2_22m_3c4d_output_2",
+            "light.sa2_012m_2b3c_relay_1"]
         # the press of a wall button is named after the button
         assert registry.async_get("button.wsb2_40_1a2b_button_1_up_press").unique_id == (
             f"{entry.entry_id}_wsb2-40-1_up1_press")
