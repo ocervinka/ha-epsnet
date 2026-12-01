@@ -1388,3 +1388,92 @@ async def test_a_module_new_in_the_plc_is_added_by_applying(hass: HomeAssistant)
         assert "  - id: da2-22m-1" in await _config_text(hass, entry)
         assert issues.async_get_issue(DOMAIN, issue_id) is None
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- the program's variables as entities -------------------------------------
+
+
+def _variable_specs(pub: str) -> dict:
+    inventory = _house()
+    config = first_config(inventory.program_layout, parse_pub_text(pub), "en")
+    return {
+        spec.key: (spec.platform, spec.set_value_name, spec.variable_kind, spec.enabled_by_default)
+        for spec in build_file_catalog(config, inventory).entities
+        if spec.variable
+    }
+
+
+def test_variables_nothing_uses_wait_as_disabled_entities():
+    assert _variable_specs(
+        """
+PartyMode R B 300 .2 BOOL PUB_INOUT
+AlarmActive R B 300 .3 BOOL PUB_OUT
+Setpoint R F 200 REAL PUB_INOUT
+Counter R W 310 UINT PUB_OUT
+SpareInput X B 60 .0 BOOL PUB_INOUT
+"""
+    ) == {
+        "var:PartyMode": ("switch", "PartyMode", None, False),
+        "var:AlarmActive": ("binary_sensor", None, None, False),
+        "var:Setpoint": ("number", "Setpoint", None, False),
+        "var:Counter": ("sensor", None, None, False),
+        # outside the program's memory a variable is only shown
+        "var:SpareInput": ("binary_sensor", None, None, False),
+    }
+
+
+def test_far_addresses_and_texts_too_long_for_one_read_are_left_out():
+    assert set(
+        _variable_specs(
+            """
+LongText R B 500 STRING[255] PUB_OUT
+FarFlag R B 70000 .0 BOOL PUB_INOUT
+LastWord R W 65535 UINT PUB_INOUT
+LastByte R B 65535 USINT PUB_INOUT
+"""
+        )
+    ) == {"var:LastByte"}
+
+
+def test_time_date_and_text_variables_each_get_one_entity():
+    assert _variable_specs(
+        """
+StairsDelay R L 400 TIME PUB_INOUT
+PumpRunTime R L 404 TIME PUB_OUT
+WakeUp R L 408 TOD PUB_INOUT
+FilterChanged R D 416 DATE PUB_INOUT
+LastAlarm R D 424 DT PUB_INOUT
+BootTime R D 432 DT PUB_OUT
+LastAlarmText R B 500 STRING[20] PUB_INOUT
+"""
+    ) == {
+        # a TIME is a duration unless a rule says it is a time of day
+        "var:StairsDelay": ("number", "StairsDelay", "duration", False),
+        "var:PumpRunTime": ("sensor", None, "duration", False),
+        "var:WakeUp": ("time", "WakeUp", "time_of_day", False),
+        "var:FilterChanged": ("date", "FilterChanged", "date", False),
+        "var:LastAlarm": ("datetime", "LastAlarm", "date_time", False),
+        "var:BootTime": ("sensor", None, "date_time", False),
+        # a text is only shown
+        "var:LastAlarmText": ("sensor", None, "text", False),
+    }
+
+
+def test_time_date_and_text_lines_as_the_vendors_tool_writes_them():
+    """Type names, storage letters and sizes of a .pub built by the PLC's own tool."""
+    entries = parse_pub_text(
+        """
+v_time R L 15 TIME PUB_INOUT
+v_tod R L 23 TOD PUB_INOUT
+v_date R D 27 DATE PUB_INOUT
+v_dt R D 35 DT PUB_INOUT
+v_str R B 43 STRING[20] PUB_INOUT
+v_str_default R B 64 STRING[80] PUB_INOUT
+v_lreal R D 145 LREAL PUB_INOUT
+e_tod R L 153 TOD PUB_INOUT
+"""
+    )
+    # each variable ends where the next one starts
+    assert [(e.address, e.byte_size) for e in entries] == [
+        (15, 4), (23, 4), (27, 8), (35, 8), (43, 21), (64, 81), (145, 8), (153, 4)
+    ]

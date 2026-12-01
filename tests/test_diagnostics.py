@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from custom_components.epsnet.catalog import build_catalog
+from custom_components.epsnet.file_catalog import build_file_catalog, first_config
 from custom_components.epsnet.diagnostics import build_catalog_snapshot
 from custom_components.epsnet.models import RuntimeCibGroup, RuntimeDiscoveredDevice, RuntimeInventory
 from custom_components.epsnet.pubfile import parse_pub_text
@@ -97,121 +97,9 @@ def _make_runtime_inventory(type_codes: list[int]) -> RuntimeInventory:
     )
 
 
-def test_build_catalog_snapshot_includes_pub_role_counts_and_ranges() -> None:
-    entries = parse_pub_text(SNAPSHOT_FIXTURE)
-    runtime_inventory = _make_runtime_inventory([0x0C36, 0x0C32])
-    catalog = build_catalog(entries, runtime_inventory)
-
-    snapshot = build_catalog_snapshot(
-        catalog,
-        host="192.0.2.10",
-        port=61682,
-        local_port=61681,
-        map_path="/tmp/test.pub",
-    )
-
-    runtime_devices = snapshot["groups"][0]["devices"]
-    room_snapshot = runtime_devices[0]["pub_match"]
-    output_snapshot = runtime_devices[1]["pub_match"]
-
-    assert snapshot["source"] == {
-        "discovery": "epsnet_runtime",
-        "host": "192.0.2.10",
-        "port": 61682,
-        "local_port": 61681,
-        "map_path": "/tmp/test.pub",
-        "pub_enrichment_active": True,
-        "pub_entry_count": len(entries),
-        "channels_named_by_map": 0,
-        "program_variable_entities": 0,
-        "press_buttons": 0,
-        "press_switches": 0,
-        "direct_outputs": 0,
-    }
-    assert snapshot["unmatched_runtime_devices"] == []
-    assert snapshot["unmatched_pub_devices"] == []
-
-    assert room_snapshot["device_key"] == "sw_room_b_panel"
-    assert room_snapshot["paired_by"] == "order"  # no program layout in this inventory
-    assert room_snapshot["registry_keys"] == ["sw_room_b_panel"]
-    assert room_snapshot["role_entry_counts"] == {
-        "r_bool": 4,
-        "r_cmd_off": 4,
-        "r_cmd_on": 4,
-        "r_cmd_trig": 4,
-        "x_bool": 4,
-        "x_real": 1,
-        "y_bool_state": 4,
-    }
-    room_groups = {
-        group["role"]: group for group in room_snapshot["entry_groups"]
-    }
-    assert room_groups["x_real"]["address_ranges"] == [
-        {
-            "register": "X",
-            "storage": "F",
-            "data_type": "REAL",
-            "start_address": 71,
-            "end_address": 74,
-        }
-    ]
-
-    assert output_snapshot["device_key"] == "output_main_board_relay_panel"
-    assert output_snapshot["role_entry_counts"] == {
-        "r_bool": 4,
-        "r_cmd_off": 4,
-        "r_cmd_on": 4,
-        "r_cmd_trig": 4,
-        "x_bool": 4,
-        "y_bool_state": 4,
-    }
-    output_groups = {
-        group["role"]: group for group in output_snapshot["entry_groups"]
-    }
-    assert output_groups["y_bool_state"]["address_ranges"] == [
-        {
-            "register": "Y",
-            "storage": "B",
-            "data_type": "BOOL",
-            "start_address": 28,
-            "end_address": 28,
-        }
-    ]
-    assert output_groups["r_bool"]["address_ranges"] == [
-        {
-            "register": "R",
-            "storage": "B",
-            "data_type": "BOOL",
-            "start_address": 30010,
-            "end_address": 30010,
-        },
-        {
-            "register": "R",
-            "storage": "B",
-            "data_type": "BOOL",
-            "start_address": 30038,
-            "end_address": 30038,
-        },
-        {
-            "register": "R",
-            "storage": "B",
-            "data_type": "BOOL",
-            "start_address": 30066,
-            "end_address": 30066,
-        },
-        {
-            "register": "R",
-            "storage": "B",
-            "data_type": "BOOL",
-            "start_address": 30094,
-            "end_address": 30094,
-        },
-    ]
-
-
 def test_build_catalog_snapshot_marks_runtime_only_mode_without_pub() -> None:
     runtime_inventory = _make_runtime_inventory([0x0C36])
-    catalog = build_catalog((), runtime_inventory)
+    catalog = build_file_catalog(first_config(None, (), "en"), runtime_inventory)
 
     snapshot = build_catalog_snapshot(
         catalog,
@@ -237,7 +125,7 @@ def test_build_catalog_snapshot_marks_runtime_only_mode_without_pub() -> None:
     }
     assert snapshot["groups"][0]["devices"][0]["pub_match"] is None
     assert snapshot["unmatched_pub_devices"] == []
-    assert snapshot["unmatched_runtime_devices"][0]["model"] == "WSB2-40"
+    assert snapshot["groups"][0]["devices"][0]["model"] == "WSB2-40"
 
 
 def test_map_snapshot_lists_every_variable_like_a_pub_line() -> None:

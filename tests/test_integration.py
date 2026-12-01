@@ -21,7 +21,7 @@ from custom_components.epsnet.const import DOMAIN
 from custom_components.epsnet.epsnet_udp import DiscoveredPlc
 from custom_components.epsnet.pubfile import parse_pub_text
 
-from test_catalog import EXACT_MODEL_FIXTURE, EXACT_RUNTIME_INVENTORY
+from tests.synthetic import EXACT_MODEL_FIXTURE, EXACT_RUNTIME_INVENTORY
 
 SYNTH_ENTRIES = parse_pub_text(EXACT_MODEL_FIXTURE)
 SYNTH_INVENTORY = EXACT_RUNTIME_INVENTORY

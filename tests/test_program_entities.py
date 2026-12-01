@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.epsnet.catalog import build_catalog
+from custom_components.epsnet.file_catalog import build_file_catalog, first_config
 from custom_components.epsnet.models import (
     MathFormula,
     PubEntry,
@@ -79,26 +79,31 @@ HOUSE = _master(
 )
 
 
+def _catalog(inventory, entries=()):
+    """What the config file first written for this PLC gives."""
+    return build_file_catalog(first_config(inventory.program_layout, entries, "en"), inventory)
+
+
 def _by_key(catalog):
     return {e.key: e for e in catalog.entities if e.from_program}
 
 
 def test_without_a_map_every_channel_gets_an_entity():
     layout = _layout(HOUSE)
-    catalog = build_catalog((), _inventory(layout, [WSB, RELAY, DIMMER]))
+    catalog = _catalog(_inventory(layout, [WSB, RELAY, DIMMER]))
     entities = _by_key(catalog)
 
-    temp = entities["io_0_2_3126_1a2b_temperature"]
+    temp = entities["wsb2-40-1_temperature"]
     assert (temp.platform, temp.device_class, temp.enabled_by_default) == ("sensor", "temperature", True)
     entry = catalog.entries_by_name[temp.state_name]
     assert (entry.register, entry.storage, entry.address, entry.data_type) == ("X", "F", 5, "REAL")
     assert temp.transform_read == MathFormula.NONE  # already scaled by the firmware
 
-    up1 = catalog.entries_by_name["io_0_2_3126_1a2b_button_up1"]
+    up1 = catalog.entries_by_name["wsb2-40-1_up1"]
     assert (up1.register, up1.address, up1.bit) == ("X", 4, 0)
-    relay12 = catalog.entries_by_name["io_0_2_3151_2b3c_relay_re12"]
+    relay12 = catalog.entries_by_name["sa2-012m-1_re12"]
     assert (relay12.register, relay12.address, relay12.bit) == ("Y", 2, 3)
-    out2 = catalog.entries_by_name["io_0_2_3101_3c4d_dimmer_out2"]
+    out2 = catalog.entries_by_name["da2-22m-1_out2"]
     assert (out2.register, out2.address, out2.data_type) == ("Y", 7, "REAL")
     # nothing is switched by command variables: the relays and LEDs are
     # switches and the dimmer outputs lights that act on the outputs themselves
@@ -114,46 +119,10 @@ def test_without_a_map_every_channel_gets_an_entity():
 
 def test_raw_thermometer_is_scaled_in_home_assistant():
     program = _master(lines=((DEVICE, 3126, 1, 3, 1),), conv_in=bytes([0x01, 0x02]), conv_out=b"\x01")
-    catalog = build_catalog((), _inventory(_layout(program), [WSB]))
-    temp = _by_key(catalog)["io_0_2_3126_0001_temperature"]
+    catalog = _catalog(_inventory(_layout(program), [WSB]))
+    temp = _by_key(catalog)["wsb2-40-1_temperature"]
     entry = catalog.entries_by_name[temp.state_name]
     assert (entry.storage, entry.data_type, temp.transform_read) == ("W", "INT", MathFormula.DIV_100)
-
-
-def test_with_a_map_only_channels_no_map_entity_shows_are_added_disabled():
-    from custom_components.epsnet.program_entities import build_program_entities
-
-    layout = _layout(HOUSE)
-    inventory = _inventory(layout, [WSB, RELAY, DIMMER])
-    shown = PubEntry(name="hall_up1", register="X", storage="B", address=4, bit=0,
-                     data_type="BOOL", access="PUB_OUT", line_number=1)
-    named_only = PubEntry(name="hall_down1", register="X", storage="B", address=4, bit=1,
-                          data_type="BOOL", access="PUB_OUT", line_number=2)
-    result = build_program_entities(
-        layout, inventory.devices, {}, (shown, named_only), shown=(shown,),
-        shown_devices={d.registry_key for d in inventory.devices})
-    keys = {spec.key for spec in result.specs}
-    assert "io_0_2_3126_1a2b_button_up1" not in keys  # a map entity shows it already
-    assert "io_0_2_3126_1a2b_button_down1" in keys  # named in the map, but nothing shows it
-    assert not any(spec.enabled_by_default for spec in result.specs)
-
-
-def test_modules_without_the_record_pointer_are_paired_by_order():
-    layout = _layout(HOUSE)
-    catalog = build_catalog((), _inventory(layout, [WSB, RELAY, DIMMER], pair=False))
-    entities = _by_key(catalog)
-    assert entities["io_0_2_3126_1a2b_temperature"].device_key == "runtime_40015382_00"
-    assert entities["io_0_2_3151_2b3c_relay_re1"].device_key == "runtime_40015382_01"
-
-
-def test_modules_the_scan_does_not_match_get_their_own_device():
-    layout = _layout(HOUSE)
-    inventory = _inventory(layout, [WSB, RELAY, DIMMER], pair=False)
-    inventory = replace(inventory, devices=inventory.devices[:1])  # the scan saw only one
-    catalog = build_catalog((), inventory)
-    relay = _by_key(catalog)["io_0_2_3151_2b3c_relay_re1"]
-    assert relay.device_key == "io_0_2_3151_2b3c"
-    assert catalog.devices_by_key[relay.device_key].name == "SA2-012M 2B3C"
 
 
 def test_layout_not_matching_the_module_type_is_reported():
@@ -162,7 +131,7 @@ def test_layout_not_matching_the_module_type_is_reported():
         lines=((DEVICE, 3309, 7, 8, 0),),
         conv_in=bytes([0x01, 0x95, 0x95, 0x93, 0x01]),
     )
-    catalog = build_catalog((), _inventory(_layout(program), [CIT]))
+    catalog = _catalog(_inventory(_layout(program), [CIT]))
     (report,) = catalog.program_report
     assert report["problems"] == ["in: 1 data item(s) more than the module type"]
     assert not _by_key(catalog)
@@ -170,14 +139,14 @@ def test_layout_not_matching_the_module_type_is_reported():
 
 def test_sensor_interface_layout():
     program = _master(lines=((DEVICE, 3309, 7, 7, 0),), conv_in=bytes([0x01, 0x95, 0x95, 0x93]))
-    catalog = build_catalog((), _inventory(_layout(program), [CIT]))
+    catalog = _catalog(_inventory(_layout(program), [CIT]))
     entities = _by_key(catalog)
-    flag = entities["io_0_2_3309_0007_status_vld1"]
+    flag = entities["c-it-0200i-1_vld1"]
     assert (flag.diagnostic, flag.enabled_by_default) == (True, False)
     assert catalog.entries_by_name[flag.state_name].bit == 1
-    ai2 = catalog.entries_by_name["io_0_2_3309_0007_analog_2"]
+    ai2 = catalog.entries_by_name["c-it-0200i-1_ai2"]
     assert (ai2.address, ai2.data_type) == (5, "REAL")
-    own = catalog.entries_by_name["io_0_2_3309_0007_internal_temperature"]
+    own = catalog.entries_by_name["c-it-0200i-1_internal_temperature"]
     assert own.address == 9
 
 
@@ -188,7 +157,7 @@ def test_input_output_module_layout():
         conv_in=bytes([0x02, 0x01, 0x93, 0x93, 0x93]),
         conv_out=bytes([0x01]),
     )
-    catalog = build_catalog((), _inventory(_layout(program), [CIR]))
+    catalog = _catalog(_inventory(_layout(program), [CIR]))
     assert catalog.program_report[0]["problems"] == []
     entities = _by_key(catalog)
 
@@ -197,32 +166,32 @@ def test_input_output_module_layout():
         return entry.register, entry.address - base[entry.register], entry.bit
 
     base = {
-        "X": catalog.entries_by_name["io_0_2_3360_5a6b_input_di1"].address,
-        "Y": catalog.entries_by_name["io_0_2_3360_5a6b_relay_do1"].address,
+        "X": catalog.entries_by_name["c-ir-0303m-1_di1"].address,
+        "Y": catalog.entries_by_name["c-ir-0303m-1_do1"].address,
     }
-    assert place("io_0_2_3360_5a6b_input_di3") == ("X", 0, 2)
-    assert place("io_0_2_3360_5a6b_input_click1") == ("X", 0, 4)
-    assert place("io_0_2_3360_5a6b_input_press3") == ("X", 1, 2)
-    assert place("io_0_2_3360_5a6b_tamper_1") == ("X", 1, 4)
-    assert place("io_0_2_3360_5a6b_status_man") == ("X", 2, 6)
-    assert place("io_0_2_3360_5a6b_analog_1") == ("X", 3, None)
-    assert place("io_0_2_3360_5a6b_analog_3") == ("X", 11, None)
-    assert entities["io_0_2_3360_5a6b_analog_2"].device_class == "temperature"
+    assert place("c-ir-0303m-1_di3") == ("X", 0, 2)
+    assert place("c-ir-0303m-1_click1") == ("X", 0, 4)
+    assert place("c-ir-0303m-1_press3") == ("X", 1, 2)
+    assert place("c-ir-0303m-1_tamper1") == ("X", 1, 4)
+    assert place("c-ir-0303m-1_man") == ("X", 2, 6)
+    assert place("c-ir-0303m-1_ai1") == ("X", 3, None)
+    assert place("c-ir-0303m-1_ai3") == ("X", 11, None)
+    assert entities["c-ir-0303m-1_ai2"].device_class == "temperature"
     # no command variables: a relay is a switch that writes its output
-    relay = entities["io_0_2_3360_5a6b_relay_do3"]
+    relay = entities["c-ir-0303m-1_do3"]
     assert (relay.platform, relay.direct_output, relay.press_name) == ("switch", True, None)
-    assert place("io_0_2_3360_5a6b_relay_do3") == ("Y", 0, 2)
+    assert place("c-ir-0303m-1_do3") == ("Y", 0, 2)
     assert catalog.devices_by_key[relay.device_key].name == "C-IR-0303M 5A6B"
 
 
 def test_input_output_module_with_parts_switched_off():
     """Only the status byte and one analog input are used in the program."""
     program = _master(lines=((DEVICE, 3360, 0x5A6B, 3, 0),), conv_in=bytes([0x01, 0x93]))
-    catalog = build_catalog((), _inventory(_layout(program), [CIR]))
+    catalog = _catalog(_inventory(_layout(program), [CIR]))
     assert catalog.program_report[0]["problems"] == []
-    keys = {key.removeprefix("io_0_2_3360_5a6b_") for key in _by_key(catalog)}
-    assert "analog_1" in keys and "status_vld1" in keys
-    assert not any(key.startswith(("input_", "relay_", "analog_2")) for key in keys)
+    keys = {key.removeprefix("c-ir-0303m-1_") for key in _by_key(catalog)}
+    assert "ai1" in keys and "vld1" in keys
+    assert not any(key.startswith(("di", "do", "click", "press", "ai2")) for key in keys)
 
 
 def test_input_output_module_with_its_flags_joined_and_analog_inputs_switched_off():
@@ -232,22 +201,22 @@ def test_input_output_module_with_its_flags_joined_and_analog_inputs_switched_of
         conv_in=bytes([0x03, 0x44, 0x44, 0x44]),
         conv_out=bytes([0x01]),
     )
-    catalog = build_catalog((), _inventory(_layout(program), [CIR]))
+    catalog = _catalog(_inventory(_layout(program), [CIR]))
     assert catalog.program_report[0]["problems"] == []
     entities = _by_key(catalog)
-    base = catalog.entries_by_name["io_0_2_3360_5a6b_input_di1"].address
+    base = catalog.entries_by_name["c-ir-0303m-1_di1"].address
 
     def place(key):
         entry = catalog.entries_by_name[entities[key].state_name]
         return entry.address - base, entry.bit
 
-    assert place("io_0_2_3360_5a6b_input_press3") == (1, 2)
-    assert place("io_0_2_3360_5a6b_tamper_3") == (1, 6)
+    assert place("c-ir-0303m-1_press3") == (1, 2)
+    assert place("c-ir-0303m-1_tamper3") == (1, 6)
     # the status byte is the third byte of the same code
-    assert place("io_0_2_3360_5a6b_status_ouf1") == (2, 0)
-    assert place("io_0_2_3360_5a6b_status_man") == (2, 6)
-    assert not any("analog" in key for key in entities)
-    assert entities["io_0_2_3360_5a6b_relay_do2"].platform == "switch"
+    assert place("c-ir-0303m-1_ouf1") == (2, 0)
+    assert place("c-ir-0303m-1_man") == (2, 6)
+    assert not any(key.endswith(("_ai1", "_ai2", "_ai3")) for key in entities)
+    assert entities["c-ir-0303m-1_do2"].platform == "switch"
 
 
 def test_flag_items_joined_into_one_code_keep_their_bytes():
@@ -257,39 +226,39 @@ def test_flag_items_joined_into_one_code_keep_their_bytes():
         conv_in=bytes([0x02]),
         conv_out=bytes([0xC1, 0xC1]),
     )
-    catalog = build_catalog((), _inventory(_layout(program), [DIMMER]))
+    catalog = _catalog(_inventory(_layout(program), [DIMMER]))
     assert catalog.program_report[0]["problems"] == []
-    in2 = catalog.entries_by_name["io_0_2_3101_3c4d_input_in2"]
-    sw2 = catalog.entries_by_name["io_0_2_3101_3c4d_local_sw2"]
+    in2 = catalog.entries_by_name["da2-22m-1_in2"]
+    sw2 = catalog.entries_by_name["da2-22m-1_sw2"]
     assert (in2.address, in2.bit) == (0, 1)
     assert (sw2.address, sw2.bit) == (1, 1)
 
 
 def test_sensor_interface_with_its_own_thermometer_switched_off():
     program = _master(lines=((DEVICE, 3309, 7, 5, 0),), conv_in=bytes([0x01, 0x93, 0x93, 0x44]))
-    catalog = build_catalog((), _inventory(_layout(program), [CIT]))
+    catalog = _catalog(_inventory(_layout(program), [CIT]))
     assert catalog.program_report[0]["problems"] == []
-    keys = {key.removeprefix("io_0_2_3309_0007_") for key in _by_key(catalog)}
-    assert {"analog_1", "analog_2"} <= keys
+    keys = {key.removeprefix("c-it-0200i-1_") for key in _by_key(catalog)}
+    assert {"ai1", "ai2"} <= keys
     assert "internal_temperature" not in keys
 
 
 def test_sensor_interface_with_its_own_thermometer_left_out():
     # its own thermometer switched off, by a tool that leaves its place out
     program = _master(lines=((DEVICE, 3309, 7, 5, 0),), conv_in=bytes([0x01, 0x93, 0x93]))
-    catalog = build_catalog((), _inventory(_layout(program), [CIT]))
+    catalog = _catalog(_inventory(_layout(program), [CIT]))
     assert catalog.program_report[0]["problems"] == []
-    keys = {key.removeprefix("io_0_2_3309_0007_") for key in _by_key(catalog)}
-    assert {"analog_1", "analog_2", "status_vld1"} <= keys
+    keys = {key.removeprefix("c-it-0200i-1_") for key in _by_key(catalog)}
+    assert {"ai1", "ai2", "vld1"} <= keys
     assert "internal_temperature" not in keys
 
 
 def test_wall_switch_with_its_thermometer_left_out():
     program = _master(lines=((DEVICE, 3126, 0x1A2B, 1, 1),), conv_in=b"\x01", conv_out=b"\x01")
-    catalog = build_catalog((), _inventory(_layout(program), [WSB]))
+    catalog = _catalog(_inventory(_layout(program), [WSB]))
     assert catalog.program_report[0]["problems"] == []
-    keys = {key.removeprefix("io_0_2_3126_1a2b_") for key in _by_key(catalog)}
-    assert {"button_up1", "button_down2", "led_red2"} <= keys
+    keys = {key.removeprefix("wsb2-40-1_") for key in _by_key(catalog)}
+    assert {"up1", "down2", "red2"} <= keys
     assert "temperature" not in keys
 
 
@@ -306,10 +275,11 @@ def test_module_with_its_thermometer_switched_on(hw, code, conv_in, raw_in, temp
         conv_in=conv_in,
         conv_out=bytes([0xC1, 0xC1]) if hw == 3101 else b"",
     )
-    catalog = build_catalog((), _inventory(_layout(program), [code]))
+    catalog = _catalog(_inventory(_layout(program), [code]))
     assert catalog.program_report[0]["problems"] == []
     entities = _by_key(catalog)
-    temp = entities[f"io_0_2_{hw}_0042_temperature"]
+    module = "da2-22m-1" if hw == 3101 else "im2-40b-1"
+    temp = entities[f"{module}_temperature"]
     entry = catalog.entries_by_name[temp.state_name]
     first = min(catalog.entries_by_name[e.state_name].address
                 for e in entities.values() if catalog.entries_by_name[e.state_name].register == "X")
@@ -320,11 +290,11 @@ def test_module_with_its_thermometer_switched_on(hw, code, conv_in, raw_in, temp
 def test_input_module_tamper_contacts_follow_the_two_unused_bits():
     """IM2-140M: inputs in bits 0-13, tamper contacts in bits 16-22 of one 3-byte item."""
     program = _master(lines=((DEVICE, 3109, 0x0042, 3, 0),), conv_in=bytes([0x03]))
-    catalog = build_catalog((), _inventory(_layout(program), [0x0C25]))
+    catalog = _catalog(_inventory(_layout(program), [0x0C25]))
     assert catalog.program_report[0]["problems"] == []
-    in14 = catalog.entries_by_name["io_0_2_3109_0042_input_in14"]
-    tamper1 = catalog.entries_by_name["io_0_2_3109_0042_tamper_1"]
-    tamper7 = catalog.entries_by_name["io_0_2_3109_0042_tamper_7"]
+    in14 = catalog.entries_by_name["im2-140m-1_in14"]
+    tamper1 = catalog.entries_by_name["im2-140m-1_tamper1"]
+    tamper7 = catalog.entries_by_name["im2-140m-1_tamper7"]
     assert in14.bit == 5  # bit 13 of the item
     assert (tamper1.address - in14.address, tamper1.bit) == (1, 0)
     assert (tamper7.address - in14.address, tamper7.bit) == (1, 6)
@@ -354,7 +324,7 @@ async def test_watcher_settles_reloads_or_reports(monkeypatch):
     monkeypatch.setattr(ir, "async_create_issue", lambda *a, **k: created.append(a[2]))
     monkeypatch.setattr(ir, "async_delete_issue", lambda *a, **k: deleted.append(a[2]))
     layout = _layout(HOUSE)
-    catalog = build_catalog((), _inventory(layout, [WSB, RELAY, DIMMER]))
+    catalog = _catalog(_inventory(layout, [WSB, RELAY, DIMMER]))
 
     class Client:
         def __init__(self, inventories):
@@ -417,38 +387,6 @@ SW_hall_GREEN1_OFF R B 101 .1 BOOL PUB_INOUT
 """
 
 
-def test_a_map_added_later_keeps_the_program_entities():
-    from custom_components.epsnet.pubfile import parse_pub_text
-
-    inventory = _inventory(_layout(HOUSE), [WSB, RELAY, DIMMER])
-    before = build_catalog((), inventory)
-    after = build_catalog(parse_pub_text(MAP_ADDED_LATER), inventory, program_first=True)
-
-    program_before = {e.key: e for e in before.entities if e.from_program}
-    program_after = {e.key: e for e in after.entities if e.from_program}
-    assert program_after.keys() == program_before.keys()
-    assert all(program_after[k].enabled_by_default == program_before[k].enabled_by_default
-               for k in program_after)
-    assert set(after.devices_by_key) == set(before.devices_by_key)
-    # the map adds what the program alone cannot do, and nothing that duplicates it
-    added = [e for e in after.entities if not e.from_program]
-    assert added and {e.platform for e in added} <= {"light", "switch"}
-
-
-def test_entries_set_up_with_a_map_are_unchanged_by_the_flag():
-    from custom_components.epsnet.pubfile import parse_pub_text
-
-    inventory = _inventory(_layout(HOUSE), [WSB, RELAY, DIMMER])
-    entries = parse_pub_text(MAP_ADDED_LATER)
-    normal = build_catalog(entries, inventory)
-    with_map_entities = {e.device_key for e in normal.entities if not e.from_program}
-    assert with_map_entities
-    for e in normal.entities:
-        if e.from_program and not e.diagnostic and e.press_name is None:
-            # disabled where the map already shows the module, enabled where it shows nothing
-            assert e.enabled_by_default == (e.device_key not in with_map_entities)
-
-
 CRC = 0x0D31
 
 
@@ -478,18 +416,19 @@ def test_room_controller_variants(conv_in, raw_in, expected):
         conv_in=conv_in,
         conv_out=bytes([0x02] * 4 + [0x01] * 16),  # display contents: not described
     )
-    catalog = build_catalog((), _inventory(_layout(program), [CRC]))
+    catalog = _catalog(_inventory(_layout(program), [CRC]))
     entities = _by_key(catalog)
-    values = {k.rsplit("5a5a_", 1)[1]: catalog.entries_by_name[k] for k, e in entities.items()
+    values = {k.removeprefix("c-rc-0011r-1_"): catalog.entries_by_name[k] for k, e in entities.items()
               if e.platform == "sensor"}
     assert {k: (v.register, v.address, v.data_type) for k, v in values.items()} == expected
-    buttons = [k for k, e in entities.items() if "_button_" in k and e.platform == "binary_sensor"]
+    buttons = [k for k, e in entities.items() if "_button" in k and e.platform == "binary_sensor"]
     assert len(buttons) == 5
-    assert sum(e.platform == "button" for e in entities.values()) == 5
+    # the buttons are taken from the module's description, not tried: never pressed
+    assert not any(e.platform == "button" for e in entities.values())
     assert all(e.platform != "sensor" or e.device_class in ("temperature", "humidity")
                for e in entities.values())
     # the external temperature starts disabled (often nothing is connected), the rest enabled
-    assert {k.rsplit("5a5a_", 1)[1]: entities[k].enabled_by_default
+    assert {k.removeprefix("c-rc-0011r-1_"): entities[k].enabled_by_default
             for k in entities if entities[k].platform == "sensor"} == {
         key: key != "external_temperature" for key in expected}
 
