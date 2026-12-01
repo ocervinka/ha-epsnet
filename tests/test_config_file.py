@@ -1098,3 +1098,176 @@ async def test_names_loaded_again_are_used_only_after_a_confirmation(
         # a relay stays the switch it was: names loaded later change no kind
         assert registry.async_get("switch.sa2_012m_2b3c_relay_1") is not None
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- rules --------------------------------------------------------------------
+
+RULED = """
+RoomTemp R W 300 INT PUB_INOUT
+OutsideTemp R F 304 REAL PUB_OUT
+HeatingMode R B 308 USINT PUB_INOUT
+PumpState R B 309 USINT PUB_OUT
+Schedule_End R L 312 TIME PUB_INOUT
+Note R B 320 STRING[10] PUB_OUT
+FlowPulse R B 340 .0 BOOL PUB_OUT
+"""
+RULES = """\
+  rules:
+    - match: RoomTemp
+      unit: "°C"
+      scale: 0.1
+      precision: 1
+      min: 5
+      max: 30
+      device: Heating
+    - match: "*Temp"
+      no_value: [-40.0, -400]
+    - match: HeatingMode
+      device: Heating
+      choices:
+        0: "Off"
+        1: Auto
+        2: Manual
+    - match: PumpState
+      choices:
+        0: Stopped
+        1: Running
+    - match: "Schedule_*"
+      as: time_of_day
+      end_of_day: true
+    - match: Note
+      text_encoding: cp852
+    - match: FlowPulse
+      fast: true
+"""
+
+
+def _ruled_config():
+    text = dump_config(first_config(_house().program_layout, parse_pub_text(RULED), "en"))
+    return load_config(text.replace("  rules: []\n", RULES))
+
+
+def test_rules_are_read_checked_and_written_back():
+    config = _ruled_config()
+    assert config.rule_properties("RoomTemp") == {
+        "unit": "°C", "scale": 0.1, "precision": 1, "min": 5, "max": 30,
+        "device": "Heating", "no_value": (-40.0, -400),
+    }
+    assert config.rules[2].properties["choices"] == {0: "Off", 1: "Auto", 2: "Manual"}
+    assert load_config(dump_config(config)) == config
+
+    def problem(old: str, new: str) -> str:
+        return _problems(dump_config(config).replace(old, new))[0][1]
+
+    assert "`scale` cannot be 0" in problem("scale: 0.1", "scale: 0")
+    assert "`precision` is 0 to 6" in problem("precision: 1", "precision: 9")
+    assert "`min` must be a number" in problem("min: 5", "min: low")
+    assert "a choice is `<whole number>: <text>`" in problem("        1: Auto", "        auto: Auto")
+    assert "two choices have the same text" in problem("        1: Auto", "        1: Manual")
+    assert "is not a text encoding" in problem("cp852", "klingon")
+    assert "`no_value` is a number or a list" in problem("[-40.0, -400]", "[none]")
+    assert "`fast` must be true or false" in problem("fast: true", "fast: often")
+
+
+def test_rules_shape_the_entities_of_variables():
+    catalog = build_file_catalog(_ruled_config(), _house())
+    specs = _specs(catalog)
+    room = specs["var:RoomTemp"]
+    assert (room.platform, room.native_unit_of_measurement, room.scale, room.precision) == (
+        "number", "°C", 0.1, 1)
+    assert (room.min_value, room.max_value, room.no_value) == (5, 30, (-40.0, -400))
+    # a device of the user's own, made by naming it
+    assert room.device_key == specs["var:HeatingMode"].device_key == "device:heating"
+    assert catalog.devices_by_key["device:heating"].name == "Heating"
+    assert specs["var:OutsideTemp"].device_key == "program-variables"
+    # texts for whole numbers: chosen when the variable can be written, shown otherwise
+    assert (specs["var:HeatingMode"].platform, specs["var:HeatingMode"].choices) == (
+        "select", ((0, "Off"), (1, "Auto"), (2, "Manual")))
+    assert specs["var:PumpState"].platform == "sensor"
+    assert (specs["var:Schedule_End"].platform, specs["var:Schedule_End"].end_of_day) == (
+        "time", True)
+    assert catalog.entries_by_name["Note"].text_encoding == "cp852"
+    # without a rule: what the file's settings say, for every text
+    text = dump_config(_ruled_config()).replace("    - match: Note\n      text_encoding: cp852\n", "")
+    assert build_file_catalog(load_config(text), _house()).entries_by_name[
+        "Note"].text_encoding is None
+    whole = build_file_catalog(
+        load_config(text.replace("text_encoding: auto", "text_encoding: windows-1252")), _house())
+    assert whole.entries_by_name["Note"].text_encoding == "windows-1252"
+    assert specs["var:FlowPulse"].fast and not specs["var:PumpState"].fast
+
+
+def test_texts_are_utf8_when_they_can_be_else_central_european():
+    from custom_components.epsnet.epsnet_udp import _decode_value
+    from custom_components.epsnet.models import PubEntry
+
+    def text(raw: bytes, encoding: str | None = None) -> str:
+        entry = PubEntry("T", "R", "B", 0, None, "STRING[10]", "PUB_OUT", 0, text_encoding=encoding)
+        return _decode_value(entry, raw.ljust(11, b"\x00"))
+
+    assert text("čidlo".encode("utf-8")) == "čidlo"
+    assert text("čidlo".encode("cp1250")) == "čidlo"
+    assert text("čidlo".encode("cp852"), "cp852") == "čidlo"
+
+
+async def test_ruled_variables_in_home_assistant(hass: HomeAssistant) -> None:
+    from custom_components.epsnet import fast_lane_entries
+    from tests.test_integration import _enable
+
+    values = {"RoomTemp": 215, "OutsideTemp": -40.0, "HeatingMode": 1, "PumpState": 7,
+              "Schedule_End": 86_400_000}
+    written: list[tuple[str, object]] = []
+
+    async def _get_values(entries, *_a, **_k):
+        return {e.name: values.get(e.name, 0) for e in entries}
+
+    async def _set_value(entry, value):
+        written.append((entry.name, value))
+
+    with _patch_plc_with_a_program_layout(RULED), patch.multiple(
+        _CLIENT,
+        get_values=AsyncMock(side_effect=_get_values),
+        set_value=AsyncMock(side_effect=_set_value),
+    ):
+        entry = await _set_up(hass)
+        await _change_config(hass, entry, "  rules: []\n", RULES)
+        await _enable(
+            hass, entry, "number.cpu_roomtemp", "sensor.cpu_outsidetemp",
+            "select.heating_heatingmode", "sensor.cpu_pumpstate", "time.cpu_schedule_end",
+            "binary_sensor.cpu_flowpulse",
+        )
+        # the entity ID is the one made at setup, when the variable was on the PLC's device
+        room = hass.states.get("number.cpu_roomtemp")
+        assert room.name == "Heating RoomTemp"
+        assert (room.state, room.attributes["unit_of_measurement"]) == ("21.5", "°C")
+        assert (room.attributes["min"], room.attributes["max"], room.attributes["step"]) == (
+            5, 30, 0.1)
+        # -40 means that no sensor is connected
+        assert hass.states.get("sensor.cpu_outsidetemp").state == "unknown"
+        mode = hass.states.get("select.heating_heatingmode")
+        assert (mode.state, mode.attributes["options"]) == ("Auto", ["Off", "Auto", "Manual"])
+        # a number the file has no text for
+        assert hass.states.get("sensor.cpu_pumpstate").state == "unknown"
+        assert hass.states.get("time.cpu_schedule_end").state == "23:59:59"
+
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": "number.cpu_roomtemp", "value": 22.5},
+            blocking=True)
+        await hass.services.async_call(
+            "select", "select_option",
+            {"entity_id": "select.heating_heatingmode", "option": "Manual"}, blocking=True)
+        await hass.services.async_call(
+            "time", "set_value", {"entity_id": "time.cpu_schedule_end", "time": "23:59:59"},
+            blocking=True)
+        await hass.services.async_call(
+            "time", "set_value", {"entity_id": "time.cpu_schedule_end", "time": "22:00:00"},
+            blocking=True)
+        assert written == [
+            ("RoomTemp", 225), ("HeatingMode", 2),
+            ("Schedule_End", 86_400_000), ("Schedule_End", 79_200_000),
+        ]
+        runtime = hass.data[DOMAIN][entry.entry_id]
+        # read on the fast lane once its entity is enabled
+        assert "FlowPulse" not in {e.name for e in fast_lane_entries(runtime.catalog)}
+        assert "FlowPulse" in {e.name for e in runtime.coordinator._fast_entries}
+        await hass.config_entries.async_unload(entry.entry_id)

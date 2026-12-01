@@ -41,6 +41,20 @@ def readable_real(value):
     return value
 
 
+def shown_number(value, spec, *, is_real: bool):
+    """A number of the PLC as an entity shows it: None for a value that means
+    "no value", scaled when the config file gives a scale."""
+    if value is None or isinstance(value, (str, bool)):
+        return None
+    if any(value == nothing for nothing in spec.no_value):
+        return None
+    if is_real:
+        value = readable_real(value)
+    if spec.scale:
+        value = float(f"{value * spec.scale:.10g}")
+    return value
+
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     runtime = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
@@ -63,19 +77,29 @@ class EpsnetNumberEntity(EpsnetEntity, NumberEntity):
         low, high = _INTEGER_RANGES.get(data_type, _REAL_RANGE)
         self._attr_native_min_value = low
         self._attr_native_max_value = high
-        self._attr_native_step = 1 if data_type in _INTEGER_RANGES else _REAL_STEP
+        self._is_integer = data_type in _INTEGER_RANGES
+        self._scale = spec.scale or 1
+        step = 1 if self._is_integer else _REAL_STEP
+        if spec.scale:
+            # the limits and the step of the PLC's value, as the value shown
+            low, high = sorted((low * self._scale, high * self._scale))
+            step = abs(step * self._scale)
+        if spec.precision is not None:
+            step = 10**-spec.precision
+        self._attr_native_min_value = low if spec.min_value is None else spec.min_value
+        self._attr_native_max_value = high if spec.max_value is None else spec.max_value
+        self._attr_native_step = step
+        self._attr_native_unit_of_measurement = spec.native_unit_of_measurement
 
     @property
     def native_value(self) -> float | int | None:
-        value = self._state_value
-        if value is None or isinstance(value, str):
-            return None
-        return readable_real(value) if self._is_real else value
+        return shown_number(self._state_value, self.spec, is_real=self._is_real)
 
     async def async_set_native_value(self, value: float) -> None:
         if self.spec.set_value_name is None:
             return
-        new = int(value) if self._attr_native_step == 1 else float(value)
+        raw = value / self._scale
+        new = round(raw) if self._is_integer else float(raw)
         await self.coordinator.async_set_scalar(self.spec.set_value_name, new)
         self._set_optimistic_state(new)
 

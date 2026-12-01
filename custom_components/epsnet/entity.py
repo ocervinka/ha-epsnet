@@ -137,6 +137,6 @@ class EpsnetEntity(CoordinatorEntity):
                 for registry_key in device.registry_keys
             },
             "manufacturer": device.manufacturer or "Tecomat/iNELS",
-            "model": device.model,
+            "model": device.model or None,
             "name": device.name,
         }

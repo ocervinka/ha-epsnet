@@ -113,6 +113,9 @@ class PubEntry:
     access: str
     line_number: int
     is_virtual: bool = False
+    # for a text: the code page it is read in; None = UTF-8 when the bytes
+    # are valid UTF-8, else Windows-1250
+    text_encoding: str | None = None
 
 
     @property
@@ -623,6 +626,18 @@ class EntitySpec:
     inverted: bool = False
     # the entity that acts as a press of a button: the button's own name
     press_of: str | None = None
+    # A variable, by the rules of the config file: the value shown is the PLC's
+    # times ``scale``; decimal places; limits of a number that is set; texts
+    # for whole numbers; values that mean "no value"; read on the fast lane;
+    # a time of day whose 23:59:59 is written as 24:00:00.
+    scale: float | None = None
+    precision: int | None = None
+    min_value: float | None = None
+    max_value: float | None = None
+    choices: tuple[tuple[int, str], ...] = ()
+    no_value: tuple[float, ...] = ()
+    fast: bool = False
+    end_of_day: bool = False
     # an event entity of a button: (event, "scan" or "counter", counter variable)
     events: tuple[tuple[str, str, str | None], ...] = ()
     # the entity's name is "<this> <a word from the translations>"

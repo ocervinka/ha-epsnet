@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 from .coordinator import EpsnetPollMetricsSnapshot
 from .const import DOMAIN
 from .entity import EpsnetEntity
-from .number import readable_real
+from .number import shown_number
 from .variable_values import (
     DATE,
     DATE_TIME,
@@ -170,6 +170,16 @@ class EpsnetVariableSensorEntity(EpsnetEntity, SensorEntity):
             self._attr_device_class = "date"
         elif self._kind == DATE_TIME:
             self._attr_device_class = "timestamp"
+        if self._kind is None:
+            self._choices = dict(spec.choices)
+            if self._choices:
+                self._attr_device_class = "enum"
+                self._attr_options = list(self._choices.values())
+            else:
+                self._attr_native_unit_of_measurement = spec.native_unit_of_measurement
+                if spec.native_unit_of_measurement:
+                    self._attr_state_class = "measurement"
+                self._attr_suggested_display_precision = spec.precision
 
     @property
     def available(self) -> bool:
@@ -191,4 +201,9 @@ class EpsnetVariableSensorEntity(EpsnetEntity, SensorEntity):
             return calendar_date(value)
         if self._kind == DATE_TIME:
             return date_time(value, dt_util.get_default_time_zone())
-        return readable_real(value) if self._is_real else value
+        if self._kind is None and self._choices:
+            # a number the file has no text for is no state of the entity
+            return self._choices.get(value) if isinstance(value, int) else None
+        if isinstance(value, str):
+            return value
+        return shown_number(value, self.spec, is_real=self._is_real)

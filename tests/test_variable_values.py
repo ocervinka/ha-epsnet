@@ -48,8 +48,8 @@ def test_a_duration_is_a_count_of_milliseconds():
         (0, time(0, 0)),
         (20 * 3600 * 1000, time(20, 0)),
         (86_399_999, time(23, 59, 59, 999000)),
-        # a whole day or more is a duration, or a schedule's end of the day
-        (86_400_000, None),
+        # more than a whole day is a duration
+        (86_400_001, None),
         (-1, None),
     ],
 )
@@ -57,6 +57,16 @@ def test_a_time_of_day_is_a_count_of_milliseconds_within_a_day(milliseconds, exp
     assert time_of_day(milliseconds) == expected
     if expected is not None:
         assert time_of_day_milliseconds(expected) == milliseconds
+
+
+def test_the_end_of_the_day_is_read_as_its_last_second():
+    """24:00:00 is what PLC programs use for "to the end of the day"; a clock
+    and Home Assistant have no such time."""
+    assert time_of_day(86_400_000) == time(23, 59, 59)
+    # written as set, unless the variable is said to mean the end of the day
+    assert time_of_day_milliseconds(time(23, 59, 59)) == 86_399_000
+    assert time_of_day_milliseconds(time(23, 59, 59), end_of_day=True) == 86_400_000
+    assert time_of_day_milliseconds(time(23, 59, 58), end_of_day=True) == 86_398_000
 
 
 def test_a_date_and_time_is_a_floating_point_count_of_seconds_in_local_time():

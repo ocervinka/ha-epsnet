@@ -328,7 +328,15 @@ def _decode_value(point: PointLike, payload: bytes) -> ScalarValue:
 
     # a string ends at its first zero byte; what follows is left over from
     # longer texts. The PLC's tools write texts in the Central European code page
-    return payload.split(b"\x00", 1)[0].decode("cp1250", errors="replace")
+    text = payload.split(b"\x00", 1)[0]
+    encoding = getattr(point, "text_encoding", None)
+    if encoding:
+        return text.decode(encoding, errors="replace")
+    # new programs write UTF-8; the PLC's older tools the Central European code page
+    try:
+        return text.decode("utf-8")
+    except UnicodeDecodeError:
+        return text.decode("cp1250", errors="replace")
 
 
 def _point_end_address(point: PointLike) -> int:

@@ -47,10 +47,19 @@ def duration_milliseconds(seconds: float) -> int:
     return round(seconds * 1000)
 
 
+END_OF_DAY = time(23, 59, 59)
+
+
 def time_of_day(milliseconds) -> time | None:
-    """The time of day, or None when the value is none (negative, 24 h or more)."""
+    """The time of day, or None when the value is none (negative, more than 24 h).
+
+    24:00:00, which PLC programs use for "to the end of the day", is no time
+    of day a clock or Home Assistant knows: it is read as 23:59:59.
+    """
     if isinstance(milliseconds, bool) or not isinstance(milliseconds, int):
         return None
+    if milliseconds == _DAY_MS:
+        return END_OF_DAY
     if not 0 <= milliseconds < _DAY_MS:
         return None
     seconds, ms = divmod(milliseconds, 1000)
@@ -59,7 +68,10 @@ def time_of_day(milliseconds) -> time | None:
     return time(hour, minute, second, ms * 1000)
 
 
-def time_of_day_milliseconds(value: time) -> int:
+def time_of_day_milliseconds(value: time, *, end_of_day: bool = False) -> int:
+    """Milliseconds since midnight. With ``end_of_day`` 23:59:59 is 24:00:00."""
+    if end_of_day and value.replace(microsecond=0) == END_OF_DAY:
+        return _DAY_MS
     return (
         (value.hour * 60 + value.minute) * 60 + value.second
     ) * 1000 + value.microsecond // 1000

@@ -35,6 +35,6 @@ class EpsnetTimeEntity(EpsnetEntity, TimeEntity):
         return time_of_day(self._state_value)
 
     async def async_set_value(self, value: time) -> None:
-        milliseconds = time_of_day_milliseconds(value)
+        milliseconds = time_of_day_milliseconds(value, end_of_day=self.spec.end_of_day)
         await self.coordinator.async_set_scalar(self.spec.set_value_name, milliseconds)
         self._set_optimistic_state(milliseconds)

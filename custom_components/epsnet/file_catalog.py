@@ -53,6 +53,8 @@ from .variable_values import (
 
 PRESS_KEY_SUFFIX = "_press"
 EVENT_KEY_SUFFIX = "_event"
+# a device a rule names for variables; a module's id never has a colon
+OWN_DEVICE_KEY_PREFIX = "device:"
 _NUMBER_TYPES = frozenset(
     {"BYTE", "USINT", "SINT", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "REAL", "LREAL"}
 )
@@ -771,7 +773,8 @@ class _Builder:
         if text_length is not None:
             kinds = (TEXT,) if text_length < _LONGEST_READ else ()
         is_bool = data_type == "BOOL"
-        if not is_bool and not kinds and data_type not in _NUMBER_TYPES:
+        is_number = data_type in _NUMBER_TYPES
+        if not is_bool and not kinds and not is_number:
             return None
         properties = self.config.rule_properties(variable.name)
         writable = (
@@ -779,7 +782,14 @@ class _Builder:
             and variable.register == "R"
             and properties.get("access") != "never_write"
         )
+        entry = self.entries[variable.name]
+        # a rule's code page, else the one of the file's settings; "auto" is
+        # UTF-8 when the bytes are valid UTF-8, else Windows-1250
+        encoding = properties.get("text_encoding") or self.config.text_encoding
+        if text_length is not None and encoding != "auto":
+            entry = self.entries[variable.name] = replace(entry, text_encoding=str(encoding))
         kind = None
+        number: dict[str, object] = {}
         if kinds:
             wanted = properties.get("as")
             kind = wanted if wanted in kinds else kinds[0]
@@ -791,21 +801,53 @@ class _Builder:
             platform = "switch" if writable else "binary_sensor"
         else:
             can_set = writable
-            platform = "number" if writable else "sensor"
-        device_key = self.device_of.get(variable.name, PROGRAM_VARIABLES_DEVICE_KEY)
+            choices = properties.get("choices") if data_type not in ("REAL", "LREAL") else None
+            if choices:
+                platform = "select" if writable else "sensor"
+                number = {"choices": tuple(choices.items())}
+            else:
+                platform = "number" if writable else "sensor"
+                number = {
+                    "native_unit_of_measurement": properties.get("unit"),
+                    "scale": properties.get("scale"),
+                    "precision": properties.get("precision"),
+                    "min_value": properties.get("min"),
+                    "max_value": properties.get("max"),
+                    "no_value": tuple(properties.get("no_value", ())),
+                }
+        device_key = self.device_of.get(variable.name)
+        if device_key is None and properties.get("device"):
+            device_key = self._own_device(str(properties["device"]))
         return EntitySpec(
             key=PROGRAM_VARIABLE_KEY_PREFIX + variable.name,
             platform=platform,
             name=variable.entity_name or variable.name,
             state_name=variable.name,
-            value_kind=self.entries[variable.name].value_kind,
+            value_kind=entry.value_kind,
             set_value_name=variable.name if can_set else None,
-            native_unit_of_measurement=properties.get("unit"),
             enabled_by_default=bool(variable.enabled),
-            device_key=device_key,
+            device_key=device_key or PROGRAM_VARIABLES_DEVICE_KEY,
             variable=True,
             variable_kind=kind,
+            fast=bool(properties.get("fast")),
+            end_of_day=bool(properties.get("end_of_day")) and kind == TIME_OF_DAY,
+            **number,
         )
+
+    def _own_device(self, name: str) -> str:
+        """A device of the user's own, made by a rule that names it."""
+        key = f"{OWN_DEVICE_KEY_PREFIX}{_slug(name)}"
+        if key not in self.devices:
+            self.devices[key] = DetectedDevice(
+                key=key,
+                name=name,
+                type_key="variables",
+                model="",
+                subsystem="plc",
+                manufacturer="",
+                discovery_source="config_file",
+            )
+        return key
 
 
 def _replace(spec: EntitySpec, changes: dict[str, object]) -> EntitySpec:

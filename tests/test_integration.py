@@ -1182,7 +1182,7 @@ async def test_time_date_and_text_variables_are_shown_and_set(
     values = {
         "StairsDelay": 90_500,  # milliseconds
         "WakeUp": 6 * 3_600_000 + 30 * 60_000,
-        "PumpRunTime": 86_400_000,  # 24 hours: no time of day
+        "PumpRunTime": 86_400_000,  # 24:00:00, the end of the day
         "FilterChanged": 1431302400.0,  # seconds since 1970, the PLC's local time
         "LastAlarm": 1795348017.0,
         "LastAlarmText": "Chyba čidla",
@@ -1237,8 +1237,8 @@ async def test_time_date_and_text_variables_are_shown_and_set(
         delay = hass.states.get("number.cpu_stairsdelay")
         assert (delay.state, delay.attributes["unit_of_measurement"]) == ("90.5", "s")
         assert hass.states.get("time.cpu_wakeup").state == "06:30:00"
-        # 24 hours is no time of day
-        assert hass.states.get("sensor.cpu_pumpruntime").state == "unavailable"
+        # 24:00:00 is shown as the last second of the day
+        assert hass.states.get("sensor.cpu_pumpruntime").state == "23:59:59"
         assert hass.states.get("date.cpu_filterchanged").state == "2015-05-11"
         # 11:46:57 in the PLC is 11:46:57 in Home Assistant's time zone
         assert hass.states.get("datetime.cpu_lastalarm").state == "2026-11-22T10:46:57+00:00"

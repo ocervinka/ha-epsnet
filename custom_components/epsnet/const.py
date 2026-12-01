@@ -33,8 +33,8 @@ CONFIG_FILE_DIRECTORY = "epsnet"
 MERGED_CATALOG_BASENAME = "merged_catalog"
 
 SUPPORTED_PLATFORMS = (
-    "binary_sensor", "button", "date", "datetime", "event", "light", "number", "sensor",
-    "switch", "time",
+    "binary_sensor", "button", "date", "datetime", "event", "light", "number", "select",
+    "sensor", "switch", "time",
 )
 
 ISSUE_TRACKER_URL = "https://github.com/ocervinka/ha-epsnet/issues"

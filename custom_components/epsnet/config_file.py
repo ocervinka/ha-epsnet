@@ -126,14 +126,19 @@ class VariableConfig:
         return f"{self.register} {self.address}{bit}"
 
 
+# What a rule can set, in the order the file is written in.
+RULE_KEYS = (
+    "as", "access", "unit", "scale", "precision", "min", "max", "choices", "no_value",
+    "device", "fast", "text_encoding", "end_of_day",
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Rule:
     """Properties for all variables whose names match a pattern."""
 
     match: str
-    shown_as: str | None = None
-    access: str | None = None  # "never_write"
-    unit: str | None = None
+    properties: dict[str, object] = field(default_factory=dict)
 
     def matches(self, name: str) -> dict[str, str] | None:
         """The words the pattern kept from ``name``; None when it does not match."""
@@ -164,15 +169,12 @@ class ConfigFile:
     def variables(self) -> tuple[VariableConfig, ...]:
         return self.own + self.inputs_outputs + self.attached + self.free
 
-    def rule_properties(self, name: str) -> dict[str, str]:
+    def rule_properties(self, name: str) -> dict[str, object]:
         """What the rules set for one variable: each property from the last rule."""
-        properties: dict[str, str] = {}
+        properties: dict[str, object] = {}
         for rule in self.rules:
-            if rule.matches(name) is None:
-                continue
-            for key, value in (("as", rule.shown_as), ("access", rule.access), ("unit", rule.unit)):
-                if value is not None:
-                    properties[key] = value
+            if rule.matches(name) is not None:
+                properties.update(rule.properties)
         return properties
 
 
@@ -535,21 +537,79 @@ def _read_attach(reader: _Reader, attach: _Map | None) -> tuple[tuple[str, ...],
     return tuple(strip), tuple(patterns)
 
 
+def _number(reader: _Reader, item: _Map, key: str) -> float | int | None:
+    if key not in item:
+        return None
+    value = item[key]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        reader.problem(item.lines[key], f"`{key}` must be a number")
+        return None
+    return value
+
+
 def _read_rules(reader: _Reader, items: _Seq) -> tuple[Rule, ...]:
     rules = []
     for item, line in zip(items, items.lines):
         if not isinstance(item, _Map):
             reader.problem(line, "a rule starts with `match:`")
             continue
-        reader.keys(item, ("match", "as", "access", "unit"))
+        reader.keys(item, ("match",) + RULE_KEYS)
         match = reader.text(item, "match", required=True)
-        shown_as = reader.choice(item, "as", AS_FOR_TIME)
-        access = reader.choice(item, "access", ("never_write",))
-        unit = reader.text(item, "unit")
+        found: dict[str, object] = {
+            "as": reader.choice(item, "as", AS_FOR_TIME),
+            "access": reader.choice(item, "access", ("never_write",)),
+            "unit": reader.text(item, "unit"),
+            "scale": _number(reader, item, "scale"),
+            "min": _number(reader, item, "min"),
+            "max": _number(reader, item, "max"),
+            "device": reader.text(item, "device"),
+            "fast": reader.boolean(item, "fast"),
+            "end_of_day": reader.boolean(item, "end_of_day"),
+        }
+        if found["scale"] == 0:
+            reader.problem(item.lines["scale"], "`scale` cannot be 0")
+        precision = _number(reader, item, "precision")
+        if precision is not None:
+            if isinstance(precision, int) and 0 <= precision <= 6:
+                found["precision"] = precision
+            else:
+                reader.problem(item.lines["precision"], "`precision` is 0 to 6 decimal places")
+        encoding = reader.text(item, "text_encoding")
+        if encoding is not None:
+            try:
+                codecs.lookup(encoding)
+                found["text_encoding"] = encoding
+            except LookupError:
+                reader.problem(item.lines["text_encoding"], f"`{encoding}` is not a text encoding")
+        if "choices" in item:
+            choices = reader.mapping(item, "choices")
+            if choices is not None:
+                texts: dict[int, str] = {}
+                for key in choices:
+                    text = reader.text(choices, key)
+                    try:
+                        texts[int(key)] = text or ""
+                    except ValueError:
+                        reader.problem(choices.lines[key], "a choice is `<whole number>: <text>`")
+                    if not text:
+                        reader.problem(choices.lines[key], "a choice needs its text")
+                if len(set(texts.values())) != len(texts):
+                    reader.problem(item.lines["choices"], "two choices have the same text")
+                if texts:
+                    found["choices"] = texts
+                else:
+                    reader.problem(item.lines["choices"], "`choices` is empty")
+        if "no_value" in item:
+            values = item["no_value"] if isinstance(item["no_value"], _Seq) else [item["no_value"]]
+            if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values) and values:
+                found["no_value"] = tuple(values)
+            else:
+                reader.problem(item.lines["no_value"], "`no_value` is a number or a list of numbers")
+        properties = {key: found[key] for key in RULE_KEYS if found.get(key) is not None}
         if match is not None:
             if len(item) == 1:
                 reader.problem(line, "the rule sets nothing")
-            rules.append(Rule(match=match, shown_as=shown_as, access=access, unit=unit))
+            rules.append(Rule(match=match, properties=properties))
     return tuple(rules)
 
 
@@ -900,12 +960,16 @@ def dump_config(config: ConfigFile) -> str:
         lines.append("  rules:")
         for rule in config.rules:
             lines.append(f"    - match: {_scalar(rule.match)}")
-            if rule.shown_as is not None:
-                lines.append(f"      as: {rule.shown_as}")
-            if rule.access is not None:
-                lines.append(f"      access: {rule.access}")
-            if rule.unit is not None:
-                lines.append(f"      unit: {_scalar(rule.unit)}")
+            for key, value in rule.properties.items():
+                if key == "choices":
+                    lines.append("      choices:")
+                    lines.extend(f"        {number}: {_scalar(text)}" for number, text in value.items())
+                elif key == "no_value":
+                    lines.append(f"      no_value: [{', '.join(repr(v) for v in value)}]")
+                elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                    lines.append(f"      {key}: {value!r}")
+                else:
+                    lines.append(f"      {key}: {_scalar(value)}")
     else:
         lines.append("  rules: []")
     return "\n".join(lines) + "\n\n" + _lists_text(config)

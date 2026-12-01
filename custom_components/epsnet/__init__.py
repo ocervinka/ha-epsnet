@@ -73,8 +73,8 @@ def _async_register_devices(hass, *, entry_id: str, catalog: EntityCatalog) -> N
         device_registry.async_get_or_create(
             config_entry_id=entry_id,
             identifiers=_registry_identifiers(entry_id, device.key),
-            manufacturer=device.manufacturer,
-            model=device.model,
+            manufacturer=device.manufacturer or None,
+            model=device.model or None,
             name=device.name,
         )
 
@@ -300,14 +300,34 @@ def _drop_slot_identifiers(hass, entry) -> None:
             registry.async_update_device(device.id, new_identifiers=kept)
 
 
-def fast_lane_entries(catalog: EntityCatalog) -> tuple[PubEntry, ...]:
-    """The on/off inputs (buttons, motion sensors, contacts) read on the fast lane."""
+def fast_lane_entries(
+    catalog: EntityCatalog, enabled: frozenset[str] = frozenset()
+) -> tuple[PubEntry, ...]:
+    """What is read on the fast lane: the on/off inputs (buttons, motion
+    sensors, contacts), and the variables a rule of the config file puts there.
+
+    ``enabled``: keys of entities the user enabled; a variable's entity starts
+    disabled, and is read only once it is enabled.
+    """
     fast_names = {
         spec.state_name
-        for spec in catalog.entities_for_platform("binary_sensor")
-        if spec.enabled_by_default
+        for spec in catalog.entities
+        if (spec.platform == "binary_sensor" and not spec.variable and spec.enabled_by_default)
+        or (spec.fast and (spec.enabled_by_default or spec.key in enabled))
     }
     return tuple(e for e in catalog.state_entries() if e.name in fast_names)
+
+
+def _enabled_keys(hass, entry) -> frozenset[str]:
+    """Keys of this entry's entities that are enabled in Home Assistant."""
+    from homeassistant.helpers import entity_registry as er
+
+    prefix = f"{entry.entry_id}_"
+    return frozenset(
+        item.unique_id.removeprefix(prefix)
+        for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if item.disabled_by is None
+    )
 
 
 async def async_migrate_entry(hass, entry) -> bool:
@@ -428,7 +448,7 @@ async def async_setup_entry(hass, entry) -> bool:
         scan_interval_milliseconds=int(entry.data[CONF_SCAN_INTERVAL]),
         config_entry=entry,
         fast_scan_interval_milliseconds=fast_ms,
-        fast_entries=fast_lane_entries(catalog),
+        fast_entries=fast_lane_entries(catalog, _enabled_keys(hass, entry)),
     )
     await coordinator.async_config_entry_first_refresh()
     coordinator.start_fast_lane()
