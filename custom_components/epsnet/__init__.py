@@ -58,6 +58,9 @@ class EpsnetRuntimeData:
     pub_enrichment_active: bool
     # the config file; None while it could not be written yet
     config_path: str | None = None
+    # the config that is applied, and what keeps it and Home Assistant alike
+    config: object = None
+    sync: object = None
 
 
 def _registry_identifiers(entry_id: str, *keys: str) -> set[tuple[str, str]]:
@@ -424,7 +427,8 @@ async def async_setup_entry(hass, entry) -> bool:
     """Set up EPSNET from a config entry."""
     from homeassistant.exceptions import ConfigEntryNotReady
 
-    from .config_store import async_resolve_config
+    from .config_store import async_record_changes, async_resolve_config, async_write_pending
+    from .config_sync import ConfigSync, async_catch_up
     from .coordinator import EpsnetDataCoordinator
     from .file_catalog import build_file_catalog
 
@@ -452,6 +456,16 @@ async def async_setup_entry(hass, entry) -> bool:
             _async_remove_what_was_before_the_file(hass, entry, catalog)
         _async_remove_replaced_entities(hass, entry, catalog)
         _async_remove_unused_variable_entities(hass, entry, catalog)
+        config = resolved.config
+        if resolved.path is not None:
+            await async_write_pending(hass, entry)
+            changes = async_catch_up(hass, entry, config, catalog)
+            if changes:
+                from .config_edit import apply_changes
+
+                await async_record_changes(hass, entry, changes)
+                config = apply_changes(config, changes)
+                catalog = build_file_catalog(config, inventory)
         _log_shared_addresses(entry)
         _async_update_no_map_issue(hass, entry, catalog, has_map=bool(entries))
         if entries and not catalog.devices_by_key:
@@ -503,8 +517,13 @@ async def async_setup_entry(hass, entry) -> bool:
         artifact_path=str(artifact_path),
         pub_enrichment_active=bool(entries),
         config_path=str(resolved.path) if resolved.path else None,
+        config=config,
     )
+    runtime = hass.data[DOMAIN][entry.entry_id]
     await hass.config_entries.async_forward_entry_setups(entry, SUPPORTED_PLATFORMS)
+    if resolved.path is not None:
+        runtime.sync = ConfigSync(hass, entry, runtime)
+        runtime.sync.start()
     from .program_layout import layout_fingerprint
     from .program_watch import ProgramWatcher
 
@@ -565,6 +584,9 @@ async def async_unload_entry(hass, entry) -> bool:
     )
     if unload_ok:
         if runtime is not None:
+            if runtime.sync is not None:
+                # what was changed in Home Assistant is written before a reload reads it
+                await runtime.sync.async_settle()
             await runtime.coordinator.async_shutdown()
             await runtime.client.async_close()
         hass.data[DOMAIN].pop(entry.entry_id, None)

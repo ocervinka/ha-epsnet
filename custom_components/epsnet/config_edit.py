@@ -10,6 +10,8 @@ edits cannot handle), the whole file is written anew instead.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
+
 import yaml
 
 from .config_file import (
@@ -24,8 +26,75 @@ from .config_file import (
 
 # keys of a module and of an input or output the integration may set
 _MODULE_KEYS = ("name", "cib_address", "program_name")
-_CHANNEL_KEYS = ("name", "program_name", "as", "control", "commands")
+_CHANNEL_KEYS = ("name", "program_name", "enabled", "as", "control", "commands")
+# of a variable the user listed under ``own``; the other lists are written anew
+_VARIABLE_KEYS = ("name", "enabled")
 _ATTRIBUTES = {"as": "shown_as"}
+_VARIABLE_ATTRIBUTES = {"name": "entity_name"}
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    """One key changed from Home Assistant: a name, or enabled.
+
+    Of a module (``key`` is None), of an input or output (``module`` and
+    ``key``), or of a variable (``module`` is None, ``key`` is its name).
+    """
+
+    module: str | None
+    key: str | None
+    field: str  # "name" or "enabled"
+    value: str | bool
+
+
+def target_of(config: ConfigFile, entity_key: str) -> tuple[str | None, str] | None:
+    """(module id, input or output key) or (None, variable name) for the key
+    of an entity; None for an entity that has no ``name:`` and ``enabled:`` of
+    its own in the file (the entity that writes a press, a button's events)."""
+    from .catalog import PROGRAM_VARIABLE_KEY_PREFIX
+
+    if entity_key.startswith(PROGRAM_VARIABLE_KEY_PREFIX):
+        name = entity_key.removeprefix(PROGRAM_VARIABLE_KEY_PREFIX)
+        return (None, name) if any(v.name == name for v in config.variables) else None
+    module_id, _, key = entity_key.partition("_")
+    for module in config.modules:
+        if module.id == module_id:
+            return (module_id, key) if key in module.channels else None
+    return None
+
+
+def apply_changes(config: ConfigFile, changes) -> ConfigFile:
+    """``config`` with the changes made; one whose target is not there is left out."""
+    for change in changes:
+        if change.module is None:
+            field = _VARIABLE_ATTRIBUTES.get(change.field, change.field)
+            config = replace(
+                config,
+                **{
+                    which: tuple(
+                        replace(variable, **{field: change.value})
+                        if variable.name == change.key
+                        else variable
+                        for variable in getattr(config, which)
+                    )
+                    for which in ("own", "inputs_outputs", "attached", "free")
+                },
+            )
+            continue
+        modules = []
+        for module in config.modules:
+            if module.id == change.module:
+                if change.key is None:
+                    module = replace(module, **{change.field: change.value})
+                elif change.key in module.channels:
+                    channels = dict(module.channels)
+                    channels[change.key] = replace(
+                        channels[change.key], **{change.field: change.value}
+                    )
+                    module = replace(module, channels=channels)
+            modules.append(module)
+        config = replace(config, modules=tuple(modules))
+    return config
 
 
 def _indent(line: str) -> int:
@@ -107,22 +176,38 @@ def _operations(
     return operations
 
 
-def _key_changes(old: object, new: object, keys: tuple[str, ...]) -> dict[str, object]:
+def _key_changes(
+    old: object, new: object, keys: tuple[str, ...], attributes: dict[str, str] = _ATTRIBUTES
+) -> dict[str, object]:
     changes: dict[str, object] = {}
     for key in keys:
-        attribute = _ATTRIBUTES.get(key, key)
+        attribute = attributes.get(key, key)
         before, after = getattr(old, attribute), getattr(new, attribute)
         if before != after:
-            changes[key] = (after or None) if not isinstance(after, dict) else (dict(after) or None)
+            if isinstance(after, dict):
+                changes[key] = dict(after) or None
+            else:
+                changes[key] = None if after == "" else after
     return changes
+
+
+def _variable_node(root: yaml.Node, name: str) -> yaml.Node | None:
+    own = _child(_child(root, "variables"), "own")
+    if not isinstance(own, yaml.SequenceNode):
+        return None
+    for item in own.value:
+        found = _child(item, "var")
+        if isinstance(found, yaml.ScalarNode) and found.value == name:
+            return item
+    return None
 
 
 def update_text(text: str, new: ConfigFile) -> str:
     """``text`` changed so that it reads as ``new``.
 
-    Handles what the integration changes by itself: names, the program names, what a
-    relay is shown as, an output's control and command variables, and the
-    three variable lists.
+    Handles what the integration changes by itself: names, ``enabled``, the
+    program names, what a relay is shown as, an output's control and command
+    variables, and the three variable lists.
     Anything else that differs, or a layout the edits cannot follow, gives the
     file written anew as a whole.
     """
@@ -157,6 +242,17 @@ def update_text(text: str, new: ConfigFile) -> str:
             if not changes:
                 continue
             found = _operations(lines, target, changes)
+            if found is None:
+                return dump_config(new)
+            operations.extend(found)
+    old_own = {variable.name: variable for variable in old.own}
+    for variable in new.own:
+        before = old_own.get(variable.name)
+        if before is None:
+            return dump_config(new)
+        changes = _key_changes(before, variable, _VARIABLE_KEYS, _VARIABLE_ATTRIBUTES)
+        if changes:
+            found = _operations(lines, _variable_node(root, variable.name), changes)
             if found is None:
                 return dump_config(new)
             operations.extend(found)

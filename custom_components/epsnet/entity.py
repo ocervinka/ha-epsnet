@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 
 from homeassistant.exceptions import HomeAssistantError
@@ -26,6 +27,14 @@ class EpsnetEntity(CoordinatorEntity):
         self._entry_id = entry_id
         self._optimistic_state: ScalarValue | None = None
         self._output_lock = asyncio.Lock()
+        self._set_name()
+        self._attr_unique_id = f"{entry_id}_{spec.key}"
+        self._attr_entity_registry_enabled_default = spec.enabled_by_default
+        if spec.diagnostic:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def _set_name(self) -> None:
+        spec = self.spec
         if spec.press_of is not None:
             # "<the button's name> press", in Home Assistant's language
             self._attr_translation_key = "press"
@@ -35,16 +44,23 @@ class EpsnetEntity(CoordinatorEntity):
             self._attr_translation_placeholders = {"name": spec.name_of}
         else:
             self._attr_name = spec.name
-        self._attr_unique_id = f"{entry_id}_{spec.key}"
-        self._attr_entity_registry_enabled_default = spec.enabled_by_default
-        if spec.diagnostic:
-            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            return
+        # Home Assistant keeps a name it has made from placeholders; make it again
+        with contextlib.suppress(AttributeError):
+            delattr(self, "name")
+
+    def take_spec(self, spec: EntitySpec) -> None:
+        """A name or ``enabled`` changed in the config while the entity runs."""
+        self.spec = spec
+        self._set_name()
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         self.coordinator.add_state_name(self.spec.state_name)
+        self.coordinator.entities_by_key[self.spec.key] = self
 
     async def async_will_remove_from_hass(self) -> None:
+        self.coordinator.entities_by_key.pop(self.spec.key, None)
         self.coordinator.remove_state_name(self.spec.state_name)
         await super().async_will_remove_from_hass()
 

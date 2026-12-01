@@ -1295,8 +1295,11 @@ async def test_ruled_variables_in_home_assistant(hass: HomeAssistant) -> None:
         ]
         runtime = hass.data[DOMAIN][entry.entry_id]
         # read on the fast lane once its entity is enabled
-        assert "FlowPulse" not in {e.name for e in fast_lane_entries(runtime.catalog)}
         assert "FlowPulse" in {e.name for e in runtime.coordinator._fast_entries}
+        # enabled in Home Assistant, so the file says it too
+        flow = load_config(await _config_text(hass, entry))
+        assert {v.name: v.enabled for v in flow.variables}["FlowPulse"] is True
+        assert "FlowPulse" in {e.name for e in fast_lane_entries(runtime.catalog)}
         await hass.config_entries.async_unload(entry.entry_id)
 
 

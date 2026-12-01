@@ -15,7 +15,12 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .config_file import DEFAULT_RULES, ConfigFile, load_config
 from .config_edit import update_text
-from .config_store import async_read_file, async_save_applied, async_write_file
+from .config_store import (
+    async_read_file,
+    async_save_applied,
+    async_write_file,
+    async_write_pending,
+)
 from .const import DOMAIN
 from .file_catalog import (
     EVENT_KEY_SUFFIX,
@@ -131,6 +136,9 @@ def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyP
 async def async_plan(hass, entry, runtime) -> ApplyPlan | None:
     """The plan for the file as it is now; None when it is what is applied
     and the PLC has no module the file does not know."""
+    if runtime.sync is not None:
+        await runtime.sync.async_settle()
+    await async_write_pending(hass, entry)
     read = await async_read_file(hass, entry)
     if read is None:
         return None
@@ -181,6 +189,11 @@ _KEPT = ("area_id", "labels", "hidden_by", "icon")
 
 async def async_apply(hass, entry, plan: ApplyPlan, *, rename_entity_ids: bool) -> None:
     """Make the file what runs: registry changes, then the entry is loaded again."""
+    running = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if running is not None and running.sync is not None:
+        # from here the registries are changed from the file, not by the user
+        await running.sync.async_settle()
+        running.sync.paused = True
     registry = er.async_get(hass)
     prefix = f"{entry.entry_id}_"
     by_key = {

@@ -7,6 +7,7 @@ Assistant's own storage: a changed file does nothing until it is applied.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 import logging
 from pathlib import Path
@@ -15,7 +16,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
-from .config_edit import update_text
+from .config_edit import Change, apply_changes, update_text
 from .config_file import ConfigFile, ConfigFileError, dump_config, load_config
 from .const import CONFIG_FILE_DIRECTORY, DOMAIN
 from .file_catalog import first_config, import_map
@@ -39,6 +40,13 @@ class ResolvedConfig:
 
 def _store(hass, entry) -> Store:
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.config_file")
+
+
+def _lock(hass, entry) -> asyncio.Lock:
+    """One at a time reads and writes an entry's file and applied copy."""
+    return hass.data.setdefault(f"{DOMAIN}_config_locks", {}).setdefault(
+        entry.entry_id, asyncio.Lock()
+    )
 
 
 def _path(hass, file_name: str) -> Path:
@@ -69,6 +77,11 @@ async def async_resolve_config(
     hass, entry, layout: ProgramIoLayout | None, entries: tuple[PubEntry, ...]
 ) -> ResolvedConfig:
     """The config this entry runs on; the first file is written when there is none."""
+    async with _lock(hass, entry):
+        return await _async_resolve_config(hass, entry, layout, entries)
+
+
+async def _async_resolve_config(hass, entry, layout, entries) -> ResolvedConfig:
     store = _store(hass, entry)
     applied = await store.async_load()
     map_crc = entries_crc(entries)
@@ -164,15 +177,80 @@ async def async_read_file(hass, entry) -> tuple[str, str] | None:
 
 async def async_write_file(hass, entry, text: str) -> None:
     """Put ``text`` in place of the file."""
-    applied = await _store(hass, entry).async_load()
-    await hass.async_add_executor_job(_write, _path(hass, applied["file"]), text)
+    async with _lock(hass, entry):
+        applied = await _store(hass, entry).async_load()
+        await hass.async_add_executor_job(_write, _path(hass, applied["file"]), text)
 
 
 async def async_save_applied(hass, entry, text: str) -> None:
     """``text`` (read and checked by the caller) is what the entry runs on from now."""
+    async with _lock(hass, entry):
+        store = _store(hass, entry)
+        applied = await store.async_load()
+        await store.async_save({**applied, "text": text})
+
+
+async def async_record_changes(hass, entry, changes) -> None:
+    """Names and ``enabled`` changed in Home Assistant go into the config.
+
+    Into the copy that is applied at once. Into the file too, whose other
+    parts stay as they are, applied or not; while the file cannot be read (a
+    half-finished edit) the changes wait, and are written once it reads again.
+    """
+    if not changes:
+        return
+    async with _lock(hass, entry):
+        await _async_record_changes(hass, entry, changes)
+
+
+async def _async_record_changes(hass, entry, changes) -> None:
     store = _store(hass, entry)
     applied = await store.async_load()
-    await store.async_save({**applied, "text": text})
+    if not applied:
+        return
+    config = apply_changes(load_config(applied["text"]), changes)
+    waiting = [
+        *applied.get("pending", ()),
+        *(
+            {"module": c.module, "key": c.key, "field": c.field, "value": c.value}
+            for c in changes
+        ),
+    ]
+    await store.async_save(
+        {**applied, "text": update_text(applied["text"], config), "pending": waiting}
+    )
+    await _async_write_pending(hass, entry)
+
+
+async def async_write_pending(hass, entry) -> None:
+    """Write into the file what was changed in Home Assistant while it could not be read."""
+    async with _lock(hass, entry):
+        await _async_write_pending(hass, entry)
+
+
+async def _async_write_pending(hass, entry) -> None:
+    store = _store(hass, entry)
+    applied = await store.async_load()
+    if not applied or not applied.get("pending"):
+        return
+    path = _path(hass, applied["file"])
+    on_disk = await hass.async_add_executor_job(_read, path)
+    try:
+        config = load_config(on_disk or "")
+    except ConfigFileError as err:
+        LOGGER.warning(
+            "%s cannot be read (%s); %d change(s) made in Home Assistant are kept "
+            "and written into it once it reads again",
+            path,
+            err,
+            len(applied["pending"]),
+        )
+        return
+    changes = [Change(**item) for item in applied["pending"]]
+    text = update_text(on_disk, apply_changes(config, changes))
+    if text != on_disk:
+        await hass.async_add_executor_job(_write, path, text)
+    await store.async_save({**applied, "pending": []})
 
 
 async def async_forget(hass, entry) -> None:

@@ -86,6 +86,8 @@ class EpsnetDataCoordinator(
         )
         self.client = client
         self.catalog = catalog
+        # the entities that are added to Home Assistant now, by their key
+        self.entities_by_key: dict[str, object] = {}
         self._poll_sequence = 0
         self._timing_samples = 0
         self._average_read_duration_ms: float | None = None
