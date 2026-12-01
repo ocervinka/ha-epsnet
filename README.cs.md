@@ -228,6 +228,11 @@ relé nebo stmívače), `in1` (vstup), `out1` (výstup stmívače), `up1` / `dow
 (tlačítka a LED nástěnného ovladače), `ai1` (analogový vstup), `temperature`, `humidity` a další.
 Vstup nebo výstup smazaný ze souboru entitu nemá.
 
+Nový modul se zapíše se všemi vstupy a výstupy, které jeho typ má, tedy i s částí, kterou
+program PLC teď nepoužívá (například teploměr nástěnného ovladače vypnutý v projektu). Takový
+řádek entitu nedává a čeká: až program tu část začne používat, entita se objeví se jménem
+z řádku. Editor tyto řádky zobrazuje šedě.
+
 | Klíč | Význam |
 | --- | --- |
 | `name` | název entity. Home Assistant před něj dává název modulu |

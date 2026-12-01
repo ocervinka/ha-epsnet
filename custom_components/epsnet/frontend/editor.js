@@ -11,7 +11,7 @@ const TEXTS = {
     nothingFound: "Nothing matches.",
     moduleName: "Module name",
     notInProgram: "not in the PLC program",
-    notPlaced: "not in the PLC program",
+    notPlaced: "not used by the PLC program",
     programName: "in the PLC program",
     colWhat: "Input / output",
     colName: "Name",
@@ -94,7 +94,7 @@ const TEXTS = {
     nothingFound: "Nic neodpovídá.",
     moduleName: "Název modulu",
     notInProgram: "není v programu PLC",
-    notPlaced: "není v programu PLC",
+    notPlaced: "program PLC ho nepoužívá",
     programName: "v programu PLC",
     colWhat: "Vstup / výstup",
     colName: "Název",
@@ -177,7 +177,7 @@ const TEXTS = {
     nothingFound: "Nič nezodpovedá.",
     moduleName: "Názov modulu",
     notInProgram: "nie je v programe PLC",
-    notPlaced: "nie je v programe PLC",
+    notPlaced: "program PLC ho nepoužíva",
     programName: "v programe PLC",
     colWhat: "Vstup / výstup",
     colName: "Názov",
@@ -382,7 +382,8 @@ section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
 .row { padding: 8px 16px 8px 13px; border-left: 3px solid transparent; border-top: 1px solid var(--divider-color); }
 .columns + .row { border-top: 0; }
 .row.changed { border-left-color: var(--primary-color); }
-.row.absent .what { opacity: .6; }
+.row.absent > * { opacity: .5; }
+.row.absent:focus-within > * { opacity: 1; }
 .what { min-width: 0; }
 .what .key { color: var(--secondary-text-color); margin-left: 4px; }
 .what .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

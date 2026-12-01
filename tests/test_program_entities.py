@@ -262,6 +262,56 @@ def test_wall_switch_with_its_thermometer_left_out():
     assert "temperature" not in keys
 
 
+def test_a_part_the_program_does_not_use_waits_in_the_file():
+    line = (DEVICE, 3126, 0x1A2B, 1, 1)
+    without = _inventory(_layout(_master(lines=(line,), conv_in=b"\x01", conv_out=b"\x01")), [WSB])
+    config = first_config(without.program_layout, (), "en")
+    (module,) = config.modules
+    # the file has the thermometer's line, though this program does not use it
+    assert module.channels["temperature"].name == "Temperature"
+    catalog = build_file_catalog(config, without)
+    assert catalog.program_report[0]["not_used"] == ["temperature"]
+    assert catalog.program_report[0]["problems"] == []
+    assert "wsb2-40-1_temperature" not in _by_key(catalog)
+
+    # the thermometer is switched on later: the same file gives its entity, as named there
+    named = replace(
+        config,
+        modules=(
+            replace(
+                module,
+                channels={
+                    **module.channels,
+                    "temperature": replace(module.channels["temperature"], name="Hall"),
+                },
+            ),
+        ),
+    )
+    with_it = _inventory(
+        _layout(
+            _master(
+                lines=((DEVICE, 3126, 0x1A2B, 3, 1),), conv_in=bytes([0x01, 0x02]), conv_out=b"\x01"
+            )
+        ),
+        [WSB],
+    )
+    catalog = build_file_catalog(named, with_it)
+    assert catalog.program_report[0]["not_used"] == []
+    assert _by_key(catalog)["wsb2-40-1_temperature"].name == "Hall"
+
+    # a line deleted from the file stays deleted
+    deleted = replace(
+        config,
+        modules=(
+            replace(
+                module,
+                channels={k: c for k, c in module.channels.items() if k != "temperature"},
+            ),
+        ),
+    )
+    assert "wsb2-40-1_temperature" not in _by_key(build_file_catalog(deleted, with_it))
+
+
 @pytest.mark.parametrize(
     ("hw", "code", "conv_in", "raw_in", "temperature_at"),
     [

@@ -242,6 +242,11 @@ relay or dimmer module), `in1` (input), `out1` (dimmer output), `up1` / `down1` 
 `red1` (buttons and LEDs of a wall switch), `ai1` (analog input), `temperature`, `humidity` and
 so on. An input or output deleted from the file has no entity.
 
+A new module is written with every input and output its type has, also a part the PLC program
+does not use now (a wall switch's thermometer switched off in the project, for example). Such a
+line gives no entity and waits: when the program starts using the part, its entity appears with
+the name the line has. The editor shows these lines greyed.
+
 | Key | Meaning |
 | --- | --- |
 | `name` | the entity's name. Home Assistant shows the module's name in front of it |

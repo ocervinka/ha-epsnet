@@ -265,8 +265,9 @@ def first_config(
     language: str | None,
 ) -> ConfigFile:
     """The file a PLC starts with: every module the program places, every
-    input and output with a generic name in ``language``, and the variables of
-    the map sorted into those at an input or output and the rest."""
+    input and output its type has (also one the program does not use) with a
+    generic name in ``language``, and the variables of the map sorted into
+    those at an input or output and the rest."""
     taken: set[str] = set()
     modules = [_new_module(placed, taken, language) for placed in place_modules(layout)]
     return import_map(
@@ -292,13 +293,15 @@ def _new_module(
     while f"{slug}-{number}" in taken:
         number += 1
     taken.add(f"{slug}-{number}")
+    # every input and output the module type has: one the program does not use
+    # (a part switched off in the project) waits in the file for when it does
     channels = {}
-    for key, item in placed.channels.items():
-        diagnostic = _ROLES[item.channel.role][3]
+    for key, channel in channels_by_key(placed.info).items():
+        diagnostic = _ROLES[channel.role][3]
         channels[key] = ChannelConfig(
             key=key,
-            name=channel_name(item.channel, language),
-            enabled=None if item.channel.enabled_by_default and not diagnostic else False,
+            name=channel_name(channel, language),
+            enabled=None if channel.enabled_by_default and not diagnostic else False,
         )
     return ModuleConfig(
         id=f"{slug}-{number}",
@@ -643,6 +646,8 @@ class _Builder:
             "position": placed.position if placed else module.position,
             "problems": list(placed.problems) if placed else ["not in the PLC program"],
             "channels": 0,
+            # inputs and outputs of the file that the program does not use
+            "not_used": [],
         }
         self.report.append(report)
         if placed is None:
@@ -665,7 +670,7 @@ class _Builder:
             self.used.update(s.counter for s in channel.events.values() if s.counter)
             item = placed.channels.get(key)
             if item is None:
-                report["problems"].append(f"{key}: not placed by the PLC program")
+                report["not_used"].append(key)
                 continue
             self._add_channel(module, channel, item, placed, front_button_of.get(key))
             report["channels"] = int(report["channels"]) + 1
