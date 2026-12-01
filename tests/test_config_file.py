@@ -715,7 +715,7 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     config = first_config(_house().program_layout, parse_pub_text(COMMANDS), "en")
     relays = config.modules[1]
     stairs = relays.channels["re1"]
-    assert stairs.program_name == "HALL_light_stairs"
+    assert stairs.program_name == "state_HALL_light_stairs"
     assert (stairs.shown_as, stairs.control) == ("light", "commands")
     assert stairs.commands == {
         "on": "HALL_light_stairs_ON",
@@ -783,7 +783,7 @@ def test_names_loaded_later_change_no_name_kind_or_assignment_made_by_hand():
     assert load_config(new_text) == after
     assert (
         "      # the stairs, wired in 2019\n      re1:\n        name: Stairs\n"
-        "        program_name: HALL_light_stairs\n        commands:\n"
+        "        program_name: state_HALL_light_stairs\n        commands:\n"
         "          on: HALL_light_stairs_ON\n          off: HALL_light_stairs_OFF\n"
         "          toggle: HALL_light_stairs_TRIG\n        control: direct\n"
     ) in new_text
@@ -963,7 +963,7 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         # what the program has no name for keeps its name (and its ID)
         assert registry.async_get("switch.hall_relay_5") is not None
         text = await _config_text(hass, entry)
-        assert "        name: HALL_pump\n        program_name: HALL_pump\n" in text
+        assert "        name: HALL_pump\n        program_name: state_HALL_pump\n" in text
 
         # and back to the generic names; the entity IDs stay this time
         result = await _name("names_generic", {"rename_entity_ids": False})

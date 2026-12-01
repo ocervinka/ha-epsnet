@@ -348,7 +348,8 @@ def import_map(
 
     - the three variable lists are made from the map;
     - each module, input and output gets ``program_name``: the name of the
-      variable at its address, and what a module's variables start with;
+      variable at its address as it is, and what a module's variables start
+      with (after the ``strip`` prefixes);
     - an output without command variables gets those the patterns find by
       its own name in the map (after the ``strip`` prefixes), exactly;
     - an output without ``control:`` gets one: ``commands`` when it has
@@ -375,15 +376,15 @@ def import_map(
         stems = []
         for key, channel in module.channels.items():
             variable = variable_at.get(f"{module.id}/{key}")
-            # without the prefix that only tells the output from its commands
-            program_name = _strip(variable.name, config.strip) if variable is not None else None
-            if program_name is not None:
-                stems.append(program_name)
+            # the variable's name as it is, like every other reference to a variable
+            program_name = variable.name if variable is not None else None
+            stem = _strip(program_name, config.strip) if program_name is not None else None
+            if stem is not None:
+                stems.append(stem)
             commands = channel.commands
             control = channel.control
             if roles.get(key) in OUTPUT_ROLES:
                 if not commands and program_name is not None:
-                    stem = program_name
                     for pattern in config.patterns:
                         found = {}
                         for role, template in pattern.roles.items():
@@ -406,8 +407,8 @@ def import_map(
                 if control is None:
                     control = "commands" if commands else "direct"
             shown_as = channel.shown_as
-            if first and program_name is not None:
-                lowered = program_name.lower()
+            if first and stem is not None:
+                lowered = stem.lower()
                 if roles.get(key) == "relay":
                     if any(word in lowered for word in _LIGHT_WORDS):
                         shown_as = "light"
@@ -439,7 +440,8 @@ _LANGUAGES = ("en", "cs", "sk")
 
 
 def names_from_program(config: ConfigFile) -> ConfigFile:
-    """Every module, input and output called as the PLC program calls it.
+    """Every module, input and output called as the PLC program calls it,
+    without the ``strip`` prefixes (an output's variable is ``state_<name>``).
     One the program has no name for keeps its name."""
     return replace(
         config,
@@ -448,7 +450,12 @@ def names_from_program(config: ConfigFile) -> ConfigFile:
                 module,
                 name=module.program_name or module.name,
                 channels={
-                    key: replace(channel, name=channel.program_name or channel.name)
+                    key: replace(
+                        channel,
+                        name=_strip(channel.program_name, config.strip)
+                        if channel.program_name
+                        else channel.name,
+                    )
                     for key, channel in module.channels.items()
                 },
             )
@@ -505,7 +512,9 @@ def name_changes(old: ConfigFile, new: ConfigFile) -> list[NameChange]:
                 NameChange(
                     f"{before.name} {channel.name}",
                     f"{after.name} {renamed.name}",
-                    channel.name not in generic_names and channel.name != channel.program_name,
+                    channel.name not in generic_names
+                    and channel.name
+                    not in (channel.program_name, _strip(channel.program_name or "", old.strip)),
                 )
             )
     return changes
