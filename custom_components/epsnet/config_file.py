@@ -109,7 +109,7 @@ class ModuleConfig:
 class VariableConfig:
     """One variable of the PLC program: where it is and what it holds."""
 
-    name: str
+    name: str  # the variable's name in the PLC program: the file's ``var:``
     register: str
     address: int
     bit: int | None
@@ -117,7 +117,7 @@ class VariableConfig:
     access: str = "read_write"
     used_by: str | None = None  # "<module id>/<channel key>"
     by: str | None = None  # how it got attached: "pattern" or "hand"
-    entity_name: str | None = None
+    entity_name: str | None = None  # the name shown: the file's ``name:``
     enabled: bool | None = None
 
     @property
@@ -433,19 +433,19 @@ def load_config(text: str) -> ConfigFile:
 
 def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[VariableConfig, int]]:
     allowed = {
-        "own": ("name", "address", "type", "access"),
-        "inputs_outputs": ("name", "address", "type", "access", "used_by", "entity_name", "enabled"),
-        "attached": ("name", "address", "type", "access", "used_by", "by"),
-        "free": ("name", "address", "type", "access", "entity_name", "enabled"),
+        "own": ("var", "address", "type", "access", "name", "enabled"),
+        "inputs_outputs": ("var", "address", "type", "access", "used_by", "name", "enabled"),
+        "attached": ("var", "address", "type", "access", "used_by", "by"),
+        "free": ("var", "address", "type", "access", "name", "enabled"),
     }[which]
     out: list[tuple[VariableConfig, int]] = []
     for item, line in zip(items, items.lines):
         if not isinstance(item, _Map):
-            reader.problem(line, "a variable is `name:`, `address:` and `type:`")
+            reader.problem(line, "a variable is `var:`, `address:` and `type:`")
             continue
         before = len(reader.problems)
         reader.keys(item, allowed)
-        name = reader.text(item, "name", required=True)
+        name = reader.text(item, "var", required=True)
         address = reader.text(item, "address", required=True)
         data_type = reader.text(item, "type", required=True)
         access = reader.choice(item, "access", ACCESS) or "read_write"
@@ -453,7 +453,7 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
         by = reader.choice(item, "by", ATTACHED_BY)
         if which == "attached" and "by" not in item:
             reader.problem(line, "`by:` is missing (pattern or hand)")
-        entity_name = reader.text(item, "entity_name")
+        entity_name = reader.text(item, "name")
         enabled = reader.boolean(item, "enabled")
         register, number, bit = "", 0, None
         if address is not None:
@@ -749,7 +749,7 @@ HEADER = """\
 # Change it here and then apply it: Settings -> Devices & services ->
 # this PLC -> Configure -> Apply the config file. Nothing changes before that.
 """
-_LISTS_COMMENT = "  # Rewritten by the integration (`entity_name:` and `enabled:` are yours):"
+_LISTS_COMMENT = "  # Rewritten by the integration (`name:` and `enabled:` are yours):"
 
 
 def _scalar(value: object) -> str:
@@ -766,7 +766,7 @@ def _scalar(value: object) -> str:
 
 def _variable_lines(variable: VariableConfig) -> list[str]:
     lines = [
-        f"    - name: {_scalar(variable.name)}",
+        f"    - var: {_scalar(variable.name)}",
         f"      address: {variable.address_text}",
         f"      type: {_scalar(variable.data_type)}",
     ]
@@ -777,7 +777,7 @@ def _variable_lines(variable: VariableConfig) -> list[str]:
     if variable.by is not None:
         lines.append(f"      by: {variable.by}")
     if variable.entity_name is not None:
-        lines.append(f"      entity_name: {_scalar(variable.entity_name)}")
+        lines.append(f"      name: {_scalar(variable.entity_name)}")
     if variable.enabled is not None:
         lines.append(f"      enabled: {_scalar(variable.enabled)}")
     return lines

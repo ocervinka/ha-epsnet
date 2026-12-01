@@ -978,10 +978,10 @@ async def test_setup_with_a_file_of_free_names_names_the_inputs_and_outputs(
         # the file says which variable is which input or output
         text = await _config_text(hass, entry)
         assert (
-            "    - name: KitchenDoorButton\n      address: X 4.0\n      type: BOOL\n"
+            "    - var: KitchenDoorButton\n      address: X 4.0\n      type: BOOL\n"
             "      access: read_only\n      used_by: wsb2-40-1/up1\n"
         ) in text
-        assert "  free:\n    - name: HeatingSetpoint\n      address: R 200\n" in text
+        assert "  free:\n    - var: HeatingSetpoint\n      address: R 200\n" in text
         # the variable in the program's memory is offered, disabled, on the PLC's device
         setpoint = registry.async_get("number.cpu_heatingsetpoint")
         assert setpoint.unique_id == f"{entry.entry_id}_var:HeatingSetpoint"

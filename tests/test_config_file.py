@@ -99,7 +99,7 @@ variables:
         off: "{name}_OFF"
         toggle: "{name}_TRIG"
   own:
-    - name: HALL_1_DOUBLE
+    - var: HALL_1_DOUBLE
       address: R 2040
       type: UINT
   rules:
@@ -110,26 +110,26 @@ variables:
     - match: boiler_setpoint
       access: never_write
   inputs_outputs:
-    - name: state_garage_light
+    - var: state_garage_light
       address: Y 1.0
       type: BOOL
       used_by: sa2-012m-1/re1
   attached:
-    - name: garage_light_ON
+    - var: garage_light_ON
       address: R 100.0
       type: BOOL
       used_by: sa2-012m-1/re1
       by: pattern
-    - name: garage_light_OFF
+    - var: garage_light_OFF
       address: R 100.1
       type: BOOL
       used_by: sa2-012m-1/re1
       by: pattern
   free:
-    - name: boiler_setpoint
+    - var: boiler_setpoint
       address: R 120
       type: REAL
-    - name: TC1_TIME_start
+    - var: TC1_TIME_start
       address: R 130
       type: TIME
 """
@@ -192,7 +192,7 @@ def test_every_problem_is_reported_with_its_line():
     assert "`bogus` is not a key here" in by_text["bogus: 1"]
     assert "a REAL has no bit" in by_text["address: R 120.1"]
     assert by_text["- id: da2-22m-1"] == "`name` is missing"
-    assert "is not an input or output in this file" in by_text["- name: garage_light_ON"]
+    assert "is not an input or output in this file" in by_text["- var: garage_light_ON"]
     assert len(found) == 9  # and the second `double:` of the button
 
 
@@ -385,9 +385,9 @@ def test_lists_are_made_again_and_the_users_part_stays_as_written():
     text = dump_config(config).replace(
         "    name: SA2-012M 2B3C\n", "    name: Garage  # the box by the door\n"
     ).replace(
-        "    - name: HeatingSetpoint\n      address: R 200\n      type: REAL\n",
-        "    - name: HeatingSetpoint\n      address: R 200\n      type: REAL\n"
-        "      entity_name: Heating setpoint\n      enabled: true\n",
+        "    - var: HeatingSetpoint\n      address: R 200\n      type: REAL\n",
+        "    - var: HeatingSetpoint\n      address: R 200\n      type: REAL\n"
+        "      name: Heating setpoint\n      enabled: true\n",
     )
     moved = FREE_NAMES.replace("HeatingSetpoint R F 200", "HeatingSetpoint R F 240").replace(
         "BalconyLamp Y B 1 .0", "BalconyLamp Y B 1 .1"
