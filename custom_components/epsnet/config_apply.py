@@ -262,4 +262,4 @@ async def async_apply(hass, entry, plan: ApplyPlan, *, rename_entity_ids: bool) 
         if not device.identifiers & current and not er.async_entries_for_device(
             registry, device.id, include_disabled_entities=True
         ):
-            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            devices.async_remove_device(device.id)

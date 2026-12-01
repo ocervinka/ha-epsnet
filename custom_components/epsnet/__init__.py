@@ -144,7 +144,7 @@ def _async_remove_what_was_before_the_file(hass, entry, catalog: EntityCatalog) 
         if device.identifiers & current:
             continue
         if not er.async_entries_for_device(registry, device.id, include_disabled_entities=True):
-            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            devices.async_remove_device(device.id)
     if removed:
         LOGGER.warning(
             "%s: %d entities of the version before the config file were removed; "
