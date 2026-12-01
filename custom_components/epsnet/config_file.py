@@ -265,7 +265,12 @@ class _Seq(list):
         self.raw: list[str | None] = []
 
 
-class _Loader(yaml.SafeLoader):
+# the parser written in C where PyYAML has it: a file of a whole house is
+# several thousand lines, and the Python one takes most of a second for it
+_BaseLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+class _Loader(_BaseLoader):
     def __init__(self, stream) -> None:
         super().__init__(stream)
         self.problems: list[Problem] = []
@@ -900,7 +905,7 @@ def replace_variable_lists(text: str, config: ConfigFile) -> str:
     start = next((i for i, line in enumerate(lines) if _LIST_KEY_RE.match(line)), None)
     if start is not None:
         try:
-            tail = yaml.safe_load("variables:\n" + "\n".join(lines[start:]))
+            tail = yaml.load("variables:\n" + "\n".join(lines[start:]), Loader=_BaseLoader)
         except yaml.YAMLError:
             tail = None
         keys = tail.get("variables") if isinstance(tail, dict) and len(tail) == 1 else None

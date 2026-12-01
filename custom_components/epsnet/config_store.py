@@ -218,7 +218,6 @@ async def _async_record_changes(hass, entry, changes) -> None:
     applied = await store.async_load()
     if not applied:
         return
-    config = apply_changes(load_config(applied["text"]), changes)
     waiting = [
         *applied.get("pending", ()),
         *(
@@ -226,10 +225,20 @@ async def _async_record_changes(hass, entry, changes) -> None:
             for c in changes
         ),
     ]
-    await store.async_save(
-        {**applied, "text": update_text(applied["text"], config), "pending": waiting}
-    )
+    # reading and editing the text of a whole house takes a moment: not in the event loop
+    text = await hass.async_add_executor_job(_with_changes, applied["text"], changes)
+    path = _path(hass, applied["file"])
+    if not applied.get("pending") and await hass.async_add_executor_job(_read, path) == applied["text"]:
+        # the usual case, the file is what is applied: it takes the same text
+        await hass.async_add_executor_job(_write, path, text)
+        waiting = []
+    await store.async_save({**applied, "text": text, "pending": waiting})
     await _async_write_pending(hass, entry)
+
+
+def _with_changes(text: str, changes) -> str:
+    """``text`` with the changes made. Raises ConfigFileError when it cannot be read."""
+    return update_text(text, apply_changes(load_config(text), changes))
 
 
 async def async_write_pending(hass, entry) -> None:
@@ -245,8 +254,9 @@ async def _async_write_pending(hass, entry) -> None:
         return
     path = _path(hass, applied["file"])
     on_disk = await hass.async_add_executor_job(_read, path)
+    changes = [Change(**item) for item in applied["pending"]]
     try:
-        config = load_config(on_disk or "")
+        text = await hass.async_add_executor_job(_with_changes, on_disk or "", changes)
     except ConfigFileError as err:
         LOGGER.warning(
             "%s cannot be read (%s); %d change(s) made in Home Assistant are kept "
@@ -256,8 +266,6 @@ async def _async_write_pending(hass, entry) -> None:
             len(applied["pending"]),
         )
         return
-    changes = [Change(**item) for item in applied["pending"]]
-    text = update_text(on_disk, apply_changes(config, changes))
     if text != on_disk:
         await hass.async_add_executor_job(_write, path, text)
     await store.async_save({**applied, "pending": []})

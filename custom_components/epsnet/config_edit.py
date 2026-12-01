@@ -213,7 +213,7 @@ def update_text(text: str, new: ConfigFile) -> str:
     """
     try:
         old = load_config(text)
-        root = yaml.compose(text, Loader=yaml.SafeLoader)
+        root = yaml.compose(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     except (ConfigFileError, yaml.YAMLError):
         return dump_config(new)
     lines = text.split("\n")
