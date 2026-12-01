@@ -1318,8 +1318,23 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
     async def async_step_reimport_done(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
+        from .config_apply import async_plan_import
+
         assert self._result is not None
         entry = self.config_entry
+        runtime = self._runtime()
+        if user_input is None and runtime is not None:
+            # the names are read; say what they change before anything does
+            plan = await async_plan_import(self.hass, entry, runtime, self._result.entries)
+            if plan is not None and plan.changes_entities:
+                return self.async_show_form(
+                    step_id="reimport_done",
+                    data_schema=vol.Schema({}),
+                    description_placeholders={
+                        **plan.counts(),
+                        "variables": str(self._result.address_count),
+                    },
+                )
         change = apply_reimport(self.hass, entry, self._result, notify=True)
         if not change.changed:
             # Same names; reload all the same, as this menu item always has

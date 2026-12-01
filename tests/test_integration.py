@@ -681,6 +681,9 @@ async def test_reimport_from_a_file_replaces_the_map_in_the_same_entry(
         assert result["progress_action"] == "match_file"
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
 
@@ -705,6 +708,9 @@ async def test_reimport_from_a_file_of_another_project_keeps_the_map(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
 
     assert result["type"] == FlowResultType.FORM and result["step_id"] == "reimport_file"
     assert result["errors"] == {"map_file": "pub_no_match"}
@@ -732,6 +738,9 @@ async def test_reimport_of_a_file_with_only_some_of_the_names_in_use_is_taken(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["errors"] == {"map_file": "pub_no_match"}
 
         with _patch_upload(own, tmp_path):
@@ -740,6 +749,9 @@ async def test_reimport_of_a_file_with_only_some_of_the_names_in_use_is_taken(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
 
@@ -891,6 +903,9 @@ async def test_an_entry_on_a_file_naming_no_module_takes_another_such_file(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
 
@@ -1025,6 +1040,9 @@ async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
 
@@ -1275,6 +1293,9 @@ async def test_a_variable_the_program_drops_takes_its_unused_entity_along(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         await hass.async_block_till_done()
 
         assert registry.async_get("number.cpu_pumprunhours") is None

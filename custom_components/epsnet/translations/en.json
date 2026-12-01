@@ -324,6 +324,11 @@
         "title": "Apply the config file first",
         "description": "The config file has changes that are not applied yet. Apply the file, then name again.",
         "submit": "Close"
+      },
+      "reimport_done": {
+        "title": "Use the variable names that were read",
+        "description": "{variables} variable names were read. Nothing has changed yet. Using them changes this:\n\n- entities added: {added}\n- entities changed: {changed} (of them with another name: {renamed})\n- entities removed: {removed}\n- entities replaced by one of another kind: {replaced} (their history starts again)\n- entities enabled: {enabled}, disabled: {disabled}\n\nRules that match no variable: {unused_rules}",
+        "submit": "Use these names"
       }
     },
     "progress": {

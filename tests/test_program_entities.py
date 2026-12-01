@@ -563,6 +563,9 @@ async def test_reimport_of_a_file_naming_no_module_is_refused_with_program_entit
             result["flow_id"], {"map_file": "0123456789abcdef0123456789abcdef"})
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
 
     assert result["type"] == FlowResultType.FORM and result["step_id"] == "reimport_file"
     assert result["errors"] == {"map_file": "pub_no_match"}

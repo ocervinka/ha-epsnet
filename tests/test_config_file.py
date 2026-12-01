@@ -674,6 +674,9 @@ async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
+        if result.get("step_id") == "reimport_done":
+            # what the names change was shown: use them
+            result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         await hass.async_block_till_done()
 
         text = await _config_text(hass, entry)
@@ -724,12 +727,12 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     }
     # a toggle alone is enough; an "on" alone is not
     assert relays.channels["re2"].commands == {"toggle": "HALL_pump_TRIG"}
-    assert (relays.channels["re3"].commands, relays.channels["re3"].control) == ({}, "direct")
+    assert (relays.channels["re3"].commands, relays.channels["re3"].control) == ({}, None)
     # a variable that cannot be written is no command
     assert relays.channels["re4"].commands == {}
     # nothing in the program at this relay: written directly, no program name
     assert (relays.channels["re5"].program_name, relays.channels["re5"].control) == (
-        None, "direct")
+        None, None)
     assert relays.program_name == "HALL"
     # inputs the program calls a motion sensor and a magnetic contact
     inputs = config.modules[2].channels
@@ -763,11 +766,11 @@ def test_names_loaded_later_change_no_name_kind_or_assignment_made_by_hand():
     layout = _house().program_layout
     text = dump_config(first_config(layout, (), "en"))
     text = text.replace(
-        "      re1:\n        name: Relay 1\n        control: direct\n",
+        "      re1:\n        name: Relay 1\n",
         "      # the stairs, wired in 2019\n      re1:\n        name: Stairs\n"
         "        control: direct\n",
     ).replace(
-        "      re2:\n        name: Relay 2\n        control: direct\n",
+        "      re2:\n        name: Relay 2\n",
         "      re2:\n        name: Pump\n        control: never\n",
     )
     before = load_config(text)
@@ -815,8 +818,8 @@ def test_a_layout_the_edits_cannot_follow_gives_the_file_written_anew():
     layout = _house().program_layout
     config = first_config(layout, (), "en")
     text = dump_config(config).replace(
-        "      re1:\n        name: Relay 1\n        control: direct\n",
-        "      re1: {name: Relay 1, control: direct}\n",
+        "      re1:\n        name: Relay 1\n",
+        "      re1: {name: Relay 1}\n",
     )
     assert load_config(text) == config
     after = import_map(config, layout, parse_pub_text(COMMANDS))
@@ -882,8 +885,8 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
             .replace("      sw11:\n        name: Front button 11\n",
                      "      sw11:\n        name: Front button 11\n        enabled: false\n")
             .replace("      re2:\n        name: Relay 2\n", "      re2:\n        name: Pump\n")
-            .replace("      re3:\n        name: Relay 3\n        control: direct\n",
-                     "      re3:\n        name: Relay 3\n        as: light\n        control: direct\n")
+            .replace("      re3:\n        name: Relay 3\n",
+                     "      re3:\n        name: Relay 3\n        as: light\n")
             .replace("  rules: []\n", "  rules:\n    - match: \"NoSuch*\"\n      unit: h\n")
         )
         await hass.async_add_executor_job(path.write_text, changed, "utf-8")
@@ -1056,3 +1059,42 @@ def test_events_are_for_buttons_and_inputs_shown_as_buttons():
     assert specs["da2-22m-1_in1_event"].events == (("long", "counter", "HALL_1_DOUBLE"),)
     # an input is not pressed by Home Assistant: only the wall switch's buttons are
     assert "da2-22m-1_in1_press" not in specs
+
+
+async def test_names_loaded_again_are_used_only_after_a_confirmation(
+    hass: HomeAssistant, tmp_path
+) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    from tests.test_integration import _open_reimport_file_form, _patch_upload
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        registry = er.async_get(hass)
+        before = await _config_text(hass, entry)
+        result = await _open_reimport_file_form(hass)
+        with _patch_upload(COMMANDS, tmp_path):
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"map_file": "0123456789abcdef0123456789abcdef"}
+            )
+        await hass.async_block_till_done()
+        result = await hass.config_entries.options.async_configure(result["flow_id"])
+        # the names are read, and what they change is said first: two free
+        # variables get entities, and the outputs that get command variables change
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "reimport_done")
+        assert result["description_placeholders"]["variables"] == "18"
+        assert result["description_placeholders"]["added"] == "4"
+        # the two relays and the dimmer output that get command variables
+        assert result["description_placeholders"]["changed"] == "3"
+        assert result["description_placeholders"]["replaced"] == "0"
+        # nothing has changed yet
+        assert await _config_text(hass, entry) == before
+        assert not entry.data["map"]["entries"]
+
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert "          on: HALL_light_stairs_ON\n" in await _config_text(hass, entry)
+        # a relay stays the switch it was: names loaded later change no kind
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_1") is not None
+        await hass.config_entries.async_unload(entry.entry_id)

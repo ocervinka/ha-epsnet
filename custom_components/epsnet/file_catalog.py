@@ -352,8 +352,8 @@ def import_map(
       with (after the ``strip`` prefixes);
     - an output without command variables gets those the patterns find by
       its own name in the map (after the ``strip`` prefixes), exactly;
-    - an output without ``control:`` gets one: ``commands`` when it has
-      command variables, else ``direct``;
+    - an output that has command variables and no ``control:`` gets
+      ``control: commands``. Without the key an output is written directly;
     - in the first file only (``first``): a relay whose variable is called a
       light is written as one, an input called a motion sensor or a magnetic
       contact as that. Later an ``as:`` is the user's alone, so an
@@ -404,8 +404,8 @@ def import_map(
                                 enabled=None,
                             )
                         )
-                if control is None:
-                    control = "commands" if commands else "direct"
+                if control is None and commands:
+                    control = "commands"
             shown_as = channel.shown_as
             if first and stem is not None:
                 lowered = stem.lower()

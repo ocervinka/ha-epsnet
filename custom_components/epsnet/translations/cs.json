@@ -324,6 +324,11 @@
         "title": "Nejdřív použijte konfigurační soubor",
         "description": "Konfigurační soubor obsahuje změny, které ještě nejsou použité. Soubor použijte a potom pojmenování spusťte znovu.",
         "submit": "Zavřít"
+      },
+      "reimport_done": {
+        "title": "Použít načtené názvy proměnných",
+        "description": "Načteno názvů proměnných: {variables}. Zatím se nic nezměnilo. Po jejich použití:\n\n- přibude entit: {added}\n- změní se entit: {changed} (z toho s jiným názvem: {renamed})\n- odebere se entit: {removed}\n- nahradí se entitou jiného typu: {replaced} (jejich historie začne znovu)\n- povolí se entit: {enabled}, zakáže se: {disabled}\n\nPravidla, která neodpovídají žádné proměnné: {unused_rules}",
+        "submit": "Použít tyto názvy"
       }
     },
     "progress": {

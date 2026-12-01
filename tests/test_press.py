@@ -216,7 +216,7 @@ async def test_an_output_is_written_and_read_back(hass: HomeAssistant, _fast_con
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-_RELAY_5 = "      re5:\n        name: Relay 5\n        control: direct\n"
+_RELAY_5 = "      re5:\n        name: Relay 5\n"
 
 
 async def test_front_button_control_presses_only_when_needed(
@@ -227,7 +227,7 @@ async def test_front_button_control_presses_only_when_needed(
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        await _change_config(hass, entry, _RELAY_5, _RELAY_5.replace("direct", "front_button"))
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        control: front_button\n")
         relay = "switch.sa2_012m_2b3c_relay_5"
 
         await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
@@ -256,7 +256,7 @@ async def test_control_never_only_shows_the_output(hass: HomeAssistant, _fast_co
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        await _change_config(hass, entry, _RELAY_5, _RELAY_5.replace("direct", "never"))
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        control: never\n")
         with pytest.raises(HomeAssistantError):
             await hass.services.async_call(
                 "switch", "turn_on", {"entity_id": "switch.sa2_012m_2b3c_relay_5"}, blocking=True
@@ -333,8 +333,8 @@ async def test_a_dimmer_output_is_a_light_with_a_written_level(
         assert hass.states.get(light).state == "off"
 
         # with the front button chosen, on is a press of it
-        output = "      out2:\n        name: Output 2\n        control: direct\n"
-        await _change_config(hass, entry, output, output.replace("direct", "front_button"))
+        output = "      out2:\n        name: Output 2\n"
+        await _change_config(hass, entry, output, output + "        control: front_button\n")
         await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
         assert plc.written[3:] == [(("X", 12, 1), True)]
         assert hass.states.get(light).state == "on"

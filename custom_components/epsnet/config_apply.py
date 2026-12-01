@@ -40,6 +40,10 @@ class ApplyPlan:
     disable: set[str] = field(default_factory=set)
     unused_rules: int = 0
 
+    @property
+    def changes_entities(self) -> bool:
+        return bool(self.added or self.removed or self.replaced or self.changed)
+
     def counts(self) -> dict[str, str]:
         return {
             "added": str(len(self.added)),
@@ -130,6 +134,20 @@ async def async_rename(hass, entry, runtime, new: ConfigFile, *, rename_entity_i
     await async_write_file(hass, entry, changed)
     plan = plan_apply(changed, load_config(applied_text), runtime.catalog)
     await async_apply(hass, entry, plan, rename_entity_ids=rename_entity_ids)
+
+
+async def async_plan_import(hass, entry, runtime, entries) -> ApplyPlan | None:
+    """What taking in freshly loaded variable names would change; None when
+    the entry has no config file yet."""
+    from .file_catalog import import_map
+
+    read = await async_read_file(hass, entry)
+    layout = runtime.catalog.runtime_inventory.program_layout
+    if read is None or layout is None or layout.error:
+        return None
+    applied = load_config(read[1])
+    text = update_text(read[1], import_map(applied, layout, tuple(entries)))
+    return plan_apply(text, applied, runtime.catalog)
 
 
 _KEPT = ("area_id", "labels", "hidden_by", "icon")
