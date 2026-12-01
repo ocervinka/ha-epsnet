@@ -432,6 +432,84 @@ def import_map(
     )
 
 
+# -- the two naming actions --------------------------------------------------
+
+_LANGUAGES = ("en", "cs", "sk")
+
+
+def names_from_program(config: ConfigFile) -> ConfigFile:
+    """Every module, input and output called as the PLC program calls it.
+    One the program has no name for keeps its name."""
+    return replace(
+        config,
+        modules=tuple(
+            replace(
+                module,
+                name=module.program_name or module.name,
+                channels={
+                    key: replace(channel, name=channel.program_name or channel.name)
+                    for key, channel in module.channels.items()
+                },
+            )
+            for module in config.modules
+        ),
+    )
+
+
+def names_generic(config: ConfigFile, language: str | None) -> ConfigFile:
+    """Every module called by its model and address, every input and output
+    by what it is ("Relay 1"), in ``language``."""
+    modules = []
+    for module in config.modules:
+        known = channels_by_key(module.info)
+        modules.append(
+            replace(
+                module,
+                name=module_name(module.type, module.cib_address),
+                channels={
+                    key: replace(channel, name=channel_name(known[key], language))
+                    for key, channel in module.channels.items()
+                },
+            )
+        )
+    return replace(config, modules=tuple(modules))
+
+
+@dataclass(frozen=True, slots=True)
+class NameChange:
+    before: str
+    after: str
+    # the name that goes is one the user typed: neither generic nor the program's
+    typed: bool
+
+
+def name_changes(old: ConfigFile, new: ConfigFile) -> list[NameChange]:
+    """The names that differ between two configs of the same modules."""
+    changes: list[NameChange] = []
+    for before, after in zip(old.modules, new.modules):
+        if before.name != after.name:
+            generic = module_name(before.type, before.cib_address)
+            changes.append(
+                NameChange(
+                    before.name, after.name, before.name not in (generic, before.program_name)
+                )
+            )
+        known = channels_by_key(before.info)
+        for key, channel in before.channels.items():
+            renamed = after.channels[key]
+            if channel.name == renamed.name:
+                continue
+            generic_names = {channel_name(known[key], language) for language in _LANGUAGES}
+            changes.append(
+                NameChange(
+                    f"{before.name} {channel.name}",
+                    f"{after.name} {renamed.name}",
+                    channel.name not in generic_names and channel.name != channel.program_name,
+                )
+            )
+    return changes
+
+
 # -- entities from the file ------------------------------------------------
 
 

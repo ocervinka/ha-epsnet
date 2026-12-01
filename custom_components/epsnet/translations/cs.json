@@ -130,6 +130,7 @@
         "description": "Moduly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
           "apply_file": "Použít konfigurační soubor",
+          "names": "Pojmenovat moduly, vstupy a výstupy",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
@@ -137,6 +138,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
+          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -148,6 +150,7 @@
         "description": "⚠️ PLC právě používá jiný program. Zavřete ho a zkuste to znovu.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
           "apply_file": "Použít konfigurační soubor",
+          "names": "Pojmenovat moduly, vstupy a výstupy",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
@@ -155,6 +158,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
+          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -166,6 +170,7 @@
         "description": "⚠️ PLC neodpovídá, názvy proměnných se proto nenačetly.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
           "apply_file": "Použít konfigurační soubor",
+          "names": "Pojmenovat moduly, vstupy a výstupy",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
@@ -173,6 +178,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
+          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -184,6 +190,7 @@
         "description": "⚠️ V PLC nejsou názvy proměnných uložené, zůstaly proto ty dosavadní. Načtěte je ze souboru .pub.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
           "apply_file": "Použít konfigurační soubor",
+          "names": "Pojmenovat moduly, vstupy a výstupy",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
@@ -191,6 +198,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
+          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -273,6 +281,49 @@
           "rename_entity_ids": "Automatizace a dashboardy, které používají stará ID entit, pak musíte upravit ručně."
         },
         "submit": "Použít"
+      },
+      "names": {
+        "title": "Pojmenovat moduly, vstupy a výstupy",
+        "menu_options": {
+          "names_from_program": "Pojmenovat moduly, vstupy a výstupy podle souboru .pub",
+          "names_generic": "Pojmenovat moduly, vstupy a výstupy podle modelu a kanálu"
+        },
+        "menu_option_descriptions": {
+          "names_from_program": "Každý modul, vstup a výstup dostane název, který pro něj používá program v PLC, například `garage_light`. Kde soubor .pub název nemá, zůstane ten současný.",
+          "names_generic": "Každý modul dostane název podle modelu a adresy, například „SA2-04M 2B3C“. Každý vstup a výstup dostane obecný název, například „Relé 1“ nebo „Vstup 2“."
+        }
+      },
+      "names_from_program": {
+        "title": "Pojmenovat moduly, vstupy a výstupy podle souboru .pub",
+        "description": "Změní se {count} názvů. {typed} z nich jste zadali sami a budou přepsány.\n\n{changes}",
+        "data": {
+          "rename_entity_ids": "Přejmenovat také ID entit, kterým se změnil název"
+        },
+        "data_description": {
+          "rename_entity_ids": "Automatizace a dashboardy, které používají stará ID entit, pak musíte upravit ručně."
+        },
+        "submit": "Přejmenovat"
+      },
+      "names_generic": {
+        "title": "Pojmenovat moduly, vstupy a výstupy podle modelu a kanálu",
+        "description": "Změní se {count} názvů. {typed} z nich jste zadali sami a budou přepsány.\n\n{changes}",
+        "data": {
+          "rename_entity_ids": "Přejmenovat také ID entit, kterým se změnil název"
+        },
+        "data_description": {
+          "rename_entity_ids": "Automatizace a dashboardy, které používají stará ID entit, pak musíte upravit ručně."
+        },
+        "submit": "Přejmenovat"
+      },
+      "names_nothing": {
+        "title": "Žádný název by se nezměnil",
+        "description": "Všechny moduly, vstupy a výstupy se tak už jmenují.",
+        "submit": "Zavřít"
+      },
+      "names_unapplied": {
+        "title": "Nejdřív použijte konfigurační soubor",
+        "description": "Konfigurační soubor obsahuje změny, které ještě nejsou použité. Soubor použijte a potom pojmenování spusťte znovu.",
+        "submit": "Zavřít"
       }
     },
     "progress": {

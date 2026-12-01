@@ -22,8 +22,8 @@ from .config_file import (
 )
 
 # keys of a module and of an input or output the integration may set
-_MODULE_KEYS = ("program_name",)
-_CHANNEL_KEYS = ("program_name", "as", "control", "commands")
+_MODULE_KEYS = ("name", "program_name")
+_CHANNEL_KEYS = ("name", "program_name", "as", "control", "commands")
 _ATTRIBUTES = {"as": "shown_as"}
 
 
@@ -119,7 +119,7 @@ def _key_changes(old: object, new: object, keys: tuple[str, ...]) -> dict[str, o
 def update_text(text: str, new: ConfigFile) -> str:
     """``text`` changed so that it reads as ``new``.
 
-    Handles what the integration changes by itself: the program names, what a
+    Handles what the integration changes by itself: names, the program names, what a
     relay is shown as, an output's control and command variables, and the
     three variable lists.
     Anything else that differs, or a layout the edits cannot follow, gives the

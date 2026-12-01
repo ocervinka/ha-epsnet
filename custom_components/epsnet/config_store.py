@@ -162,6 +162,12 @@ async def async_read_file(hass, entry) -> tuple[str, str] | None:
     return text or "", applied["text"]
 
 
+async def async_write_file(hass, entry, text: str) -> None:
+    """Put ``text`` in place of the file."""
+    applied = await _store(hass, entry).async_load()
+    await hass.async_add_executor_job(_write, _path(hass, applied["file"]), text)
+
+
 async def async_save_applied(hass, entry, text: str) -> None:
     """``text`` (read and checked by the caller) is what the entry runs on from now."""
     store = _store(hass, entry)

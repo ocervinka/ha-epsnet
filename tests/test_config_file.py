@@ -919,3 +919,63 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
         await _change_config(hass, entry, "        enabled: false\n", "        enabled: true\n")
         assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_11").disabled_by is None
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    async def _name(action: str, confirm: dict | None = None) -> dict:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["menu_options"][:2] == ["apply_file", "names"]
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "names"}
+        )
+        assert result["menu_options"] == ["names_from_program", "names_generic"]
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": action}
+        )
+        if confirm is not None:
+            result = await hass.config_entries.options.async_configure(result["flow_id"], confirm)
+            await hass.async_block_till_done()
+        return result
+
+    with _patch_plc_with_a_program_layout(COMMANDS):
+        entry = await _set_up(hass)
+        registry = er.async_get(hass)
+        await _change_config(
+            hass, entry, "        name: Relay 2\n", "        name: The pump  # behind the shed\n"
+        )
+
+        result = await _name("names_from_program")
+        assert result["step_id"] == "names_from_program"
+        # two modules, and the seven inputs and outputs the program names; one name was typed
+        assert result["description_placeholders"]["count"] == "9"
+        assert result["description_placeholders"]["typed"] == "1"
+        changes = result["description_placeholders"]["changes"]
+        assert "- SA2-012M 2B3C → HALL" in changes
+        assert "- SA2-012M 2B3C The pump → HALL HALL_pump" in changes
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"rename_entity_ids": True}
+        )
+        await hass.async_block_till_done()
+        assert registry.async_get("light.hall_hall_light_stairs").original_name == "HALL_light_stairs"
+        # what the program has no name for keeps its name (and its ID)
+        assert registry.async_get("switch.hall_relay_5") is not None
+        text = await _config_text(hass, entry)
+        assert "        name: HALL_pump\n        program_name: HALL_pump\n" in text
+
+        # and back to the generic names; the entity IDs stay this time
+        result = await _name("names_generic", {"rename_entity_ids": False})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert registry.async_get("light.hall_hall_light_stairs").original_name == "Relay 1"
+        assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in await _config_text(hass, entry)
+        assert (await _name("names_generic"))["step_id"] == "names_nothing"
+
+        # with edits waiting in the file the user applies them first
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        text = await _config_text(hass, entry)
+        await hass.async_add_executor_job(
+            path.write_text, text.replace("name: Relay 6", "name: Fan"), "utf-8"
+        )
+        assert (await _name("names_from_program"))["step_id"] == "names_unapplied"
+        await hass.config_entries.async_unload(entry.entry_id)

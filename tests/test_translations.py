@@ -66,8 +66,9 @@ def test_every_menu_option_has_a_label() -> None:
         section = "config" if step_id in STRINGS["config"]["step"] else "options"
         labels = STRINGS[section]["step"][step_id]["menu_options"]
         assert set(re.findall(r'"(\w+)"', options)) == set(labels), step_id
-    for step in STRINGS["options"]["step"].values():
-        if "menu_options" in step:
+    # the variants of the settings menu that carry a warning offer the same
+    for step_id, step in STRINGS["options"]["step"].items():
+        if step_id.startswith("init") and "menu_options" in step:
             assert step["menu_options"] == STRINGS["options"]["step"]["init"]["menu_options"]
 
 

@@ -14,7 +14,8 @@ import logging
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .config_file import ConfigFile, load_config
-from .config_store import async_read_file, async_save_applied
+from .config_edit import update_text
+from .config_store import async_read_file, async_save_applied, async_write_file
 from .const import DOMAIN
 from .file_catalog import PRESS_KEY_SUFFIX, build_file_catalog
 from .models import EntityCatalog
@@ -115,6 +116,19 @@ async def async_plan(hass, entry, runtime) -> ApplyPlan | None:
         load_config(text)
         return None
     return plan_apply(text, load_config(applied_text), runtime.catalog)
+
+
+async def async_rename(hass, entry, runtime, new: ConfigFile, *, rename_entity_ids: bool) -> None:
+    """Write the names of ``new`` into the file and apply them.
+
+    For a file that is what is applied: with edits waiting in it, they would
+    be applied along, unasked.
+    """
+    text, applied_text = await async_read_file(hass, entry)
+    changed = update_text(text, new)
+    await async_write_file(hass, entry, changed)
+    plan = plan_apply(changed, load_config(applied_text), runtime.catalog)
+    await async_apply(hass, entry, plan, rename_entity_ids=rename_entity_ids)
 
 
 _KEPT = ("area_id", "labels", "hidden_by", "icon")

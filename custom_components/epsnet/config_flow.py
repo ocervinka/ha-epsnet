@@ -1033,7 +1033,7 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
         self._error = None
         options = ["reimport_plc", "reimport_file", "speed", "diagnostics"]
         if runtime is not None and runtime.config_path:
-            options.insert(0, "apply_file")
+            options[:0] = ["apply_file", "names"]
         return self.async_show_menu(
             step_id=step_id,
             menu_options=options,
@@ -1189,6 +1189,81 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="apply_confirm", data_schema=schema, description_placeholders=plan.counts()
         )
+
+    # -- Names ---------------------------------------------------------------
+
+    async def async_step_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return self.async_show_menu(
+            step_id="names", menu_options=["names_from_program", "names_generic"]
+        )
+
+    async def async_step_names_from_program(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return await self._async_name("names_from_program", user_input)
+
+    async def async_step_names_generic(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return await self._async_name("names_generic", user_input)
+
+    async def _async_name(self, action: str, user_input: dict[str, Any] | None) -> FlowResult:
+        """One of the two naming actions: what it renames, then doing it."""
+        from .config_apply import async_rename
+        from .config_file import ConfigFileError, load_config
+        from .config_store import async_read_file
+        from .file_catalog import name_changes, names_from_program, names_generic
+
+        runtime = self._runtime()
+        read = await async_read_file(self.hass, self.config_entry)
+        if read is None or read[0] != read[1]:
+            # edits wait in the file: they would be applied along, unasked
+            return self.async_show_form(step_id="names_unapplied", data_schema=vol.Schema({}))
+        try:
+            config = load_config(read[0])
+        except ConfigFileError:
+            return await self.async_step_apply_file()
+        new = (
+            names_from_program(config)
+            if action == "names_from_program"
+            else names_generic(config, self.hass.config.language)
+        )
+        changes = name_changes(config, new)
+        if not changes:
+            return self.async_show_form(step_id="names_nothing", data_schema=vol.Schema({}))
+        if user_input is not None:
+            await async_rename(
+                self.hass,
+                self.config_entry,
+                runtime,
+                new,
+                rename_entity_ids=bool(user_input.get("rename_entity_ids")),
+            )
+            return self.async_create_entry(title="", data={})
+        shown = [f"- {change.before} → {change.after}" for change in changes[:_SHOWN_PROBLEMS]]
+        if len(changes) > _SHOWN_PROBLEMS:
+            shown.append(f"- … (+{len(changes) - _SHOWN_PROBLEMS})")
+        return self.async_show_form(
+            step_id=action,
+            data_schema=vol.Schema({vol.Required("rename_entity_ids", default=False): bool}),
+            description_placeholders={
+                "count": str(len(changes)),
+                "typed": str(sum(change.typed for change in changes)),
+                "changes": "\n".join(shown),
+            },
+        )
+
+    async def async_step_names_unapplied(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return self.async_create_entry(title="", data={})
+
+    async def async_step_names_nothing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return self.async_create_entry(title="", data={})
 
     async def async_step_apply_file_nothing(
         self, user_input: dict[str, Any] | None = None
