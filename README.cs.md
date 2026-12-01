@@ -253,8 +253,9 @@ a výstup obecný název v jazyce, který má Home Assistant v tu chvíli nastav
 - v souboru (a soubor použijete);
 - v dialogu entity nebo zařízení v Home Assistantu (viz „Soubor se řídí Home Assistantem“);
 - volbou **Nastavit → Pojmenovat moduly, vstupy a výstupy**, pro všechny moduly nebo pro jeden:
-  - *podle souboru .pub*: každý dostane název, který pro něj používá program v PLC
-    (`GARAGE_light`); kde program název nemá, zůstane ten současný;
+  - *podle souboru .pub*: každý dostane název, který pro něj používá program v PLC. U vstupu
+    a výstupu se vynechá název modulu, protože ho Home Assistant zobrazuje před ním:
+    `GARAGE_light` modulu `GARAGE` je `light`. Kde program název nemá, zůstane ten současný;
   - *podle modelu a kanálu*: znovu obecné názvy.
 
   Obě volby ukážou seznam „před → po“ a řeknou, kolik z přepisovaných názvů jste zadali sami.

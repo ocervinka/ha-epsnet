@@ -972,21 +972,21 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         assert result["description_placeholders"]["typed"] == "1"
         changes = result["description_placeholders"]["changes"]
         assert "- SA2-012M 2B3C → HALL" in changes
-        assert "- SA2-012M 2B3C The pump → HALL HALL_pump" in changes
+        assert "- SA2-012M 2B3C The pump → HALL pump" in changes
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"rename_entity_ids": True}
         )
         await hass.async_block_till_done()
-        assert registry.async_get("light.hall_hall_light_stairs").original_name == "HALL_light_stairs"
+        assert registry.async_get("light.hall_light_stairs").original_name == "light_stairs"
         # what the program has no name for keeps its name (and its ID)
         assert registry.async_get("switch.hall_relay_5") is not None
         text = await _config_text(hass, entry)
-        assert "        name: HALL_pump\n        program_name: state_HALL_pump\n" in text
+        assert "        name: pump\n        program_name: state_HALL_pump\n" in text
 
         # and back to the generic names; the entity IDs stay this time
         result = await _name("names_generic", {"rename_entity_ids": False})
         assert result["type"] == FlowResultType.CREATE_ENTRY
-        assert registry.async_get("light.hall_hall_light_stairs").original_name == "Relay 1"
+        assert registry.async_get("light.hall_light_stairs").original_name == "Relay 1"
         assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in await _config_text(hass, entry)
         assert (await _name("names_generic"))["step_id"] == "names_nothing"
 

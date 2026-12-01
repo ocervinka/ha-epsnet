@@ -289,7 +289,7 @@
           "names_generic": "Pomenovať moduly, vstupy a výstupy podľa modelu a kanála"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Každý modul, vstup a výstup dostane názov, ktorý preň používa program v PLC, napríklad `garage_light`. Kde súbor .pub názov nemá, zostane ten súčasný.",
+          "names_from_program": "Každý modul, vstup a výstup dostane názov, ktorý preň používa program v PLC, bez názvu svojho modulu: `GARAGE_light` modulu `GARAGE` je `light`. Kde súbor .pub názov nemá, zostane ten súčasný.",
           "names_generic": "Každý modul dostane názov podľa modelu a adresy, napríklad „SA2-04M 2B3C“. Každý vstup a výstup dostane všeobecný názov, napríklad „Relé 1“ alebo „Vstup 2“."
         }
       },

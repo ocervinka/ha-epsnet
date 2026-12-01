@@ -289,7 +289,7 @@
           "names_generic": "Name modules, inputs and outputs by model and channel"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Each module, input and output gets the name the PLC program uses for it, for example `garage_light`. Those without a name in the file keep theirs.",
+          "names_from_program": "Each module, input and output gets the name the PLC program uses for it, without the part that is its module's name: `GARAGE_light` of the module `GARAGE` is `light`. Those without a name in the file keep theirs.",
           "names_generic": "Each module is named by its model and address, for example \"SA2-04M 2B3C\". Each input and output gets a generic name such as \"Relay 1\" or \"Input 2\"."
         }
       },

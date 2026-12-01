@@ -267,8 +267,10 @@ up". Names change only when you change them:
 - in the file (and apply it);
 - in Home Assistant's dialog of the entity or the device (see "The file follows Home Assistant");
 - with **Configure → Name modules, inputs and outputs**, for all modules or for one:
-  - *from the .pub file*: each gets the name the PLC program uses for it (`GARAGE_light`); those
-    the program does not name keep theirs;
+  - *from the .pub file*: each gets the name the PLC program uses for it. An input or output
+    drops what its module is called, because Home Assistant shows the module's name before it:
+    `GARAGE_light` of the module `GARAGE` is `light`. Those the program does not name keep
+    theirs;
   - *by model and channel*: the generic names again.
 
   Both show a "before → after" list and say how many of the replaced names you had typed.

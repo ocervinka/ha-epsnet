@@ -507,8 +507,18 @@ _LANGUAGES = ("en", "cs", "sk")
 def names_from_program(config: ConfigFile, only: str | None = None) -> ConfigFile:
     """Every module, input and output called as the PLC program calls it,
     without the ``strip`` prefixes (an output's variable is ``state_<name>``).
+    An input or output drops what its module is called: Home Assistant shows
+    the module's name before it anyway (``HALL_pump`` of ``HALL`` is ``pump``).
     One the program has no name for keeps its name. ``only``: the id of the
     one module to name."""
+
+    def own(module: ModuleConfig, name: str) -> str:
+        stem = _strip(name, config.strip)
+        prefix = f"{module.program_name}_" if module.program_name else None
+        if prefix and stem.startswith(prefix) and len(stem) > len(prefix):
+            return stem[len(prefix) :]
+        return stem
+
     return replace(
         config,
         modules=tuple(
@@ -520,7 +530,7 @@ def names_from_program(config: ConfigFile, only: str | None = None) -> ConfigFil
                 channels={
                     key: replace(
                         channel,
-                        name=_strip(channel.program_name, config.strip)
+                        name=own(module, channel.program_name)
                         if channel.program_name
                         else channel.name,
                     )
