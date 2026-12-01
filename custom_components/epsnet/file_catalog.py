@@ -301,6 +301,8 @@ def first_config(
 # a relay whose variable in the program has one of these in its name is
 # written into the file as a light (English, Czech and Slovak)
 _LIGHT_WORDS = ("light", "svetl", "světl", "lamp")
+# and an input with one of these as a motion sensor or a contact
+_INPUT_WORDS = (("pir", "motion"), ("motion", "motion"), ("pohyb", "motion"), ("magnet", "contact"))
 
 
 def _strip(name: str, prefixes: tuple[str, ...]) -> str:
@@ -351,7 +353,8 @@ def import_map(
     - an output without ``control:`` gets one: ``commands`` when it has
       command variables, else ``direct``;
     - in the first file only (``first``): a relay whose variable is called a
-      light is written as one. Later an ``as:`` is the user's alone, so an
+      light is written as one, an input called a motion sensor or a magnetic
+      contact as that. Later an ``as:`` is the user's alone, so an
       entity never changes its kind because names were loaded.
 
     Never changed: a name, command variables an output already has, a
@@ -402,9 +405,15 @@ def import_map(
                 if control is None:
                     control = "commands" if commands else "direct"
             shown_as = channel.shown_as
-            if first and roles.get(key) == "relay" and program_name is not None:
-                if any(word in program_name.lower() for word in _LIGHT_WORDS):
-                    shown_as = "light"
+            if first and program_name is not None:
+                lowered = program_name.lower()
+                if roles.get(key) == "relay":
+                    if any(word in lowered for word in _LIGHT_WORDS):
+                        shown_as = "light"
+                elif roles.get(key) == "input":
+                    shown_as = next(
+                        (kind for word, kind in _INPUT_WORDS if word in lowered), None
+                    )
             channels[key] = replace(
                 channel,
                 program_name=program_name,

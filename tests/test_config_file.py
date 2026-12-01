@@ -691,6 +691,8 @@ state_DIM_light_table Y F 3 REAL PUB_OUT
 DIM_light_table R F 200 REAL PUB_INOUT
 DIM_light_table_ON R B 204 .0 BOOL PUB_INOUT
 DIM_light_table_OFF R B 204 .1 BOOL PUB_INOUT
+DIM_pir_hall X B 11 .0 BOOL PUB_OUT
+DIM_magnet_door X B 11 .1 BOOL PUB_OUT
 """
 
 
@@ -714,6 +716,9 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     assert (relays.channels["re5"].program_name, relays.channels["re5"].control) == (
         None, "direct")
     assert relays.program_name == "HALL"
+    # inputs the program calls a motion sensor and a magnetic contact
+    inputs = config.modules[2].channels
+    assert (inputs["in1"].shown_as, inputs["in2"].shown_as) == ("motion", "contact")
     # a dimmer output also takes its level: the variable of its own name
     table = config.modules[2].channels["out1"]
     assert table.commands == {
