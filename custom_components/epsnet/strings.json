@@ -273,7 +273,7 @@
       },
       "apply_confirm": {
         "title": "Apply the config file",
-        "description": "Applying the file changes this:\n\n- entities added: {added}\n- entities changed: {changed} (of them with another name: {renamed})\n- entities removed: {removed}\n- entities replaced by one of another kind: {replaced} (their history starts again)\n- entities enabled: {enabled}, disabled: {disabled}\n\nRules that match no variable: {unused_rules}",
+        "description": "Applying the file changes this:\n\n- entities added: {added}\n- entities changed: {changed} (of them with another name: {renamed})\n- entities removed: {removed}\n- entities replaced by one of another kind: {replaced} (their history starts again)\n- entities enabled: {enabled}, disabled: {disabled}\n\nRules that match no variable: {unused_rules}\n\nModules of the PLC added to the file: {new_modules}\nReplaced modules that take their new address: {replaced_modules}",
         "data": {
           "rename_entity_ids": "Also rename the entity IDs of the entities whose names changed"
         },
@@ -467,6 +467,10 @@
           "entry_gone": "This PLC is no longer set up in Home Assistant."
         }
       }
+    },
+    "modules_not_in_file": {
+      "title": "EPSNET: the PLC has modules that are not in the config file",
+      "description": "{count} module(s) of the PLC program are not in the config file, so they have no entities: {modules}. Open the integration and choose Configure → Apply the config file: it adds them to the file, or gives a replaced module its new address, and shows what will change first."
     }
   },
   "entity": {

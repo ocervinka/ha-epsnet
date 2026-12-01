@@ -273,7 +273,7 @@
       },
       "apply_confirm": {
         "title": "Použiť konfiguračný súbor",
-        "description": "Po použití súboru:\n\n- pribudne entít: {added}\n- zmení sa entít: {changed} (z toho s iným názvom: {renamed})\n- odoberie sa entít: {removed}\n- nahradí sa entitou iného typu: {replaced} (ich história začne znovu)\n- povolí sa entít: {enabled}, zakáže sa: {disabled}\n\nPravidlá, ktoré nezodpovedajú žiadnej premennej: {unused_rules}",
+        "description": "Po použití súboru:\n\n- pribudne entít: {added}\n- zmení sa entít: {changed} (z toho s iným názvom: {renamed})\n- odoberie sa entít: {removed}\n- nahradí sa entitou iného typu: {replaced} (ich história začne znovu)\n- povolí sa entít: {enabled}, zakáže sa: {disabled}\n\nPravidlá, ktoré nezodpovedajú žiadnej premennej: {unused_rules}\n\nModuly z PLC doplnené do súboru: {new_modules}\nVymenené moduly, ktoré dostanú novú adresu: {replaced_modules}",
         "data": {
           "rename_entity_ids": "Premenovať aj ID entít, ktorým sa zmenil názov"
         },
@@ -467,6 +467,10 @@
           "entry_gone": "Toto PLC už v Home Assistant nie je nastavené."
         }
       }
+    },
+    "modules_not_in_file": {
+      "title": "EPSNET: v PLC sú moduly, ktoré nie sú v konfiguračnom súbore",
+      "description": "Počet modulov z programu PLC, ktoré nie sú v konfiguračnom súbore a nemajú preto entity: {count} ({modules}). Otvorte integráciu a zvoľte Konfigurovať → Použiť konfiguračný súbor: moduly sa do súboru doplnia, vymenený modul dostane novú adresu, a najprv uvidíte, čo sa zmení."
     }
   },
   "entity": {

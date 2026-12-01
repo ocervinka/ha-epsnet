@@ -502,6 +502,7 @@ async def test_a_changed_file_does_nothing_until_it_is_applied(hass: HomeAssista
         assert result["description_placeholders"] == {
             "added": "0", "changed": "24", "renamed": "24", "removed": "0", "replaced": "0",
             "enabled": "0", "disabled": "0", "unused_rules": "0",
+            "new_modules": "0", "replaced_modules": "0",
         }
         assert registry.async_get("switch.sa2_012m_2b3c_relay_1").original_name == "Relay 1"
         result = await hass.config_entries.options.async_configure(
@@ -877,9 +878,10 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
         registry.async_update_entity("switch.sa2_012m_2b3c_relay_3", area_id="garage", icon="mdi:fan")
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
         text = await _config_text(hass, entry)
-        dimmer = text[text.index("  - id: da2-22m-1"):text.index("\nvariables:")]
+        dimmer = text[text.index("    name: DA2-22M 3C4D\n"):text.index("\nvariables:")]
         changed = (
-            text.replace(dimmer, "")
+            # a module without inputs and outputs: every module of the PLC is in the file
+            text.replace(dimmer, "    name: DA2-22M 3C4D\n    channels: {}\n")
             # an input taken out, one disabled, one renamed, one of another kind
             .replace("      sw12:\n        name: Front button 12\n", "")
             .replace("      sw11:\n        name: Front button 11\n",
@@ -898,17 +900,18 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
             # changed: the renamed relay and the disabled front button
             "added": "0", "changed": "2", "renamed": "1", "removed": "7", "replaced": "1",
             "enabled": "0", "disabled": "1", "unused_rules": "1",
+            "new_modules": "0", "replaced_modules": "0",
         }
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"rename_entity_ids": True}
         )
         await hass.async_block_till_done()
 
-        # gone from the file, gone from Home Assistant, the dimmer's device too
+        # gone from the file, gone from Home Assistant; the dimmer is a device without entities
         assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_12") is None
         assert registry.async_get("light.da2_22m_3c4d_output_1") is None
         names = {d.name for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
-        assert names == {"WSB2-40 1A2B", "SA2-012M 2B3C"}
+        assert names == {"WSB2-40 1A2B", "SA2-012M 2B3C", "DA2-22M 3C4D"}
         assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_11").disabled_by is (
             er.RegistryEntryDisabler.INTEGRATION)
         # renamed, with its entity ID, as the tick box asked
@@ -1270,4 +1273,94 @@ async def test_ruled_variables_in_home_assistant(hass: HomeAssistant) -> None:
         # read on the fast lane once its entity is enabled
         assert "FlowPulse" not in {e.name for e in fast_lane_entries(runtime.catalog)}
         assert "FlowPulse" in {e.name for e in runtime.coordinator._fast_entries}
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- modules added to the PLC, and replaced ones ---------------------------------
+
+
+def test_the_file_follows_the_modules_of_the_plc():
+    from custom_components.epsnet.config_edit import update_text
+    from custom_components.epsnet.file_catalog import reconcile_modules
+
+    layout = _house().program_layout
+    whole = first_config(layout, (), "en")
+    assert reconcile_modules(whole, layout, "en").config is whole
+
+    # the file knows the wall switch and a relay module with another address
+    text = dump_config(whole)
+    text = text[:text.index("  - id: da2-22m-1")] + text[text.index("\nvariables:"):]
+    text = text.replace("cib_address: 2B3C", "cib_address: 0BAD  # replaced in May")
+    text = text.replace("    name: SA2-012M 2B3C\n", "    name: Garage relays\n")
+    before = load_config(text)
+    changes = reconcile_modules(before, layout, "cs")
+    # one relay module gone and one new: it was replaced, and keeps its id and names
+    assert changes.replaced == (("sa2-012m-1", "0BAD", "2B3C"),)
+    relays = changes.config.modules[1]
+    assert (relays.id, relays.cib_address, relays.name) == ("sa2-012m-1", "2B3C", "Garage relays")
+    # the dimmer is new: added with generic names in the language of now
+    assert changes.added == ("da2-22m-1",)
+    assert changes.config.modules[2].channels["out1"].name == "Výstup 1"
+
+    new_text = update_text(text, changes.config)
+    assert load_config(new_text) == changes.config
+    assert "    name: Garage relays\n" in new_text and "    cib_address: 2B3C\n" in new_text
+    assert new_text.index("  - id: da2-22m-1") < new_text.index("\nvariables:")
+
+    # two relay modules gone and two new: nothing says which replaced which
+    program = _master(
+        lines=((MASTER, 3128, 0, 2, 0), (DEVICE, 3151, 0x0001, 2, 2), (DEVICE, 3151, 0x0002, 2, 2)),
+        conv_in=bytes([0x94, 0x02, 0x02]),
+        conv_out=bytes([0x02, 0x02]),
+    )
+    two = first_config(_layout(program), (), "en")
+    other = _master(
+        lines=((MASTER, 3128, 0, 2, 0), (DEVICE, 3151, 0x0003, 2, 2), (DEVICE, 3151, 0x0004, 2, 2)),
+        conv_in=bytes([0x94, 0x02, 0x02]),
+        conv_out=bytes([0x02, 0x02]),
+    )
+    changes = reconcile_modules(two, _layout(other), "en")
+    assert changes.replaced == () and changes.added == ("sa2-012m-3", "sa2-012m-4")
+
+
+async def test_a_module_new_in_the_plc_is_added_by_applying(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        issues = ir.async_get(hass)
+        issue_id = f"modules_not_in_file_{entry.entry_id}"
+        assert issues.async_get_issue(DOMAIN, issue_id) is None
+        # as if the dimmer had been put on the bus after the file was written
+        text = await _config_text(hass, entry)
+        dimmer = text[text.index("  - id: da2-22m-1"):text.index("\nvariables:")]
+        await _change_config(hass, entry, dimmer, "")
+        # (applying put it back at once: every module of the PLC is in the file)
+        assert "  - id: da2-22m-1" in await _config_text(hass, entry)
+
+        from custom_components.epsnet.config_store import async_save_applied
+
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        without = text.replace(dimmer, "")
+        await hass.async_add_executor_job(path.write_text, without, "utf-8")
+        await async_save_applied(hass, entry, without)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get("light.da2_22m_3c4d_output_1").state == "unavailable"
+        issue = issues.async_get_issue(DOMAIN, issue_id)
+        assert issue.translation_placeholders == {"count": "1", "modules": "DA2-22M 3C4D"}
+
+        # the file is what is applied, yet applying has something to do
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "apply_file"}
+        )
+        assert result["step_id"] == "apply_confirm"
+        assert result["description_placeholders"]["new_modules"] == "1"
+        assert result["description_placeholders"]["added"] == "6"
+        await hass.config_entries.options.async_configure(result["flow_id"], {})
+        await hass.async_block_till_done()
+        assert hass.states.get("light.da2_22m_3c4d_output_1").state == "off"
+        assert "  - id: da2-22m-1" in await _config_text(hass, entry)
+        assert issues.async_get_issue(DOMAIN, issue_id) is None
         await hass.config_entries.async_unload(entry.entry_id)

@@ -18,11 +18,12 @@ from .config_file import (
     _scalar,
     dump_config,
     load_config,
+    module_lines,
     replace_variable_lists,
 )
 
 # keys of a module and of an input or output the integration may set
-_MODULE_KEYS = ("name", "program_name")
+_MODULE_KEYS = ("name", "cib_address", "program_name")
 _CHANNEL_KEYS = ("name", "program_name", "as", "control", "commands")
 _ATTRIBUTES = {"as": "shown_as"}
 
@@ -133,10 +134,13 @@ def update_text(text: str, new: ConfigFile) -> str:
     lines = text.split("\n")
     operations: list[tuple[int, int, list[str]]] = []
     old_modules = {module.id: module for module in old.modules}
+    appended: list[str] = []
     for module in new.modules:
         before = old_modules.get(module.id)
         if before is None:
-            return dump_config(new)
+            # a module new in the file goes after the last one that is there
+            appended.extend(module_lines(module))
+            continue
         node = _module_node(root, module.id)
         targets = [(node, _key_changes(before, module, _MODULE_KEYS))]
         channels = _child(node, "channels") if node is not None else None
@@ -156,6 +160,13 @@ def update_text(text: str, new: ConfigFile) -> str:
             if found is None:
                 return dump_config(new)
             operations.extend(found)
+    if appended:
+        modules = _child(root, "modules")
+        if not isinstance(modules, yaml.SequenceNode) or modules.flow_style or not modules.value:
+            return dump_config(new)
+        last = modules.value[-1]
+        end = _block_end(lines, last.start_mark.line, last.start_mark.column - 2)
+        operations.append((end, end, appended))
     # from the end, so the lines before keep their numbers; of two at one
     # place the later one goes in first and ends up below
     for start, end, replacement in sorted(

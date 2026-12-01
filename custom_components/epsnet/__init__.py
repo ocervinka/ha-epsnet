@@ -246,6 +246,47 @@ def _async_update_unsupported_issue(hass, entry, catalog: EntityCatalog) -> None
     )
 
 
+def _async_update_modules_issue(hass, entry, config, inventory) -> None:
+    """Raise (or clear) a Repairs notice about modules the config file lacks.
+
+    A module put on the bus later, or one that replaced another, is in the
+    PLC program but not in the file, so it has no entities until the file is
+    applied, which adds it.
+    """
+    from homeassistant.helpers import issue_registry as ir
+
+    from .file_catalog import place_modules
+
+    issue_id = f"modules_not_in_file_{entry.entry_id}"
+    in_file = {
+        (module.type, module.cib_address or f"@{module.position}") for module in config.modules
+    }
+    missing = [
+        f"{module.info.model} {module.cib_address or module.position}"
+        for module in place_modules(inventory.program_layout)
+        if module.place not in in_file
+    ]
+    if not missing:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    LOGGER.warning(
+        "%s: %d module(s) of the PLC are not in the config file (%s); "
+        "Configure -> Apply the config file adds them",
+        entry.title,
+        len(missing),
+        ", ".join(missing),
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="modules_not_in_file",
+        translation_placeholders={"count": str(len(missing)), "modules": ", ".join(missing)},
+    )
+
+
 def _resolve_entry_map(entry) -> tuple[tuple[PubEntry, ...], str, str | None]:
     """Return (entries, source_label, plc_ident) for a config entry.
 
@@ -406,6 +447,7 @@ async def async_setup_entry(hass, entry) -> bool:
         )
         catalog = build_file_catalog(resolved.config, inventory)
         _async_update_unsupported_issue(hass, entry, catalog)
+        _async_update_modules_issue(hass, entry, resolved.config, inventory)
         if resolved.created:
             _async_remove_what_was_before_the_file(hass, entry, catalog)
         _async_remove_replaced_entities(hass, entry, catalog)
@@ -477,6 +519,7 @@ async def async_setup_entry(hass, entry) -> bool:
 # Repairs issues are keyed by entry; HA does not remove them with the entry.
 _ENTRY_ISSUE_PREFIXES = (
     "map_changed",
+    "modules_not_in_file",
     "no_variable_map",
     "program_changed",
     "unsupported_modules",

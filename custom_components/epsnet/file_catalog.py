@@ -9,7 +9,6 @@ the default of the module type.
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, replace
 import re
 
@@ -267,34 +266,105 @@ def first_config(
     """The file a PLC starts with: every module the program places, every
     input and output with a generic name in ``language``, and the variables of
     the map sorted into those at an input or output and the rest."""
-    counters: Counter[str] = Counter()
-    modules: list[ModuleConfig] = []
-    for placed in place_modules(layout):
-        slug = _slug(placed.info.model)
-        counters[slug] += 1
-        channels = {}
-        for key, item in placed.channels.items():
-            diagnostic = _ROLES[item.channel.role][3]
-            channels[key] = ChannelConfig(
-                key=key,
-                name=channel_name(item.channel, language),
-                enabled=None if item.channel.enabled_by_default and not diagnostic else False,
-            )
-        modules.append(
-            ModuleConfig(
-                id=f"{slug}-{counters[slug]}",
-                type=placed.info.model,
-                name=module_name(placed.info.model, placed.cib_address),
-                cib_address=placed.cib_address,
-                position=None if placed.cib_address else placed.position,
-                channels=channels,
-            )
-        )
+    taken: set[str] = set()
+    modules = [_new_module(placed, taken, language) for placed in place_modules(layout)]
     return import_map(
         ConfigFile(modules=tuple(modules), strip=DEFAULT_STRIP, patterns=DEFAULT_PATTERNS),
         layout,
         entries,
         first=True,
+    )
+
+
+# -- the modules of the PLC against those of the file -------------------------
+
+
+def _new_module(
+    placed: PlacedModule, taken: set[str], language: str | None
+) -> ModuleConfig:
+    slug = _slug(placed.info.model)
+    number = 1
+    while f"{slug}-{number}" in taken:
+        number += 1
+    taken.add(f"{slug}-{number}")
+    channels = {}
+    for key, item in placed.channels.items():
+        diagnostic = _ROLES[item.channel.role][3]
+        channels[key] = ChannelConfig(
+            key=key,
+            name=channel_name(item.channel, language),
+            enabled=None if item.channel.enabled_by_default and not diagnostic else False,
+        )
+    return ModuleConfig(
+        id=f"{slug}-{number}",
+        type=placed.info.model,
+        name=module_name(placed.info.model, placed.cib_address),
+        cib_address=placed.cib_address,
+        position=None if placed.cib_address else placed.position,
+        channels=channels,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleChanges:
+    config: ConfigFile
+    added: tuple[str, ...] = ()  # ids of modules new in the file
+    # (id, the address before, the address now) of modules that were replaced
+    replaced: tuple[tuple[str, str, str], ...] = ()
+
+
+def reconcile_modules(
+    config: ConfigFile, layout: ProgramIoLayout | None, language: str | None
+) -> ModuleChanges:
+    """The file's modules brought in line with the modules the PLC program has.
+
+    - A module of the program that the file does not have is added, with
+      generic names, as in the first file.
+    - A module replaced by another of the same type: the file has one whose
+      address the program no longer has, and the program has one of that type
+      the file does not know. With exactly one of each for a type, the file's
+      module takes the new address; its id, names and entities stay.
+    - A module of the file the program does not have stays in the file.
+    """
+    placed = place_modules(layout)
+    if not placed:
+        return ModuleChanges(config)
+    in_file = {_module_of(module) for module in config.modules}
+    in_program = {module.place for module in placed}
+    gone: dict[str, list[ModuleConfig]] = {}
+    for module in config.modules:
+        if _module_of(module) not in in_program and module.cib_address:
+            gone.setdefault(module.type, []).append(module)
+    new: dict[str, list[PlacedModule]] = {}
+    for module in placed:
+        if module.place not in in_file:
+            new.setdefault(module.info.model, []).append(module)
+    new_address: dict[str, str] = {}
+    for model, modules in gone.items():
+        arrived = new.get(model, [])
+        if len(modules) == 1 and len(arrived) == 1 and arrived[0].cib_address:
+            new_address[modules[0].id] = arrived[0].cib_address
+            new[model] = []
+    taken = {module.id for module in config.modules}
+    added = [
+        _new_module(module, taken, language) for modules in new.values() for module in modules
+    ]
+    if not new_address and not added:
+        return ModuleChanges(config)
+    modules = tuple(
+        replace(module, cib_address=new_address[module.id])
+        if module.id in new_address
+        else module
+        for module in config.modules
+    ) + tuple(added)
+    by_id = {module.id: module for module in config.modules}
+    return ModuleChanges(
+        replace(config, modules=modules),
+        added=tuple(module.id for module in added),
+        replaced=tuple(
+            (module_id, by_id[module_id].cib_address or "", address)
+            for module_id, address in new_address.items()
+        ),
     )
 
 

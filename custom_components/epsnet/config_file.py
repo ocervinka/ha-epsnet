@@ -889,6 +889,54 @@ def replace_variable_lists(text: str, config: ConfigFile) -> str:
     return dump_config(config)
 
 
+def module_lines(module: ModuleConfig) -> list[str]:
+    """One module as the file's lines."""
+    lines: list[str] = []
+    lines.append(f"  - id: {_scalar(module.id)}")
+    lines.append(f"    type: {_scalar(module.type)}")
+    if module.cib_address is not None:
+        lines.append(f"    cib_address: {_scalar(module.cib_address)}")
+    if module.position is not None:
+        lines.append(f"    position: {_scalar(module.position)}")
+    lines.append(f"    name: {_scalar(module.name)}")
+    if module.program_name is not None:
+        lines.append(f"    program_name: {_scalar(module.program_name)}")
+    if not module.channels:
+        lines.append("    channels: {}")
+        return lines
+    lines.append("    channels:")
+    for key, channel in module.channels.items():
+        lines.append(f"      {key}:")
+        lines.append(f"        name: {_scalar(channel.name)}")
+        if channel.program_name is not None:
+            lines.append(f"        program_name: {_scalar(channel.program_name)}")
+        if channel.enabled is not None:
+            lines.append(f"        enabled: {_scalar(channel.enabled)}")
+        if channel.shown_as is not None:
+            lines.append(f"        as: {channel.shown_as}")
+        if channel.inverted:
+            lines.append("        inverted: true")
+        if channel.events:
+            lines.append("        events:")
+            for event, source in channel.events.items():
+                how = (
+                    "scan"
+                    if source.method == "scan"
+                    else f"{{counter: {_scalar(source.counter)}}}"
+                )
+                lines.append(f"          {event}: {how}")
+        if channel.control is not None:
+            lines.append(f"        control: {channel.control}")
+        if channel.commands:
+            lines.append("        commands:")
+            for role, name in channel.commands.items():
+                lines.append(f"          {role}: {_scalar(name)}")
+        if channel.variables:
+            lines.append("        variables:")
+            lines.extend(f"          - {_scalar(name)}" for name in channel.variables)
+    return lines
+
+
 def dump_config(config: ConfigFile) -> str:
     """The file's text, in the fixed order and layout the integration writes."""
     lines = [HEADER.rstrip("\n"), f"version: {VERSION}", "settings:",
@@ -898,48 +946,7 @@ def dump_config(config: ConfigFile) -> str:
     else:
         lines.append("modules:")
     for module in config.modules:
-        lines.append(f"  - id: {_scalar(module.id)}")
-        lines.append(f"    type: {_scalar(module.type)}")
-        if module.cib_address is not None:
-            lines.append(f"    cib_address: {_scalar(module.cib_address)}")
-        if module.position is not None:
-            lines.append(f"    position: {_scalar(module.position)}")
-        lines.append(f"    name: {_scalar(module.name)}")
-        if module.program_name is not None:
-            lines.append(f"    program_name: {_scalar(module.program_name)}")
-        if not module.channels:
-            lines.append("    channels: {}")
-            continue
-        lines.append("    channels:")
-        for key, channel in module.channels.items():
-            lines.append(f"      {key}:")
-            lines.append(f"        name: {_scalar(channel.name)}")
-            if channel.program_name is not None:
-                lines.append(f"        program_name: {_scalar(channel.program_name)}")
-            if channel.enabled is not None:
-                lines.append(f"        enabled: {_scalar(channel.enabled)}")
-            if channel.shown_as is not None:
-                lines.append(f"        as: {channel.shown_as}")
-            if channel.inverted:
-                lines.append("        inverted: true")
-            if channel.events:
-                lines.append("        events:")
-                for event, source in channel.events.items():
-                    how = (
-                        "scan"
-                        if source.method == "scan"
-                        else f"{{counter: {_scalar(source.counter)}}}"
-                    )
-                    lines.append(f"          {event}: {how}")
-            if channel.control is not None:
-                lines.append(f"        control: {channel.control}")
-            if channel.commands:
-                lines.append("        commands:")
-                for role, name in channel.commands.items():
-                    lines.append(f"          {role}: {_scalar(name)}")
-            if channel.variables:
-                lines.append("        variables:")
-                lines.extend(f"          - {_scalar(name)}" for name in channel.variables)
+        lines.extend(module_lines(module))
     lines += ["", "variables:", "  attach:"]
     if config.strip:
         lines.append("    strip:")

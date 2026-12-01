@@ -17,7 +17,12 @@ from .config_file import ConfigFile, load_config
 from .config_edit import update_text
 from .config_store import async_read_file, async_save_applied, async_write_file
 from .const import DOMAIN
-from .file_catalog import EVENT_KEY_SUFFIX, PRESS_KEY_SUFFIX, build_file_catalog
+from .file_catalog import (
+    EVENT_KEY_SUFFIX,
+    PRESS_KEY_SUFFIX,
+    build_file_catalog,
+    reconcile_modules,
+)
 from .models import EntityCatalog
 
 LOGGER = logging.getLogger(__name__)
@@ -39,6 +44,9 @@ class ApplyPlan:
     enable: set[str] = field(default_factory=set)
     disable: set[str] = field(default_factory=set)
     unused_rules: int = 0
+    # modules of the PLC put into the file, and modules whose address changed
+    new_modules: tuple[str, ...] = ()
+    replaced_modules: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def changes_entities(self) -> bool:
@@ -54,6 +62,11 @@ class ApplyPlan:
             "enabled": str(len(self.enable)),
             "disabled": str(len(self.disable)),
             "unused_rules": str(self.unused_rules),
+            "new_modules": str(len(self.new_modules)),
+            "replaced_modules": ", ".join(
+                f"{module} ({old} → {new})" for module, old, new in self.replaced_modules
+            )
+            or "0",
         }
 
 
@@ -112,15 +125,24 @@ def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyP
 
 
 async def async_plan(hass, entry, runtime) -> ApplyPlan | None:
-    """The plan for the file as it is now; None when it is what is applied."""
+    """The plan for the file as it is now; None when it is what is applied
+    and the PLC has no module the file does not know."""
     read = await async_read_file(hass, entry)
     if read is None:
         return None
     text, applied_text = read
-    if text == applied_text:
-        load_config(text)
+    modules = reconcile_modules(
+        load_config(text),
+        runtime.catalog.runtime_inventory.program_layout,
+        hass.config.language,
+    )
+    if modules.added or modules.replaced:
+        text = update_text(text, modules.config)
+    elif text == applied_text:
         return None
-    return plan_apply(text, load_config(applied_text), runtime.catalog)
+    plan = plan_apply(text, load_config(applied_text), runtime.catalog)
+    plan.new_modules, plan.replaced_modules = modules.added, modules.replaced
+    return plan
 
 
 async def async_rename(hass, entry, runtime, new: ConfigFile, *, rename_entity_ids: bool) -> None:
@@ -183,6 +205,10 @@ async def async_apply(hass, entry, plan: ApplyPlan, *, rename_entity_ids: bool) 
             if item is not None and item.disabled_by is not disabled_by:
                 registry.async_update_entity(item.entity_id, disabled_by=disabled_by)
 
+    read = await async_read_file(hass, entry)
+    if read is not None and read[0] != plan.text:
+        # the plan put modules of the PLC into the file
+        await async_write_file(hass, entry, plan.text)
     await async_save_applied(hass, entry, plan.text)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
