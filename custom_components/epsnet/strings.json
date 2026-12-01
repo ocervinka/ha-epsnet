@@ -501,6 +501,20 @@
       "press": {
         "name": "{name} press"
       }
+    },
+    "event": {
+      "presses": {
+        "name": "{name} presses",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single": "Single press",
+              "double": "Double press",
+              "long": "Long press"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {

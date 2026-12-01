@@ -501,6 +501,20 @@
       "press": {
         "name": "{name} stisk"
       }
+    },
+    "event": {
+      "presses": {
+        "name": "{name} stisky",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single": "Krátký stisk",
+              "double": "Dvojitý stisk",
+              "long": "Dlouhý stisk"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {

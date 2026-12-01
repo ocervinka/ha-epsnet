@@ -623,6 +623,10 @@ class EntitySpec:
     inverted: bool = False
     # the entity that acts as a press of a button: the button's own name
     press_of: str | None = None
+    # an event entity of a button: (event, "scan" or "counter", counter variable)
+    events: tuple[tuple[str, str, str | None], ...] = ()
+    # the entity's name is "<this> <a word from the translations>"
+    name_of: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,6 +6,7 @@ switch, a 12-relay module and a dimmer).
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -979,3 +980,79 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         )
         assert (await _name("names_from_program"))["step_id"] == "names_unapplied"
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- button events -----------------------------------------------------------
+
+
+async def test_a_button_fires_the_events_the_file_switches_on(hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    values: dict[str, object] = {}
+
+    async def _get_values(entries, *_a, **_k):
+        return {e.name: values.get(e.name, 0) for e in entries}
+
+    pub = "HALL_1_DOUBLE R W 300 UINT PUB_OUT\n"
+    with _patch_plc_with_a_program_layout(pub), patch(
+        f"{_CLIENT}.get_values", AsyncMock(side_effect=_get_values)
+    ):
+        entry = await _set_up(hass)
+        # no event entity until the file asks for one
+        assert not hass.states.async_entity_ids("event")
+        button = "      up1:\n        name: Button 1 up\n"
+        await _change_config(
+            hass, entry, button,
+            button + "        events:\n          single: scan\n          long: scan\n"
+            "          double: {counter: HALL_1_DOUBLE}\n",
+        )
+        event = "event.wsb2_40_1a2b_button_1_up_presses"
+        state = hass.states.get(event)
+        assert state.attributes["event_types"] == ["single", "double", "long"]
+        # the counter is the button's now: no entity of its own
+        assert "var:HALL_1_DOUBLE" not in {
+            spec.key for spec in hass.data[DOMAIN][entry.entry_id].catalog.entities}
+        coordinator = hass.data[DOMAIN][entry.entry_id].coordinator
+
+        async def _read(**changed) -> str | None:
+            values.update(changed)
+            await coordinator.async_refresh()
+            await hass.async_block_till_done()
+            return hass.states.get(event).attributes.get("event_type")
+
+        button_state = "wsb2-40-1_up1"
+        assert await _read() is None
+        # pressed and released: a single press, fired at the release
+        assert await _read(**{button_state: 1}) is None
+        assert await _read(**{button_state: 0}) == "single"
+        # held past the long-press time: a long press, and no single at the release
+        await _read(**{button_state: 1})
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=1))
+        await hass.async_block_till_done()
+        assert hass.states.get(event).attributes["event_type"] == "long"
+        fired_at = hass.states.get(event).state
+        assert await _read(**{button_state: 0}) == "long"
+        assert hass.states.get(event).state == fired_at
+        # the PLC program counted a double press; two more before the next read are one event
+        assert await _read(HALL_1_DOUBLE=1) == "double"
+        fired_at = hass.states.get(event).state
+        await asyncio.sleep(0.005)  # the state is the time of the event, to the millisecond
+        await _read(HALL_1_DOUBLE=3)
+        assert hass.states.get(event).state != fired_at
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_events_are_for_buttons_and_inputs_shown_as_buttons():
+    text = EXAMPLE.replace("        as: door\n        inverted: true\n", "        events:\n          single: scan\n")
+    assert "`events:` is only for a button" in _problems(text)[0][1]
+    text = EXAMPLE.replace(
+        "        as: door\n        inverted: true\n",
+        "        as: button\n        events:\n          long: {counter: HALL_1_DOUBLE}\n",
+    )
+    specs = _specs(build_file_catalog(load_config(text), _house()))
+    assert specs["da2-22m-1_in1_event"].events == (("long", "counter", "HALL_1_DOUBLE"),)
+    # an input is not pressed by Home Assistant: only the wall switch's buttons are
+    assert "da2-22m-1_in1_press" not in specs

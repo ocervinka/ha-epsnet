@@ -52,6 +52,7 @@ from .variable_values import (
 )
 
 PRESS_KEY_SUFFIX = "_press"
+EVENT_KEY_SUFFIX = "_event"
 _NUMBER_TYPES = frozenset(
     {"BYTE", "USINT", "SINT", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "REAL", "LREAL"}
 )
@@ -653,6 +654,8 @@ class _Builder:
             changes = {"device_class": None}
             if placed.info.buttons_pressable:
                 self._add_press(module, channel, item, enabled)
+        if channel.events:
+            self._add_events(module, channel, key, enabled)
         elif role in ("relay", "led", "dimmer"):
             changes = self._output(module, channel, placed, front_button)
             if role == "relay":
@@ -670,6 +673,28 @@ class _Builder:
                     "brightness_scale": 100.0,
                 }
         self.specs.append(_replace(spec, changes))
+
+    def _add_events(
+        self, module: ModuleConfig, channel: ChannelConfig, state_name: str, enabled: bool
+    ) -> None:
+        """The event entity of a button: the presses the file switches on."""
+        self.specs.append(
+            EntitySpec(
+                key=f"{state_name}{EVENT_KEY_SUFFIX}",
+                platform="event",
+                name=f"{channel.name} presses",
+                state_name=state_name,
+                value_kind=ValueKind.BOOL,
+                enabled_by_default=enabled,
+                device_key=module.id,
+                from_program=True,
+                events=tuple(
+                    (event, source.method, source.counter)
+                    for event, source in channel.events.items()
+                ),
+                name_of=channel.name,
+            )
+        )
 
     def _add_press(
         self, module: ModuleConfig, channel: ChannelConfig, item: PlacedInput, enabled: bool
@@ -812,7 +837,14 @@ def build_file_catalog(config: ConfigFile, inventory: RuntimeInventory) -> Entit
         device_types_by_key={},
         devices_by_key=devices,
         entities=entities,
-        state_names=tuple(dict.fromkeys(spec.state_name for spec in entities)),
+        # what is read: every entity's state, and the counters of button events
+        state_names=tuple(
+            dict.fromkeys(
+                name
+                for spec in entities
+                for name in (spec.state_name, *(c for _e, _m, c in spec.events if c))
+            )
+        ),
         runtime_inventory=replace(inventory, devices=supported),
         unsupported_runtime_devices=tuple(
             d for d in inventory.devices if d.runtime_type_code not in RUNTIME_MODEL_INFOS_BY_CODE

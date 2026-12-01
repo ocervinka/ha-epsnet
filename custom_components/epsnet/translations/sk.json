@@ -501,6 +501,20 @@
       "press": {
         "name": "{name} stlačenie"
       }
+    },
+    "event": {
+      "presses": {
+        "name": "{name} stlačenia",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "single": "Krátke stlačenie",
+              "double": "Dvojité stlačenie",
+              "long": "Dlhé stlačenie"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {

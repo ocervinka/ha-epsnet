@@ -17,7 +17,7 @@ from .config_file import ConfigFile, load_config
 from .config_edit import update_text
 from .config_store import async_read_file, async_save_applied, async_write_file
 from .const import DOMAIN
-from .file_catalog import PRESS_KEY_SUFFIX, build_file_catalog
+from .file_catalog import EVENT_KEY_SUFFIX, PRESS_KEY_SUFFIX, build_file_catalog
 from .models import EntityCatalog
 
 LOGGER = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ def enabled_in(config: ConfigFile) -> dict[str, bool]:
             if channel.enabled is not None:
                 said[f"{module.id}_{key}"] = channel.enabled
                 said[f"{module.id}_{key}{PRESS_KEY_SUFFIX}"] = channel.enabled
+                said[f"{module.id}_{key}{EVENT_KEY_SUFFIX}"] = channel.enabled
     for variable in config.variables:
         if variable.enabled is not None:
             said[PROGRAM_VARIABLE_KEY_PREFIX + variable.name] = variable.enabled
