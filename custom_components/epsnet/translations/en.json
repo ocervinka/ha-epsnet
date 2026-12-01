@@ -136,7 +136,7 @@
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
-          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
+          "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -154,7 +154,7 @@
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
-          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
+          "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -172,7 +172,7 @@
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
-          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
+          "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -190,7 +190,7 @@
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
-          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
+          "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -262,6 +262,17 @@
         "title": "Nothing to apply",
         "description": "The file is the same as what is applied already.\n\n{file}",
         "submit": "Close"
+      },
+      "apply_confirm": {
+        "title": "Apply the config file",
+        "description": "Applying the file changes this:\n\n- entities added: {added}\n- entities changed: {changed} (of them with another name: {renamed})\n- entities removed: {removed}\n- entities replaced by one of another kind: {replaced} (their history starts again)\n- entities enabled: {enabled}, disabled: {disabled}\n\nRules that match no variable: {unused_rules}",
+        "data": {
+          "rename_entity_ids": "Also rename the entity IDs of the entities whose names changed"
+        },
+        "data_description": {
+          "rename_entity_ids": "Automations and dashboards that use the old entity IDs must then be changed by hand."
+        },
+        "submit": "Apply"
       }
     },
     "progress": {

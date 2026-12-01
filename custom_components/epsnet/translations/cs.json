@@ -136,7 +136,7 @@
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
-          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -154,7 +154,7 @@
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
-          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -172,7 +172,7 @@
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
-          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -190,7 +190,7 @@
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
-          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -262,6 +262,17 @@
         "title": "Není co použít",
         "description": "Soubor se shoduje s tím, co je už použito.\n\n{file}",
         "submit": "Zavřít"
+      },
+      "apply_confirm": {
+        "title": "Použít konfigurační soubor",
+        "description": "Po použití souboru:\n\n- přibude entit: {added}\n- změní se entit: {changed} (z toho s jiným názvem: {renamed})\n- odebere se entit: {removed}\n- nahradí se entitou jiného typu: {replaced} (jejich historie začne znovu)\n- povolí se entit: {enabled}, zakáže se: {disabled}\n\nPravidla, která neodpovídají žádné proměnné: {unused_rules}",
+        "data": {
+          "rename_entity_ids": "Přejmenovat také ID entit, kterým se změnil název"
+        },
+        "data_description": {
+          "rename_entity_ids": "Automatizace a dashboardy, které používají stará ID entit, pak musíte upravit ručně."
+        },
+        "submit": "Použít"
       }
     },
     "progress": {

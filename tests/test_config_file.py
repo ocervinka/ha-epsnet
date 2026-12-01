@@ -495,6 +495,17 @@ async def test_a_changed_file_does_nothing_until_it_is_applied(hass: HomeAssista
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": "apply_file"}
         )
+        # first what it will change: every entity of the module shows another
+        # name, because the module's name is in front of each
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "apply_confirm")
+        assert result["description_placeholders"] == {
+            "added": "0", "changed": "24", "renamed": "24", "removed": "0", "replaced": "0",
+            "enabled": "0", "disabled": "0", "unused_rules": "0",
+        }
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_1").original_name == "Relay 1"
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"rename_entity_ids": False}
+        )
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         # the names changed; the entity IDs are the ones Home Assistant made first
@@ -532,6 +543,9 @@ async def test_a_file_with_errors_changes_nothing_and_says_where(hass: HomeAssis
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
         fixed = "\n".join(text).replace("        as: lamp\n      re99:\n        name: x\n", "        as: light\n")
         await hass.async_add_executor_job(path.write_text, fixed, "utf-8")
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+        assert result["step_id"] == "apply_confirm"
+        assert result["description_placeholders"]["replaced"] == "1"
         result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
@@ -846,4 +860,62 @@ async def test_a_light_with_command_variables_presses_them(hass: HomeAssistant) 
             "light", "turn_on", {"entity_id": table, "brightness": 102}, blocking=True
         )
         assert written[3:] == [("DIM_light_table", 40.0)]
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        registry = er.async_get(hass)
+        # what the user set on an entity in Home Assistant
+        registry.async_update_entity("switch.sa2_012m_2b3c_relay_3", area_id="garage", icon="mdi:fan")
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        text = await _config_text(hass, entry)
+        dimmer = text[text.index("  - id: da2-22m-1"):text.index("\nvariables:")]
+        changed = (
+            text.replace(dimmer, "")
+            # an input taken out, one disabled, one renamed, one of another kind
+            .replace("      sw12:\n        name: Front button 12\n", "")
+            .replace("      sw11:\n        name: Front button 11\n",
+                     "      sw11:\n        name: Front button 11\n        enabled: false\n")
+            .replace("      re2:\n        name: Relay 2\n", "      re2:\n        name: Pump\n")
+            .replace("      re3:\n        name: Relay 3\n        control: direct\n",
+                     "      re3:\n        name: Relay 3\n        as: light\n        control: direct\n")
+            .replace("  rules: []\n", "  rules:\n    - match: \"NoSuch*\"\n      unit: h\n")
+        )
+        await hass.async_add_executor_job(path.write_text, changed, "utf-8")
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "apply_file"}
+        )
+        assert result["description_placeholders"] == {
+            # changed: the renamed relay and the disabled front button
+            "added": "0", "changed": "2", "renamed": "1", "removed": "7", "replaced": "1",
+            "enabled": "0", "disabled": "1", "unused_rules": "1",
+        }
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"rename_entity_ids": True}
+        )
+        await hass.async_block_till_done()
+
+        # gone from the file, gone from Home Assistant, the dimmer's device too
+        assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_12") is None
+        assert registry.async_get("light.da2_22m_3c4d_output_1") is None
+        names = {d.name for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
+        assert names == {"WSB2-40 1A2B", "SA2-012M 2B3C"}
+        assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_11").disabled_by is (
+            er.RegistryEntryDisabler.INTEGRATION)
+        # renamed, with its entity ID, as the tick box asked
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_2") is None
+        assert registry.async_get("switch.sa2_012m_2b3c_pump").original_name == "Pump"
+        # another kind of entity is a new one; what the user set came along
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_3") is None
+        light = registry.async_get("light.sa2_012m_2b3c_relay_3")
+        assert (light.area_id, light.icon) == ("garage", "mdi:fan")
+
+        # enabled again by the file
+        await _change_config(hass, entry, "        enabled: false\n", "        enabled: true\n")
+        assert registry.async_get("binary_sensor.sa2_012m_2b3c_front_button_11").disabled_by is None
         await hass.config_entries.async_unload(entry.entry_id)

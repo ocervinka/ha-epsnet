@@ -150,21 +150,23 @@ async def _async_follow_the_map(
     return config
 
 
-async def async_apply_file(hass, entry) -> bool:
-    """Take the file as it is now. Raises ConfigFileError when it has errors;
-    returns False when it is what is applied already (or there is no file)."""
+async def async_read_file(hass, entry) -> tuple[str, str] | None:
+    """(the file's text now, the text that is applied); None without a file.
+
+    A file that is gone reads as an empty text, which the reader refuses.
+    """
+    applied = await _store(hass, entry).async_load()
+    if not applied:
+        return None
+    text = await hass.async_add_executor_job(_read, _path(hass, applied["file"]))
+    return text or "", applied["text"]
+
+
+async def async_save_applied(hass, entry, text: str) -> None:
+    """``text`` (read and checked by the caller) is what the entry runs on from now."""
     store = _store(hass, entry)
     applied = await store.async_load()
-    if not applied:
-        return False
-    text = await hass.async_add_executor_job(_read, _path(hass, applied["file"]))
-    if text is None:
-        raise ConfigFileError([])
-    load_config(text)
-    if text == applied["text"]:
-        return False
     await store.async_save({**applied, "text": text})
-    return True
 
 
 async def async_forget(hass, entry) -> None:

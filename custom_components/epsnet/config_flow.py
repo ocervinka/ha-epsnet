@@ -1138,14 +1138,14 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
     async def async_step_apply_file(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Take the config file as it is now: its errors, or a reload with it."""
+        """Read the config file as it is now: its errors, or what it will change."""
+        from .config_apply import async_plan
         from .config_file import ConfigFileError
-        from .config_store import async_apply_file
 
         runtime = self._runtime()
         path = (runtime.config_path if runtime is not None else None) or "–"
         try:
-            changed = await async_apply_file(self.hass, self.config_entry)
+            self._apply_plan = await async_plan(self.hass, self.config_entry, runtime)
         except ConfigFileError as err:
             shown = [f"- {problem}" for problem in err.problems[:_SHOWN_PROBLEMS]]
             if len(err.problems) > _SHOWN_PROBLEMS:
@@ -1153,19 +1153,42 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
             return self.async_show_form(
                 step_id="apply_file",
                 data_schema=vol.Schema({}),
-                description_placeholders={
-                    "file": path,
-                    "errors": "\n".join(shown) or "- the file is not there",
-                },
+                description_placeholders={"file": path, "errors": "\n".join(shown)},
             )
-        if not changed:
+        if self._apply_plan is None:
             return self.async_show_form(
                 step_id="apply_file_nothing",
                 data_schema=vol.Schema({}),
                 description_placeholders={"file": path},
             )
-        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
-        return self.async_create_entry(title="", data={})
+        return await self.async_step_apply_confirm()
+
+    async def async_step_apply_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Say what the file changes; apply it when the user confirms."""
+        from .config_apply import async_apply
+
+        plan = getattr(self, "_apply_plan", None)
+        if plan is None:
+            return await self.async_step_apply_file()
+        if user_input is not None:
+            self._apply_plan = None
+            await async_apply(
+                self.hass,
+                self.config_entry,
+                plan,
+                rename_entity_ids=bool(user_input.get("rename_entity_ids")),
+            )
+            return self.async_create_entry(title="", data={})
+        schema = (
+            vol.Schema({vol.Required("rename_entity_ids", default=False): bool})
+            if plan.renamed
+            else vol.Schema({})
+        )
+        return self.async_show_form(
+            step_id="apply_confirm", data_schema=schema, description_placeholders=plan.counts()
+        )
 
     async def async_step_apply_file_nothing(
         self, user_input: dict[str, Any] | None = None

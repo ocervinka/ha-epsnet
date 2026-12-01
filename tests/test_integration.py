@@ -1047,7 +1047,9 @@ async def _config_text(hass: HomeAssistant, entry) -> str:
     return await hass.async_add_executor_job(path.read_text, "utf-8")
 
 
-async def _change_config(hass: HomeAssistant, entry, old: str, new: str) -> dict:
+async def _change_config(
+    hass: HomeAssistant, entry, old: str, new: str, *, rename_entity_ids: bool = False
+) -> dict:
     """Edit the config file as a user would, then Configure -> apply."""
     from pathlib import Path
 
@@ -1060,6 +1062,11 @@ async def _change_config(hass: HomeAssistant, entry, old: str, new: str) -> dict
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "apply_file"}
     )
+    if result.get("step_id") == "apply_confirm":
+        # what will change was shown: confirm it
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"rename_entity_ids": rename_entity_ids} if result["data_schema"].schema else {}
+        )
     await hass.async_block_till_done()
     return result
 
