@@ -123,8 +123,6 @@ def test_build_catalog_snapshot_marks_runtime_only_mode_without_pub() -> None:
         "press_switches": 0,
         "direct_outputs": 0,
     }
-    assert snapshot["groups"][0]["devices"][0]["pub_match"] is None
-    assert snapshot["unmatched_pub_devices"] == []
     assert snapshot["groups"][0]["devices"][0]["model"] == "WSB2-40"
 
 

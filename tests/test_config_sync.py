@@ -315,3 +315,51 @@ async def test_the_file_still_decides_when_it_is_applied(hass: HomeAssistant) ->
         assert (relay.disabled_by, relay.original_name) == (None, "Cellar pump")
         assert "        name: Cellar pump\n        enabled: true\n" in await _config_text(hass, entry)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_diagnostics_carry_the_config_without_the_users_own_words(
+    hass: HomeAssistant, tmp_path
+) -> None:
+    from custom_components.epsnet.const import CONF_ANONYMIZE_DIAGNOSTICS
+    from custom_components.epsnet.diagnostics import async_get_config_entry_diagnostics
+    from tests.test_integration import FREE_NAMES, _set_up_with_file
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up_with_file(hass, tmp_path, FREE_NAMES)
+        er.async_get(hass).async_update_entity(RELAY_2, name="Cellar pump")
+        await hass.async_block_till_done()
+
+        part = (await async_get_config_entry_diagnostics(hass, entry))["config_file"]
+        assert (part["file"], part["file_is_what_is_applied"], part["file_problems"]) == (
+            "cpu_127_0_0_1.yaml", True, 0)
+        assert part["changes_waiting_for_the_file"] == 0
+        text = "\n".join(part["applied"])
+        # neither the names shown in Home Assistant nor the program's own words
+        assert "Cellar" not in text and "Balcony" not in text
+        hidden = load_config(text)
+        relays = next(m for m in hidden.modules if m.id == "sa2-012m-1")
+        assert relays.channels["re2"].name.startswith("name ")
+        # what a report is read for is all there
+        applied = load_config(await _config_text(hass, entry))
+        assert [(m.id, m.type, m.cib_address, list(m.channels)) for m in hidden.modules] == [
+            (m.id, m.type, m.cib_address, list(m.channels)) for m in applied.modules
+        ]
+        assert [(v.address_text, v.data_type, v.used_by) for v in hidden.variables] == [
+            (v.address_text, v.data_type, v.used_by) for v in applied.variables
+        ]
+        assert hidden.rules[0].properties == applied.rules[0].properties
+
+        # names shown on the user's word; a file that cannot be read is reported
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_ANONYMIZE_DIAGNOSTICS: False}
+        )
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        good = await _config_text(hass, entry)
+        await hass.async_add_executor_job(
+            path.write_text, good.replace("version: 1\n", "version: 7\n"), "utf-8"
+        )
+        part = (await async_get_config_entry_diagnostics(hass, entry))["config_file"]
+        assert part["applied"] == good.split("\n")
+        assert not part["file_is_what_is_applied"]
+        assert len(part["file_problems"]) == 1 and "version" in part["file_problems"][0]
+        await hass.config_entries.async_unload(entry.entry_id)

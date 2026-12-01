@@ -635,7 +635,6 @@ class _Builder:
             subsystem=info.subsystem,
             manufacturer=info.manufacturer,
             unit_code=info.unit_code,
-            discovery_source="config_file",
         )
         report: dict[str, object] = {
             "id": module.id,
@@ -906,8 +905,7 @@ class _Builder:
                 model="",
                 subsystem="plc",
                 manufacturer="",
-                discovery_source="config_file",
-            )
+                )
         return key
 
 
@@ -946,7 +944,6 @@ def build_file_catalog(config: ConfigFile, inventory: RuntimeInventory) -> Entit
     )
     return EntityCatalog(
         entries_by_name=builder.entries,
-        device_types_by_key={},
         devices_by_key=devices,
         entities=entities,
         # what is read: every entity's state, and the counters of button events

@@ -175,6 +175,16 @@ async def async_read_file(hass, entry) -> tuple[str, str] | None:
     return text or "", applied["text"]
 
 
+async def async_file_state(hass, entry) -> tuple[str, str, str, int] | None:
+    """(file name, the file's text now, the text applied, changes made in Home
+    Assistant that wait for a file that reads); None without a file."""
+    applied = await _store(hass, entry).async_load()
+    if not applied:
+        return None
+    text = await hass.async_add_executor_job(_read, _path(hass, applied["file"]))
+    return applied["file"], text or "", applied["text"], len(applied.get("pending", ()))
+
+
 async def async_write_file(hass, entry, text: str) -> None:
     """Put ``text`` in place of the file."""
     async with _lock(hass, entry):

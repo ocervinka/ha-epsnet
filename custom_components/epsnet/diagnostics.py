@@ -6,13 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from .models import (
-    AddressRange,
-    DetectedDevice,
-    DetectedDeviceEntryGroup,
-    EntityCatalog,
-    RuntimeDiscoveredDevice,
-)
+from .models import EntityCatalog, RuntimeDiscoveredDevice
 from .program_layout import cross_check, layout_snapshot
 
 
@@ -24,62 +18,7 @@ def _hex32(value: int) -> str:
     return f"0x{value:08x}"
 
 
-def _address_range_snapshot(address_range: AddressRange) -> dict[str, object]:
-    return {
-        "register": address_range.register,
-        "storage": address_range.storage,
-        "data_type": address_range.data_type,
-        "start_address": address_range.start_address,
-        "end_address": address_range.end_address,
-    }
-
-
-def _entry_group_snapshot(entry_group: DetectedDeviceEntryGroup) -> dict[str, object]:
-    return {
-        "role": entry_group.role,
-        "register": entry_group.register,
-        "storage": entry_group.storage,
-        "data_type": entry_group.data_type,
-        "access_modes": list(entry_group.access_modes),
-        "entry_count": len(entry_group.entry_names),
-        "address_ranges": [
-            _address_range_snapshot(address_range)
-            for address_range in entry_group.address_ranges
-        ],
-        "entry_names": list(entry_group.entry_names),
-    }
-
-
-def _pub_device_snapshot(device: DetectedDevice) -> dict[str, object]:
-    return {
-        "device_key": device.key,
-        "registry_keys": list(device.registry_keys),
-        "device_name": device.name,
-        # how the map's variables found this module: "address" (they lie in its
-        # inputs / outputs) or "order" (by name and module order)
-        "paired_by": device.paired_by,
-        "type_key": device.type_key,
-        "model": device.model,
-        "manufacturer": device.manufacturer,
-        "unit_code": device.unit_code,
-        "entry_count": len(device.entry_names),
-        "entity_count": len(device.entity_keys),
-        "role_entry_counts": {
-            entry_group.role: len(entry_group.entry_names)
-            for entry_group in device.entry_groups
-        },
-        "entry_groups": [
-            _entry_group_snapshot(entry_group) for entry_group in device.entry_groups
-        ],
-        "entry_names": list(device.entry_names),
-        "entity_keys": list(device.entity_keys),
-    }
-
-
-def _runtime_device_snapshot(
-    runtime_device: RuntimeDiscoveredDevice,
-    matched_device: DetectedDevice | None,
-) -> dict[str, object]:
+def _runtime_device_snapshot(runtime_device: RuntimeDiscoveredDevice) -> dict[str, object]:
     snapshot: dict[str, object] = {
         "runtime_key": runtime_device.key,
         "runtime_index": runtime_device.runtime_index,
@@ -112,11 +51,6 @@ def _runtime_device_snapshot(
             "trailer_word": _hex16(runtime_device.exact_descriptor.trailer_word),
             "raw_hex": runtime_device.exact_descriptor.raw_hex,
         }
-    if matched_device is None or not matched_device.entry_names:
-        # the map says nothing about this module
-        snapshot["pub_match"] = None
-    else:
-        snapshot["pub_match"] = _pub_device_snapshot(matched_device)
     return snapshot
 
 
@@ -129,11 +63,6 @@ def build_catalog_snapshot(
     map_path: str | None,
 ) -> dict[str, object]:
     """Build a human-readable diagnostic snapshot for the merged catalog."""
-    matched_runtime_devices = {
-        (device.runtime_group_token, device.runtime_index): device
-        for device in catalog.devices_by_key.values()
-        if device.runtime_group_token is not None and device.runtime_index is not None
-    }
     real_entries = [e for e in catalog.entries_by_name.values() if not e.is_virtual]
     return {
         "source": {
@@ -180,26 +109,14 @@ def build_catalog_snapshot(
                 "empty_slot_count": group.empty_slot_count,
                 "slot_map": list(group.slot_map),
                 "devices": [
-                    _runtime_device_snapshot(
-                        runtime_device,
-                        matched_runtime_devices.get(
-                            (runtime_device.group_token, runtime_device.runtime_index)
-                        ),
-                    )
+                    _runtime_device_snapshot(runtime_device)
                     for runtime_device in group.devices
                 ],
             }
             for group in catalog.runtime_inventory.groups
         ],
-        "unmatched_runtime_devices": [
-            _runtime_device_snapshot(runtime_device, None)
-            for runtime_device in catalog.unmatched_runtime_devices
-        ],
-        "unmatched_pub_devices": [
-            _pub_device_snapshot(device) for device in catalog.unmatched_pub_devices
-        ],
         "unsupported_runtime_devices": [
-            _runtime_device_snapshot(runtime_device, None)
+            _runtime_device_snapshot(runtime_device)
             for runtime_device in catalog.unsupported_runtime_devices
         ],
         "raw_reads": {
@@ -375,13 +292,11 @@ def _own_words(token: str) -> list[tuple[str, bool]]:
     return parts
 
 
-def anonymize_names(data: dict[str, object], names: list[str]) -> dict[str, object]:
-    """Replace the program's own words in variable names, consistently everywhere.
+def name_substitution(names: list[str]):
+    """A function that replaces the program's own words in a text.
 
     Each word maps to the same placeholder (``w1``, ``w2``…) wherever it occurs,
     so shared prefixes, ``_ON``/``_OFF`` pairs and device grouping stay visible.
-    Only name-carrying fields and the map lines are rewritten; module data,
-    addresses and raw reads are untouched.
     """
     mapping: dict[str, str] = {}
     for name in names:
@@ -402,6 +317,17 @@ def anonymize_names(data: dict[str, object], names: list[str]) -> dict[str, obje
             return "".join(out)
         return _TOKEN.sub(one, text)
 
+    return sub
+
+
+def anonymize_names(data: dict[str, object], names: list[str]) -> dict[str, object]:
+    """Replace the program's own words in variable names, consistently everywhere.
+
+    Only name-carrying fields and the map lines are rewritten; module data,
+    addresses and raw reads are untouched.
+    """
+    sub = name_substitution(names)
+
     def sub_map_line(line: str) -> str:
         # only the name; zone, storage, type and access stay readable
         name, sep, rest = line.partition(" ")
@@ -417,6 +343,105 @@ def anonymize_names(data: dict[str, object], names: list[str]) -> dict[str, obje
         return value
 
     return walk(data, None)  # type: ignore[return-value]
+
+
+def hidden_config(config, sub):
+    """The config without what its user wrote: names shown in Home Assistant
+    are numbered ("name 1"), names of the PLC program go through ``sub``.
+
+    What each input and output is, how it is controlled and what the rules
+    set stays, which is what a report is read for.
+    """
+    from dataclasses import replace
+
+    from .config_file import AttachPattern, EventSource, Rule
+
+    numbered: dict[str, str] = {}
+
+    def shown(text: str | None, what: str = "name") -> str | None:
+        if not text:
+            return text
+        return numbered.setdefault(f"{what}/{text}", f"{what} {len(numbered) + 1}")
+
+    def program(text: str | None) -> str | None:
+        return sub(text) if text else text
+
+    def channel(item):
+        return replace(
+            item,
+            name=shown(item.name),
+            program_name=program(item.program_name),
+            commands={role: program(name) for role, name in item.commands.items()},
+            variables=tuple(program(name) for name in item.variables),
+            events={
+                kind: EventSource(source.method, program(source.counter))
+                for kind, source in item.events.items()
+            },
+        )
+
+    def variable(item):
+        return replace(item, name=program(item.name), entity_name=shown(item.entity_name))
+
+    def rule(item):
+        properties = dict(item.properties)
+        if "device" in properties:
+            properties["device"] = shown(str(properties["device"]))
+        if "choices" in properties:
+            properties["choices"] = {
+                number: shown(str(text), "text") for number, text in properties["choices"].items()
+            }
+        return Rule(program(item.match), properties)
+
+    return replace(
+        config,
+        modules=tuple(
+            replace(
+                module,
+                name=shown(module.name),
+                program_name=program(module.program_name),
+                channels={key: channel(item) for key, item in module.channels.items()},
+            )
+            for module in config.modules
+        ),
+        strip=tuple(program(prefix) for prefix in config.strip),
+        patterns=tuple(
+            AttachPattern({role: program(name) for role, name in pattern.roles.items()})
+            for pattern in config.patterns
+        ),
+        rules=tuple(rule(item) for item in config.rules),
+        **{
+            which: tuple(variable(item) for item in getattr(config, which))
+            for which in ("own", "inputs_outputs", "attached", "free")
+        },
+    )
+
+
+async def config_file_snapshot(hass, entry, runtime, *, hide_names: bool) -> dict | None:
+    """The config that is applied, and how the file stands against it."""
+    from .config_file import ConfigFileError, dump_config, load_config
+    from .config_store import async_file_state
+
+    state = await async_file_state(hass, entry)
+    if state is None:
+        return None
+    file_name, on_disk, applied, waiting = state
+    problems: object = 0
+    try:
+        load_config(on_disk)
+    except ConfigFileError as err:
+        # a problem's text can quote what the user wrote
+        problems = len(err.problems) if hide_names else [str(p) for p in err.problems]
+    if hide_names:
+        names = [variable.name for variable in runtime.config.variables]
+        applied = dump_config(hidden_config(runtime.config, name_substitution(names)))
+    return {
+        "file": file_name,
+        "file_is_what_is_applied": on_disk == state[2],
+        "file_problems": problems,
+        # made in Home Assistant while the file could not be read
+        "changes_waiting_for_the_file": waiting,
+        "applied": applied.split("\n"),
+    }
 
 
 def program_layout_vs_map(layout, blob: object) -> dict[str, object] | None:
@@ -471,11 +496,13 @@ def names_hidden(entry) -> bool:
 async def async_get_config_entry_diagnostics(hass, entry) -> dict[str, object]:
     """Home Assistant "Download diagnostics": the merged-catalog snapshot.
 
-    Includes the raw discovery reads and the full stored variable map, so a
+    Includes the raw discovery reads, the config that is applied (the config
+    file) and the full stored variable map, so a
     report from an untested PLC model is enough to see how its module table
     and its program's variables are laid out. Variable names from the PLC
-    program have their own words replaced by placeholders unless the user
-    turned that off (see ``names_hidden``).
+    program have their own words replaced by placeholders, and names shown in
+    Home Assistant are numbered, unless the user turned that off (see
+    ``names_hidden``).
     """
     from homeassistant.loader import async_get_integration
 
@@ -497,6 +524,9 @@ async def async_get_config_entry_diagnostics(hass, entry) -> dict[str, object]:
         "home_assistant": {"version": _ha_version()},
         "entity_count": len(runtime.catalog.entities),
         "program_checksum_s70": await _read_program_checksum(runtime.client),
+        "config_file": await config_file_snapshot(
+            hass, entry, runtime, hide_names=names_hidden(entry)
+        ),
         "map": map_snapshot(entry.data.get(CONF_MAP)),
         "program_layout_vs_map": program_layout_vs_map(
             runtime.catalog.runtime_inventory.program_layout, entry.data.get(CONF_MAP)

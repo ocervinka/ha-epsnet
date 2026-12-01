@@ -189,51 +189,6 @@ class EpsnetPoint:
         return byte_size_for_data_type(self.data_type, point_name=self.name)
 
 
-@dataclass(frozen=True, slots=True)
-class AddressRange:
-    """One concrete occupied address range in the PLC export."""
-
-    register: str
-    storage: str
-    data_type: str
-    start_address: int
-    end_address: int
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceEntryDefinition:
-    """One abstract entry role that belongs to a detected device type."""
-
-    role: str
-    name_pattern: str
-    register: str
-    storage: str
-    data_type: str
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceTypeDefinition:
-    """An abstract logical device type inferred from `.pub` exports."""
-
-    key: str
-    name: str
-    subsystem: str
-    entry_definitions: tuple[DeviceEntryDefinition, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class DetectedDeviceEntryGroup:
-    """One set of entries that share a common role in a detected device."""
-
-    role: str
-    register: str
-    storage: str
-    data_type: str
-    access_modes: tuple[str, ...]
-    address_ranges: tuple[AddressRange, ...]
-    entry_names: tuple[str, ...]
-
-
 class MathFormula(StrEnum):
     """Supported mathematical transformations for raw hardware values."""
 
@@ -544,7 +499,8 @@ class RuntimeInventory:
 
 @dataclass(frozen=True, slots=True)
 class DetectedDevice:
-    """A logical device recognized by matching .pub entries to model signatures."""
+    """A device in Home Assistant: a module of the config file, a device a
+    rule names, or the PLC itself for the variables no module uses."""
 
     key: str
     name: str
@@ -553,35 +509,12 @@ class DetectedDevice:
     subsystem: str
     manufacturer: str = "Teco"
     unit_code: int | None = None
-    runtime_type_code: int | None = None
-    runtime_group_token: int | None = None
-    runtime_child_token: int | None = None
-    runtime_slot_index: int | None = None
-    runtime_index: int | None = None
-    discovery_source: str = "pub_file"
-    entry_names: tuple[str, ...] = ()
-    entry_groups: tuple[DetectedDeviceEntryGroup, ...] = ()
     entity_keys: tuple[str, ...] = ()
-    # how the map's variables found their module: "address" (they sit in its
-    # inputs / outputs) or "order" (by name and module order, where the PLC
-    # program's layout does not place them)
-    paired_by: str | None = None
 
     @property
     def registry_keys(self) -> tuple[str, ...]:
-        """Return the stable identifiers for the Home Assistant device registry.
-
-        A device named by the variable map is identified by its map key only:
-        which CIB slot it pairs with is derived, and must not change its
-        identity. Modules the map gives no name are identified by their slot
-        (``key`` is the runtime registry key for them).
-        """
+        """The identifiers for the Home Assistant device registry."""
         return (self.key,)
-
-    @property
-    def runtime_registry_key(self) -> str:
-        """Return the key used to link this device to its runtime discovery record."""
-        return f"runtime_{self.runtime_group_token:08x}_{self.runtime_slot_index:02d}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -649,13 +582,10 @@ class EntityCatalog:
     """All parsed entries and supported Home Assistant entity definitions."""
 
     entries_by_name: dict[str, PubEntry]
-    device_types_by_key: dict[str, DeviceTypeDefinition]
     devices_by_key: dict[str, DetectedDevice]
     entities: tuple[EntitySpec, ...]
     state_names: tuple[str, ...]
     runtime_inventory: RuntimeInventory
-    unmatched_runtime_devices: tuple[RuntimeDiscoveredDevice, ...] = ()
-    unmatched_pub_devices: tuple[DetectedDevice, ...] = ()
     # Modules found on the bus whose type code has no definition yet. They get
     # no device and no entities; they are reported to the user instead.
     unsupported_runtime_devices: tuple[RuntimeDiscoveredDevice, ...] = ()
