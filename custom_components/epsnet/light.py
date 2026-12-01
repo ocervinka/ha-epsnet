@@ -67,6 +67,11 @@ class EpsnetLightEntity(EpsnetEntity, LightEntity):
         return bool(value)
 
     @property
+    def _on_value(self) -> bool | float:
+        """What is written into an output to switch it on: a relay takes a 1."""
+        return self.spec.brightness_scale if self.spec.supports_brightness else True
+
+    @property
     def brightness(self) -> int | None:
         if not self.spec.supports_brightness:
             return None
@@ -85,7 +90,7 @@ class EpsnetLightEntity(EpsnetEntity, LightEntity):
                     _from_brightness(int(brightness), self.spec.brightness_scale)
                 )
             else:
-                await self._async_switch_output(True, self.spec.brightness_scale)
+                await self._async_switch_output(True, self._on_value)
             return
         if self.spec.supports_brightness and brightness is not None:
             if self.spec.set_value_name is None:
@@ -106,7 +111,7 @@ class EpsnetLightEntity(EpsnetEntity, LightEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         if self.spec.direct_output:
-            await self._async_switch_output(False, self.spec.brightness_scale)
+            await self._async_switch_output(False, self._on_value)
             return
         if self.spec.off_command_name is not None:
             await self.coordinator.async_press_command(self.spec.off_command_name)

@@ -26,4 +26,4 @@ class EpsnetBinarySensorEntity(EpsnetEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         value = self._state_value
-        return None if value is None else bool(value)
+        return None if value is None else bool(value) != self.spec.inverted

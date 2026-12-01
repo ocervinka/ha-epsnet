@@ -26,4 +26,6 @@ MODEL_INFO = RuntimeModelInfo(
     ),
     # outputs are the display contents the program writes: not described
     extra_items_ignored=True,
+    # the five buttons are taken from the module's description, not tried yet
+    buttons_pressable=False,
 )

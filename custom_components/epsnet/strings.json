@@ -127,14 +127,16 @@
     "step": {
       "init": {
         "title": "PLC settings",
-        "description": "{modules} modules · {variables} variables",
+        "description": "{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
+          "apply_file": "Apply the config file",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
+          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -143,14 +145,16 @@
       },
       "init_plc_busy": {
         "title": "PLC settings",
-        "description": "⚠️ The PLC is in use: another program is connected to it. Close it and try again.\n\n{modules} modules · {variables} variables",
+        "description": "⚠️ The PLC is in use: another program is connected to it. Close it and try again.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
+          "apply_file": "Apply the config file",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
+          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -159,14 +163,16 @@
       },
       "init_cannot_connect": {
         "title": "PLC settings",
-        "description": "⚠️ No answer from the PLC, so the variable names were not reloaded.\n\n{modules} modules · {variables} variables",
+        "description": "⚠️ No answer from the PLC, so the variable names were not reloaded.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
+          "apply_file": "Apply the config file",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
+          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -175,14 +181,16 @@
       },
       "init_no_map": {
         "title": "PLC settings",
-        "description": "⚠️ The PLC stores no variable names; the current ones were kept. Load them from a .pub file instead.\n\n{modules} modules · {variables} variables",
+        "description": "⚠️ The PLC stores no variable names; the current ones were kept. Load them from a .pub file instead.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
+          "apply_file": "Apply the config file",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
           "diagnostics": "Download diagnostics"
         },
         "menu_option_descriptions": {
+          "apply_file": "After you changed the file. Shows its errors, or reloads the integration with the changes.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -244,6 +252,16 @@
       },
       "reimport_file_run": {
         "title": "Load variable names from a file"
+      },
+      "apply_file": {
+        "title": "The config file has errors",
+        "description": "Nothing was changed. Correct the file and try again.\n\n{file}\n\n{errors}",
+        "submit": "Try again"
+      },
+      "apply_file_nothing": {
+        "title": "Nothing to apply",
+        "description": "The file is the same as what is applied already.\n\n{file}",
+        "submit": "Close"
       }
     },
     "progress": {
@@ -415,6 +433,11 @@
       },
       "block_count": {
         "name": "Read block count"
+      }
+    },
+    "button": {
+      "press": {
+        "name": "{name} press"
       }
     }
   },

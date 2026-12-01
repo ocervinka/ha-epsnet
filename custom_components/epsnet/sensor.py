@@ -41,6 +41,9 @@ _POLL_METRIC_SENSORS = (
 )
 
 
+POLL_METRIC_KEYS = tuple(key for key, _unit, _class in _POLL_METRIC_SENSORS)
+
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     runtime = hass.data[DOMAIN][entry.entry_id]
     entities = list(

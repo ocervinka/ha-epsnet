@@ -26,7 +26,12 @@ class EpsnetEntity(CoordinatorEntity):
         self._entry_id = entry_id
         self._optimistic_state: ScalarValue | None = None
         self._output_lock = asyncio.Lock()
-        self._attr_name = spec.name
+        if spec.press_of is None:
+            self._attr_name = spec.name
+        else:
+            # "<the button's name> press", in Home Assistant's language
+            self._attr_translation_key = "press"
+            self._attr_translation_placeholders = {"name": spec.press_of}
         self._attr_unique_id = f"{entry_id}_{spec.key}"
         self._attr_entity_registry_enabled_default = spec.enabled_by_default
         if spec.diagnostic:

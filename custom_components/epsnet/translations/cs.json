@@ -127,14 +127,16 @@
     "step": {
       "init": {
         "title": "Nastavení PLC",
-        "description": "Moduly: {modules} · proměnné: {variables}",
+        "description": "Moduly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
+          "apply_file": "Použít konfigurační soubor",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -143,14 +145,16 @@
       },
       "init_plc_busy": {
         "title": "Nastavení PLC",
-        "description": "⚠️ PLC právě používá jiný program. Zavřete ho a zkuste to znovu.\n\nModuly: {modules} · proměnné: {variables}",
+        "description": "⚠️ PLC právě používá jiný program. Zavřete ho a zkuste to znovu.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
+          "apply_file": "Použít konfigurační soubor",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -159,14 +163,16 @@
       },
       "init_cannot_connect": {
         "title": "Nastavení PLC",
-        "description": "⚠️ PLC neodpovídá, názvy proměnných se proto nenačetly.\n\nModuly: {modules} · proměnné: {variables}",
+        "description": "⚠️ PLC neodpovídá, názvy proměnných se proto nenačetly.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
+          "apply_file": "Použít konfigurační soubor",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -175,14 +181,16 @@
       },
       "init_no_map": {
         "title": "Nastavení PLC",
-        "description": "⚠️ V PLC nejsou názvy proměnných uložené, zůstaly proto ty dosavadní. Načtěte je ze souboru .pub.\n\nModuly: {modules} · proměnné: {variables}",
+        "description": "⚠️ V PLC nejsou názvy proměnných uložené, zůstaly proto ty dosavadní. Načtěte je ze souboru .pub.\n\nModuly: {modules} · proměnné: {variables}\n\nKonfigurační soubor: {file}",
         "menu_options": {
+          "apply_file": "Použít konfigurační soubor",
           "reimport_plc": "Znovu načíst názvy proměnných z PLC",
           "reimport_file": "Načíst názvy proměnných ze souboru .pub",
           "speed": "Rychlost čtení",
           "diagnostics": "Stáhnout diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo integraci znovu načte se změnami.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -244,6 +252,16 @@
       },
       "reimport_file_run": {
         "title": "Načíst názvy proměnných ze souboru"
+      },
+      "apply_file": {
+        "title": "Konfigurační soubor obsahuje chyby",
+        "description": "Nic se nezměnilo. Opravte soubor a zkuste to znovu.\n\n{file}\n\n{errors}",
+        "submit": "Zkusit znovu"
+      },
+      "apply_file_nothing": {
+        "title": "Není co použít",
+        "description": "Soubor se shoduje s tím, co je už použito.\n\n{file}",
+        "submit": "Zavřít"
       }
     },
     "progress": {
@@ -415,6 +433,11 @@
       },
       "block_count": {
         "name": "Počet čtených bloků"
+      }
+    },
+    "button": {
+      "press": {
+        "name": "{name} stisk"
       }
     }
   },

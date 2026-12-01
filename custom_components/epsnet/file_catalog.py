@@ -1,0 +1,605 @@
+"""Devices and entities as the config file says, placed by the PLC program.
+
+The file names the modules, their inputs and outputs and the program's
+variables. The PLC program's I/O layout says where each input and output of a
+module lies; a module of the file is the one of the same type with the same
+address on the bus. Nothing is guessed here: what the file does not say is
+the default of the module type.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, replace
+import re
+
+from .catalog import PROGRAM_VARIABLE_KEY_PREFIX, PROGRAM_VARIABLES_DEVICE_KEY
+from .config_file import (
+    DEFAULT_PATTERNS,
+    DEFAULT_STRIP,
+    ChannelConfig,
+    ConfigFile,
+    ModuleConfig,
+    VariableConfig,
+    has_front_buttons,
+)
+from .models import (
+    DetectedDevice,
+    EntityCatalog,
+    EntitySpec,
+    MathFormula,
+    ModuleChannel,
+    PubEntry,
+    RuntimeInventory,
+    RuntimeModelInfo,
+    ValueKind,
+    byte_size_for_data_type,
+    string_length,
+)
+from .module_names import channel_name, module_name
+from .program_entities import _ROLES, _VALUE_SIZES, _entry_for, _match_items
+from .program_layout import ProgramIoLayout
+from .runtime_registry import RUNTIME_MODEL_INFOS_BY_CODE
+from .variable_values import (
+    DATE,
+    DATE_TIME,
+    DURATION,
+    KINDS_BY_DATA_TYPE,
+    TEXT,
+    TIME_OF_DAY,
+)
+
+PRESS_KEY_SUFFIX = "_press"
+_NUMBER_TYPES = frozenset(
+    {"BYTE", "USINT", "SINT", "INT", "UINT", "WORD", "DINT", "UDINT", "DWORD", "REAL", "LREAL"}
+)
+_LAST_ADDRESS = 0xFFFF
+_LONGEST_READ = 0xF0
+_ACCESS = {"PUB_OUT": "read_only", "PUB_IN": "write_only", "PUB_INOUT": "read_write"}
+_PUB_ACCESS = {value: key for key, value in _ACCESS.items()}
+_REGISTERS = frozenset("XYRS")
+# what an input is, by the file's ``as:``
+_INPUT_CLASSES = {"motion": "motion", "door": "door", "window": "window", "contact": "opening"}
+# (platform when it can be set, platform when it is only shown)
+_KIND_PLATFORMS = {
+    DURATION: ("number", "sensor"),
+    TIME_OF_DAY: ("time", "sensor"),
+    DATE: ("date", "sensor"),
+    DATE_TIME: ("datetime", "sensor"),
+    TEXT: ("sensor", "sensor"),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class PlacedInput:
+    """One input or output of a module, where the program puts it."""
+
+    channel: ModuleChannel
+    register: str
+    storage: str
+    data_type: str
+    address: int
+    bit: int | None
+    transform: MathFormula
+
+
+@dataclass(frozen=True, slots=True)
+class PlacedModule:
+    """One module of the PLC program with its inputs and outputs."""
+
+    info: RuntimeModelInfo
+    cib_address: str | None
+    position: str  # "<rack>/<slot>/<line>" in the program
+    channels: dict[str, PlacedInput]
+    problems: tuple[str, ...] = ()
+
+    @property
+    def place(self) -> tuple[str, str]:
+        return (self.info.model, self.cib_address or f"@{self.position}")
+
+
+def place_modules(layout: ProgramIoLayout | None) -> tuple[PlacedModule, ...]:
+    """The supported modules of the program, in its order. Empty without a layout."""
+    if layout is None or layout.error:
+        return ()
+    modules: list[PlacedModule] = []
+    for master in layout.masters:
+        for line in master.devices:
+            info = RUNTIME_MODEL_INFOS_BY_CODE.get(line.hw_code or -1)
+            if line.kind != "device" or info is None:
+                continue
+            channels: dict[str, PlacedInput] = {}
+            problems = list(line.unsupported)
+            for direction, items in (("in", info.inputs), ("out", info.outputs)):
+                placed = [i for i in line.items if i.direction == direction]
+                if not items:
+                    continue
+                if any(p.startswith(f"{direction}:") for p in line.unsupported) and not (
+                    info.extra_items_ignored and placed
+                ):
+                    continue
+                pairs, problem = _match_items(
+                    items, placed, direction, extra_ignored=info.extra_items_ignored
+                )
+                if problem:
+                    problems.append(problem)
+                    continue
+                for definition, item in pairs:
+                    for channel in definition.channels:
+                        storage, data_type, address, bit, transform = _entry_for(channel, item)
+                        channels[channel.file_key] = PlacedInput(
+                            channel, item.zone, storage, data_type, address, bit, transform
+                        )
+            modules.append(
+                PlacedModule(
+                    info=info,
+                    cib_address=f"{line.serial:04X}" if line.serial is not None else None,
+                    position=f"{master.rack}/{master.slot}/{line.line}",
+                    channels=channels,
+                    problems=tuple(problems),
+                )
+            )
+    return tuple(modules)
+
+
+def _module_of(module: ModuleConfig) -> tuple[str, str]:
+    return (module.type, module.cib_address or f"@{module.position}")
+
+
+def _slug(model: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-")
+
+
+# -- the first file --------------------------------------------------------
+
+
+def _variable_config(entry: PubEntry, **more) -> VariableConfig | None:
+    """A variable of the map as the file holds it; None for what cannot be read."""
+    data_type = entry.data_type.upper()
+    try:
+        size = byte_size_for_data_type(data_type, point_name=entry.name)
+    except ValueError:
+        return None
+    if entry.is_virtual or entry.register not in _REGISTERS or entry.access not in _ACCESS:
+        return None
+    if entry.address < 0 or entry.address + size - 1 > _LAST_ADDRESS:
+        return None
+    if (data_type == "BOOL") != (entry.bit is not None):
+        return None
+    return VariableConfig(
+        name=entry.name,
+        register=entry.register,
+        address=entry.address,
+        bit=entry.bit,
+        data_type=data_type,
+        access=_ACCESS[entry.access],
+        **more,
+    )
+
+
+def _fits(entry: PubEntry, placed: PlacedInput) -> bool:
+    """The variable is of the kind of the input or output at its address."""
+    map_type = entry.data_type.upper()
+    if (map_type == "BOOL") != (placed.data_type == "BOOL"):
+        return False
+    return placed.data_type == "BOOL" or (
+        _VALUE_SIZES.get(map_type) == _VALUE_SIZES[placed.data_type]
+    )
+
+
+def with_variable_lists(
+    config: ConfigFile, layout: ProgramIoLayout | None, entries: tuple[PubEntry, ...]
+) -> ConfigFile:
+    """``config`` with its three variable lists made from the map again.
+
+    A variable at the address of an input or output of the file is that
+    one's; one an output uses stays attached, at the place the map gives it
+    now; the rest are free. The entity name and the enabled state the file
+    holds for a variable are kept. Variables the user defined (``own``) are
+    not the map's.
+    """
+    placed_by_place: dict[tuple[str, str], PlacedModule] = {}
+    for placed in place_modules(layout):
+        placed_by_place.setdefault(placed.place, placed)
+    at: dict[tuple[str, int, int | None], tuple[str, PlacedInput]] = {}
+    for module in config.modules:
+        placed = placed_by_place.get(_module_of(module))
+        if placed is None:
+            continue
+        for key in module.channels:
+            item = placed.channels.get(key)
+            if item is not None:
+                at.setdefault(
+                    (item.register, item.address, item.bit), (f"{module.id}/{key}", item)
+                )
+    before = {v.name: v for v in config.inputs_outputs + config.attached + config.free}
+    own = {v.name for v in config.own}
+    attached_before = {v.name: v for v in config.attached}
+    inputs_outputs: list[VariableConfig] = []
+    attached: dict[str, VariableConfig] = {}
+    free: list[VariableConfig] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if entry.name in seen or entry.name in own:
+            continue
+        old = before.get(entry.name)
+        kept = (
+            {"entity_name": old.entity_name, "enabled": old.enabled} if old is not None else {}
+        )
+        if entry.name in attached_before:
+            old = attached_before[entry.name]
+            variable = _variable_config(entry, used_by=old.used_by, by=old.by)
+            if variable is not None:
+                attached[entry.name] = variable
+                seen.add(entry.name)
+            continue
+        found = at.get((entry.register, entry.address, entry.bit))
+        if found is not None and _fits(entry, found[1]):
+            variable = _variable_config(entry, used_by=found[0], **kept)
+            target = inputs_outputs
+        else:
+            variable = _variable_config(entry, **kept)
+            target = free
+        if variable is not None:
+            seen.add(entry.name)
+            target.append(variable)
+    inputs_outputs.sort(key=lambda v: (v.register, v.address, v.bit or 0, v.name))
+    free.sort(key=lambda v: (v.name.lower(), v.name))
+    return replace(
+        config,
+        inputs_outputs=tuple(inputs_outputs),
+        # one the map no longer has stays as it was: the output still names it
+        attached=tuple(attached.get(v.name, v) for v in config.attached),
+        free=tuple(free),
+    )
+
+
+def first_config(
+    layout: ProgramIoLayout | None,
+    entries: tuple[PubEntry, ...],
+    language: str | None,
+) -> ConfigFile:
+    """The file a PLC starts with: every module the program places, every
+    input and output with a generic name in ``language``, and the variables of
+    the map sorted into those at an input or output and the rest."""
+    counters: Counter[str] = Counter()
+    modules: list[ModuleConfig] = []
+    for placed in place_modules(layout):
+        slug = _slug(placed.info.model)
+        counters[slug] += 1
+        channels = {}
+        for key, item in placed.channels.items():
+            diagnostic = _ROLES[item.channel.role][3]
+            channels[key] = ChannelConfig(
+                key=key,
+                name=channel_name(item.channel, language),
+                enabled=None if item.channel.enabled_by_default and not diagnostic else False,
+            )
+        modules.append(
+            ModuleConfig(
+                id=f"{slug}-{counters[slug]}",
+                type=placed.info.model,
+                name=module_name(placed.info.model, placed.cib_address),
+                cib_address=placed.cib_address,
+                position=None if placed.cib_address else placed.position,
+                channels=channels,
+            )
+        )
+    return with_variable_lists(
+        ConfigFile(modules=tuple(modules), strip=DEFAULT_STRIP, patterns=DEFAULT_PATTERNS),
+        layout,
+        entries,
+    )
+
+
+# -- entities from the file ------------------------------------------------
+
+
+def _storage(data_type: str) -> str:
+    if data_type == "BOOL":
+        return "B"
+    if data_type in ("REAL", "LREAL"):
+        return "F"
+    return {1: "B", 2: "W", 4: "L"}.get(_VALUE_SIZES.get(data_type, 0), "B")
+
+
+def _variable_entry(variable: VariableConfig) -> PubEntry:
+    return PubEntry(
+        name=variable.name,
+        register=variable.register,
+        storage=_storage(variable.data_type),
+        address=variable.address,
+        bit=variable.bit,
+        data_type=variable.data_type,
+        access=_PUB_ACCESS[variable.access],
+        line_number=0,
+    )
+
+
+def _value_kind(data_type: str) -> ValueKind:
+    if data_type == "BOOL":
+        return ValueKind.BOOL
+    return ValueKind.FLOAT if data_type == "REAL" else ValueKind.INT
+
+
+class _Builder:
+    def __init__(self, config: ConfigFile, inventory: RuntimeInventory) -> None:
+        self.config = config
+        self.inventory = inventory
+        self.entries: dict[str, PubEntry] = {v.name: _variable_entry(v) for v in config.variables}
+        self.devices: dict[str, DetectedDevice] = {}
+        self.specs: list[EntitySpec] = []
+        self.report: list[dict[str, object]] = []
+        # variables an input or output uses: they get no entity of their own
+        self.used: set[str] = {v.name for v in config.attached}
+        # variables shown on a module's device
+        self.device_of: dict[str, str] = {}
+
+    def add_module(self, module: ModuleConfig, placed: PlacedModule | None) -> None:
+        info = module.info
+        self.devices[module.id] = DetectedDevice(
+            key=module.id,
+            name=module.name,
+            type_key=info.type_key,
+            model=info.model,
+            subsystem=info.subsystem,
+            manufacturer=info.manufacturer,
+            unit_code=info.unit_code,
+            discovery_source="config_file",
+        )
+        report: dict[str, object] = {
+            "id": module.id,
+            "model": info.model,
+            "cib_address": module.cib_address,
+            "position": placed.position if placed else module.position,
+            "problems": list(placed.problems) if placed else ["not in the PLC program"],
+            "channels": 0,
+        }
+        self.report.append(report)
+        if placed is None:
+            return
+        front_buttons = (
+            [key for key, c in placed.channels.items() if c.channel.role == "local_switch"]
+            if has_front_buttons(info)
+            else []
+        )
+        outputs = [
+            key for key, c in placed.channels.items() if c.channel.role in ("relay", "dimmer")
+        ]
+        front_button_of = (
+            dict(zip(outputs, front_buttons)) if len(outputs) == len(front_buttons) else {}
+        )
+        for key, channel in module.channels.items():
+            for name in channel.variables:
+                self.device_of[name] = module.id
+            self.used.update(channel.commands.values())
+            self.used.update(s.counter for s in channel.events.values() if s.counter)
+            item = placed.channels.get(key)
+            if item is None:
+                report["problems"].append(f"{key}: not placed by the PLC program")
+                continue
+            self._add_channel(module, channel, item, placed, front_button_of.get(key))
+            report["channels"] = int(report["channels"]) + 1
+
+    def _entry(self, name: str, item: PlacedInput, *, writable: bool = False) -> None:
+        self.entries[name] = PubEntry(
+            name=name,
+            register=item.register,
+            storage=item.storage,
+            address=item.address,
+            bit=item.bit,
+            data_type=item.data_type,
+            access="PUB_INOUT" if writable else "PUB_OUT",
+            line_number=0,
+            is_virtual=True,
+        )
+
+    def _add_channel(
+        self,
+        module: ModuleConfig,
+        channel: ChannelConfig,
+        item: PlacedInput,
+        placed: PlacedModule,
+        front_button: str | None,
+    ) -> None:
+        role = item.channel.role
+        platform, device_class, unit, diagnostic = _ROLES[role]
+        key = f"{module.id}_{channel.key}"
+        enabled = (
+            channel.enabled
+            if channel.enabled is not None
+            else item.channel.enabled_by_default and not diagnostic
+        )
+        self._entry(key, item)
+        spec = EntitySpec(
+            key=key,
+            platform=platform,
+            name=channel.name,
+            state_name=key,
+            value_kind=_value_kind(item.data_type),
+            device_class=device_class,
+            native_unit_of_measurement=unit,
+            enabled_by_default=enabled,
+            device_key=module.id,
+            transform_read=item.transform,
+            diagnostic=diagnostic,
+            from_program=True,
+        )
+        changes: dict[str, object] = {}
+        if role == "input":
+            changes = {
+                "device_class": _INPUT_CLASSES.get(channel.shown_as or ""),
+                "inverted": channel.inverted,
+            }
+        elif role == "button":
+            changes = {"device_class": None}
+            if placed.info.buttons_pressable:
+                self._add_press(module, channel, item, enabled)
+        elif role in ("relay", "led", "dimmer"):
+            changes = self._output(module, channel, placed, front_button)
+            if role == "relay":
+                changes |= {
+                    "platform": "light" if channel.shown_as == "light" else "switch",
+                    "device_class": None,
+                }
+            elif role == "led":
+                changes |= {"platform": "switch", "device_class": None}
+            else:
+                changes |= {
+                    "platform": "light",
+                    "native_unit_of_measurement": None,
+                    "supports_brightness": True,
+                    "brightness_scale": 100.0,
+                }
+        self.specs.append(_replace(spec, changes))
+
+    def _add_press(
+        self, module: ModuleConfig, channel: ChannelConfig, item: PlacedInput, enabled: bool
+    ) -> None:
+        name = f"{module.id}_{channel.key}{PRESS_KEY_SUFFIX}"
+        self._entry(name, item, writable=True)
+        self.specs.append(
+            EntitySpec(
+                key=name,
+                platform="button",
+                name=f"{channel.name} press",
+                state_name=name,
+                value_kind=ValueKind.BOOL,
+                enabled_by_default=enabled,
+                device_key=module.id,
+                from_program=True,
+                press_name=name,
+                press_of=channel.name,
+            )
+        )
+
+    def _output(
+        self,
+        module: ModuleConfig,
+        channel: ChannelConfig,
+        placed: PlacedModule,
+        front_button: str | None,
+    ) -> dict[str, object]:
+        """How the output is controlled (the file's ``control:``)."""
+        control = channel.control or ("commands" if channel.commands else "direct")
+        if control == "direct":
+            return {"direct_output": True}
+        if control == "front_button" and front_button is not None:
+            button = placed.channels[front_button]
+            name = f"{module.id}_{front_button}{PRESS_KEY_SUFFIX}"
+            self._entry(name, button, writable=True)
+            return {"direct_output": True, "press_name": name}
+        if control == "commands":
+            return {
+                "on_command_name": channel.commands.get("on"),
+                "off_command_name": channel.commands.get("off"),
+                "set_value_name": channel.commands.get("level"),
+            }
+        # never: the entity only shows the state
+        return {}
+
+    def add_variables(self) -> None:
+        for variable in sorted(
+            self.config.own + self.config.inputs_outputs + self.config.free,
+            key=lambda v: (v.name.lower(), v.name),
+        ):
+            if variable.name in self.used or variable.used_by is not None:
+                continue
+            spec = self._variable_spec(variable)
+            if spec is not None:
+                self.specs.append(spec)
+
+    def _variable_spec(self, variable: VariableConfig) -> EntitySpec | None:
+        data_type = variable.data_type
+        if variable.access == "write_only":
+            return None  # cannot be read: nothing to show
+        text_length = string_length(data_type)
+        kinds = KINDS_BY_DATA_TYPE.get(data_type, ())
+        if text_length is not None:
+            kinds = (TEXT,) if text_length < _LONGEST_READ else ()
+        is_bool = data_type == "BOOL"
+        if not is_bool and not kinds and data_type not in _NUMBER_TYPES:
+            return None
+        properties = self.config.rule_properties(variable.name)
+        writable = (
+            variable.access == "read_write"
+            and variable.register == "R"
+            and properties.get("access") != "never_write"
+        )
+        kind = None
+        if kinds:
+            wanted = properties.get("as")
+            kind = wanted if wanted in kinds else kinds[0]
+            settable, shown = _KIND_PLATFORMS[kind]
+            can_set = writable and kind != TEXT
+            platform = settable if can_set else shown
+        elif is_bool:
+            can_set = writable
+            platform = "switch" if writable else "binary_sensor"
+        else:
+            can_set = writable
+            platform = "number" if writable else "sensor"
+        device_key = self.device_of.get(variable.name, PROGRAM_VARIABLES_DEVICE_KEY)
+        return EntitySpec(
+            key=PROGRAM_VARIABLE_KEY_PREFIX + variable.name,
+            platform=platform,
+            name=variable.entity_name or variable.name,
+            state_name=variable.name,
+            value_kind=self.entries[variable.name].value_kind,
+            set_value_name=variable.name if can_set else None,
+            native_unit_of_measurement=properties.get("unit"),
+            enabled_by_default=bool(variable.enabled),
+            device_key=device_key,
+            variable=True,
+            variable_kind=kind,
+        )
+
+
+def _replace(spec: EntitySpec, changes: dict[str, object]) -> EntitySpec:
+    return replace(spec, **changes) if changes else spec
+
+
+def build_file_catalog(config: ConfigFile, inventory: RuntimeInventory) -> EntityCatalog:
+    """The devices and entities the config file gives on this PLC."""
+    placed_by_place: dict[tuple[str, str], PlacedModule] = {}
+    for placed in place_modules(inventory.program_layout):
+        placed_by_place.setdefault(placed.place, placed)
+    builder = _Builder(config, inventory)
+    for module in config.modules:
+        builder.add_module(module, placed_by_place.get(_module_of(module)))
+    builder.add_variables()
+    if any(spec.device_key == PROGRAM_VARIABLES_DEVICE_KEY for spec in builder.specs):
+        model = (inventory.controller_identity or "").split(" ", 1)[0] or "PLC"
+        builder.devices[PROGRAM_VARIABLES_DEVICE_KEY] = DetectedDevice(
+            key=PROGRAM_VARIABLES_DEVICE_KEY,
+            name=model,
+            type_key="plc",
+            model=model,
+            subsystem="plc",
+        )
+    entities = tuple(builder.specs)
+    keys_by_device: dict[str, list[str]] = {}
+    for spec in entities:
+        keys_by_device.setdefault(spec.device_key, []).append(spec.key)
+    devices = {
+        key: replace(device, entity_keys=tuple(sorted(keys_by_device.get(key, ()))))
+        for key, device in builder.devices.items()
+    }
+    supported = tuple(
+        d for d in inventory.devices if d.runtime_type_code in RUNTIME_MODEL_INFOS_BY_CODE
+    )
+    return EntityCatalog(
+        entries_by_name=builder.entries,
+        device_types_by_key={},
+        devices_by_key=devices,
+        entities=entities,
+        state_names=tuple(dict.fromkeys(spec.state_name for spec in entities)),
+        runtime_inventory=replace(inventory, devices=supported),
+        unsupported_runtime_devices=tuple(
+            d for d in inventory.devices if d.runtime_type_code not in RUNTIME_MODEL_INFOS_BY_CODE
+        ),
+        program_report=tuple(builder.report),
+        # variables of the map that belong to an input or output of a module
+        channels_named_by_map=sum(v.used_by is not None for v in config.inputs_outputs)
+        + len(config.attached),
+    )

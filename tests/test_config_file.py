@@ -1,0 +1,671 @@
+"""The config file: its format and reader, the first file, entities from it.
+
+Synthetic programs only (the test house of test_program_entities: a wall
+switch, a 12-relay module and a dimmer).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.epsnet.config_file import (
+    MODEL_INFOS_BY_TYPE,
+    ConfigFileError,
+    Rule,
+    channels_by_key,
+    dump_config,
+    load_config,
+    replace_variable_lists,
+)
+from custom_components.epsnet.const import DOMAIN
+from custom_components.epsnet.file_catalog import (
+    build_file_catalog,
+    first_config,
+    with_variable_lists,
+)
+from custom_components.epsnet.module_names import channel_name
+from custom_components.epsnet.pubfile import parse_pub_text
+from tests.test_integration import (
+    FREE_NAMES,
+    _change_config,
+    _config_text,
+    _finish_progress,
+    _patch_plc_with_a_program_layout,
+    _pick_found_plc,
+)
+from tests.test_program_entities import (
+    CRC,
+    DIMMER,
+    HOUSE,
+    RELAY,
+    WSB,
+    _inventory,
+    _layout,
+)
+from tests.test_program_layout import DEVICE, MASTER, _master
+
+EXAMPLE = """\
+version: 1
+settings:
+  text_encoding: auto
+modules:
+  - id: sa2-012m-1
+    type: SA2-012M
+    cib_address: 2B3C
+    name: Garage relays
+    program_name: GARAGE
+    channels:
+      re1:
+        name: Garage light
+        program_name: garage_light
+        as: light
+        control: commands
+        commands:
+          on: garage_light_ON
+          off: garage_light_OFF
+      re2:
+        name: Relay 2
+        enabled: false
+  - id: wsb2-40-1
+    type: WSB2-40
+    cib_address: 1A2B
+    name: Hall switch
+    channels:
+      up1:
+        name: Button 1
+        as: button
+        events:
+          single: scan
+          double: {counter: HALL_1_DOUBLE}
+  - id: da2-22m-1
+    type: DA2-22M
+    cib_address: 3C4D
+    name: Dimmer
+    channels:
+      in1:
+        name: Door
+        as: door
+        inverted: true
+variables:
+  attach:
+    strip: ["state_"]
+    patterns:
+      - on: "{name}_ON"
+        off: "{name}_OFF"
+        toggle: "{name}_TRIG"
+  own:
+    - name: HALL_1_DOUBLE
+      address: R 2040
+      type: UINT
+  rules:
+    - match: "TC{n}_TIME_*"
+      as: time_of_day
+    - match: "*_setpoint"
+      unit: "°C"
+    - match: boiler_setpoint
+      access: never_write
+  inputs_outputs:
+    - name: state_garage_light
+      address: Y 1.0
+      type: BOOL
+      used_by: sa2-012m-1/re1
+  attached:
+    - name: garage_light_ON
+      address: R 100.0
+      type: BOOL
+      used_by: sa2-012m-1/re1
+      by: pattern
+    - name: garage_light_OFF
+      address: R 100.1
+      type: BOOL
+      used_by: sa2-012m-1/re1
+      by: pattern
+  free:
+    - name: boiler_setpoint
+      address: R 120
+      type: REAL
+    - name: TC1_TIME_start
+      address: R 130
+      type: TIME
+"""
+
+
+def _house():
+    return _inventory(_layout(HOUSE), [WSB, RELAY, DIMMER])
+
+
+def _problems(text: str) -> list[tuple[int, str]]:
+    with pytest.raises(ConfigFileError) as raised:
+        load_config(text)
+    return [(p.line, p.message) for p in raised.value.problems]
+
+
+# -- the format ------------------------------------------------------------
+
+
+def test_a_file_is_read_and_written_back_the_same():
+    config = load_config(EXAMPLE)
+    assert [m.id for m in config.modules] == ["sa2-012m-1", "wsb2-40-1", "da2-22m-1"]
+    light = config.modules[0].channels["re1"]
+    assert (light.name, light.shown_as, light.control) == ("Garage light", "light", "commands")
+    # `on` and `off` are keys, not YAML's yes and no
+    assert light.commands == {"on": "garage_light_ON", "off": "garage_light_OFF"}
+    assert config.modules[0].channels["re2"].enabled is False
+    button = config.modules[1].channels["up1"]
+    assert button.events["single"].method == "scan"
+    assert button.events["double"].counter == "HALL_1_DOUBLE"
+    assert config.free[0].address_text == "R 120"
+    assert load_config(dump_config(config)) == config
+
+
+@pytest.mark.parametrize("address", ["4010", "0123", "1E10", "00AF"])
+def test_an_address_of_digits_stays_the_text_it_is(address):
+    text = EXAMPLE.replace("cib_address: 2B3C", f"cib_address: {address}")
+    config = load_config(text)
+    assert config.modules[0].cib_address == address
+    assert load_config(dump_config(config)).modules[0].cib_address == address
+
+
+def test_every_problem_is_reported_with_its_line():
+    bad = (
+        EXAMPLE.replace("as: light", "as: lamp")
+        .replace("cib_address: 1A2B", "cib_address: 1A")
+        .replace("on: garage_light_ON", "on: no_such_variable")
+        .replace("single: scan", "double: scan")
+        .replace("type: TIME", "type: TIME\n      bogus: 1")
+        .replace("address: R 120", "address: R 120.1")
+        .replace("    name: Dimmer\n", "")
+        .replace("used_by: sa2-012m-1/re1\n      by: pattern", "used_by: sa2-012m-1/re99\n      by: pattern", 1)
+    )
+    lines = bad.split("\n")
+    found = _problems(bad)
+    by_text = {lines[line - 1].strip(): message for line, message in found}
+    assert "not possible here (possible: switch, light)" in by_text["as: lamp"]
+    assert "four characters printed on the module" in by_text["cib_address: 1A"]
+    assert "`no_such_variable` is not in this file's variable lists" in by_text["on: no_such_variable"]
+    assert "a double press cannot be scanned" in by_text["double: scan"]
+    assert "`bogus` is not a key here" in by_text["bogus: 1"]
+    assert "a REAL has no bit" in by_text["address: R 120.1"]
+    assert by_text["- id: da2-22m-1"] == "`name` is missing"
+    assert "is not an input or output in this file" in by_text["- name: garage_light_ON"]
+    assert len(found) == 9  # and the second `double:` of the button
+
+
+def test_what_is_not_a_config_file_is_refused():
+    assert _problems("modules: [")[0][0] >= 1
+    assert "`version: 1` is expected" in _problems("version: 2\nmodules: []\n")[0][1]
+    assert "must start with" in _problems("- a list\n")[0][1]
+    unknown = EXAMPLE.replace("type: WSB2-40", "type: WSB9-99")
+    assert "is not a module type this integration supports" in _problems(unknown)[0][1]
+    twice = EXAMPLE.replace("id: wsb2-40-1", "id: sa2-012m-1")
+    assert "is already on line" in _problems(twice)[0][1]
+    wrong_key = EXAMPLE.replace("      up1:", "      re1:")
+    assert "a WSB2-40 has no `re1`" in _problems(wrong_key)[0][1]
+    not_an_input = EXAMPLE.replace("        enabled: false", "        inverted: true")
+    assert "`inverted:` is only for an input" in _problems(not_an_input)[0][1]
+
+
+def test_rules_match_whole_names_and_the_last_one_sets():
+    config = load_config(EXAMPLE)
+    assert Rule("TC{n}_TIME_*").matches("tc12_time_start") == {"n": "12"}
+    assert Rule("TC{n}_TIME_*").matches("XTC1_TIME_start") is None
+    # every other sign is itself
+    assert Rule("a.b[1]~x").matches("a.b[1]~x") == {}
+    assert Rule("a.b[1]~x").matches("aXb[1]~x") is None
+    assert config.rule_properties("TC1_TIME_start") == {"as": "time_of_day"}
+    assert config.rule_properties("boiler_setpoint") == {"unit": "°C", "access": "never_write"}
+    assert config.rule_properties("other") == {}
+
+
+def test_every_module_type_has_keys_and_names_of_its_own():
+    for info in MODEL_INFOS_BY_TYPE.values():
+        channels = [c for item in info.inputs + info.outputs for c in item.channels]
+        assert len(channels_by_key(info)) == len(channels), info.model
+        for channel in channels:
+            assert channel.file_key == channel.file_key.lower() and " " not in channel.file_key
+            for language in ("en", "cs", "sk"):
+                assert channel_name(channel, language)
+    assert channel_name(channels_by_key(MODEL_INFOS_BY_TYPE["SA2-012M"])["re3"], "cs") == "Relé 3"
+    assert channel_name(channels_by_key(MODEL_INFOS_BY_TYPE["WSB2-40"])["down2"], "en-GB") == (
+        "Button 2 down")
+    assert channel_name(channels_by_key(MODEL_INFOS_BY_TYPE["C-IT-0200I"])["houf"], "cs") == "hOUF"
+
+
+# -- the first file --------------------------------------------------------
+
+
+def test_the_first_file_lists_every_module_input_and_output():
+    config = first_config(_house().program_layout, parse_pub_text(FREE_NAMES), "en")
+    assert [(m.id, m.type, m.cib_address, m.name) for m in config.modules] == [
+        ("wsb2-40-1", "WSB2-40", "1A2B", "WSB2-40 1A2B"),
+        ("sa2-012m-1", "SA2-012M", "2B3C", "SA2-012M 2B3C"),
+        ("da2-22m-1", "DA2-22M", "3C4D", "DA2-22M 3C4D"),
+    ]
+    assert list(config.modules[0].channels) == [
+        "up1", "down1", "up2", "down2", "temperature", "green1", "red1", "green2", "red2"]
+    assert config.modules[1].channels["re12"].name == "Relay 12"
+    # what the map says is there too: by address at an input or output, or free
+    assert [(v.name, v.used_by) for v in config.inputs_outputs] == [
+        ("KitchenDoorButton", "wsb2-40-1/up1"),
+        ("HallTemperature", "wsb2-40-1/temperature"),
+        ("BalconyLamp", "sa2-012m-1/re1"),
+    ]
+    assert [v.name for v in config.free] == ["HeatingSetpoint"]
+    assert config.patterns[0].roles["on"] == "{name}_ON"
+    assert load_config(dump_config(config)) == config
+
+
+def test_names_are_written_in_the_language_of_the_setup():
+    config = first_config(_house().program_layout, (), "cs")
+    assert config.modules[1].channels["sw2"].name == "Tlačítko na modulu 2"
+    assert config.modules[2].channels["out1"].name == "Výstup 1"
+    assert config.modules[1].name == "SA2-012M 2B3C"
+
+
+def test_modules_of_one_type_are_counted():
+    program = _master(
+        lines=(
+            (MASTER, 3128, 0, 2, 0),
+            (DEVICE, 3151, 0x0001, 2, 2),
+            (DEVICE, 3151, 0x0002, 2, 2),
+        ),
+        conv_in=bytes([0x94, 0x02, 0x02]),
+        conv_out=bytes([0x02, 0x02]),
+    )
+    config = first_config(_layout(program), (), "en")
+    assert [(m.id, m.cib_address) for m in config.modules] == [
+        ("sa2-012m-1", "0001"), ("sa2-012m-2", "0002")]
+
+
+def test_without_the_program_layout_only_the_variables_are_known():
+    config = first_config(None, parse_pub_text(FREE_NAMES), "en")
+    assert config.modules == ()
+    assert len(config.free) == 4
+
+
+# -- entities from the file ------------------------------------------------
+
+
+def _specs(catalog) -> dict:
+    return {spec.key: spec for spec in catalog.entities}
+
+
+def test_entities_are_what_the_file_says():
+    catalog = build_file_catalog(load_config(EXAMPLE), _house())
+    specs = _specs(catalog)
+    assert catalog.devices_by_key["sa2-012m-1"].name == "Garage relays"
+    # only the inputs and outputs the file lists
+    assert {key for key in specs if key.startswith("sa2-012m-1")} == {
+        "sa2-012m-1_re1", "sa2-012m-1_re2"}
+    light = specs["sa2-012m-1_re1"]
+    assert (light.platform, light.name) == ("light", "Garage light")
+    assert (light.on_command_name, light.off_command_name) == (
+        "garage_light_ON", "garage_light_OFF")
+    assert not light.direct_output
+    entry = catalog.entries_by_name[light.state_name]
+    assert (entry.register, entry.address, entry.bit) == ("Y", 1, 0)
+    relay = specs["sa2-012m-1_re2"]
+    assert (relay.platform, relay.direct_output, relay.enabled_by_default) == (
+        "switch", True, False)
+    door = specs["da2-22m-1_in1"]
+    assert (door.platform, door.device_class, door.inverted) == ("binary_sensor", "door", True)
+    press = specs["wsb2-40-1_up1_press"]
+    assert (press.platform, press.press_of, press.press_name) == (
+        "button", "Button 1", "wsb2-40-1_up1_press")
+    # variables an output or a button uses have no entity of their own
+    variables = {key for key in specs if key.startswith("var:")}
+    assert variables == {"var:boiler_setpoint", "var:TC1_TIME_start"}
+    setpoint = specs["var:boiler_setpoint"]
+    # the rules: a unit, and never written
+    assert (setpoint.platform, setpoint.native_unit_of_measurement) == ("sensor", "°C")
+    assert setpoint.enabled_by_default is False
+    assert specs["var:TC1_TIME_start"].platform == "time"
+
+
+def test_a_module_the_program_does_not_have_is_a_device_without_entities():
+    text = EXAMPLE.replace("cib_address: 3C4D", "cib_address: FFFF")
+    catalog = build_file_catalog(load_config(text), _house())
+    assert "da2-22m-1" in catalog.devices_by_key
+    assert not [key for key in _specs(catalog) if key.startswith("da2-22m-1")]
+    report = {line["id"]: line for line in catalog.program_report}
+    assert report["da2-22m-1"]["problems"] == ["not in the PLC program"]
+
+
+def test_a_module_follows_its_address_wherever_the_program_puts_it():
+    """The file ties a module to the address printed on it, not to its place
+    in the program: with the modules in another order the entities stay."""
+    moved = _master(
+        lines=(
+            (MASTER, 3128, 0, 2, 0),
+            (DEVICE, 3151, 0x2B3C, 2, 2),
+            (DEVICE, 3126, 0x1A2B, 3, 1),
+            (DEVICE, 3101, 0x3C4D, 2, 2),
+        ),
+        conv_in=bytes([0x94, 0x02, 0x01, 0x93, 0x01, 0x01]),
+        conv_out=bytes([0x02, 0x01, 0xC1, 0xC1]),
+    )
+    config = first_config(_house().program_layout, (), "en")
+    before = build_file_catalog(config, _house())
+    after = build_file_catalog(config, _inventory(_layout(moved), [RELAY, WSB, DIMMER]))
+    assert set(_specs(before)) == set(_specs(after))
+    place = lambda c: (lambda e: (e.register, e.address, e.bit))(  # noqa: E731
+        c.entries_by_name["sa2-012m-1_re5"])
+    assert place(before) == ("Y", 1, 4)
+    assert place(after) == ("Y", 0, 4)
+
+
+def test_buttons_of_the_room_controller_are_shown_but_not_pressed():
+    program = _master(
+        lines=((DEVICE, 3377, 0x5A5A, 11, 24),),
+        conv_in=bytes([0x01, 0x95, 0x01, 0x95, 1, 1, 1, 1, 1]),
+        conv_out=bytes([0x02] * 4 + [0x01] * 16),
+    )
+    layout = _layout(program)
+    config = first_config(layout, (), "en")
+    module = config.modules[0]
+    assert (module.id, module.name) == ("c-rc-0011r-1", "C-RC-0011R 5A5A")
+    assert module.channels["external_temperature"].enabled is False
+    specs = _specs(build_file_catalog(config, _inventory(layout, [CRC])))
+    assert specs["c-rc-0011r-1_button1"].platform == "binary_sensor"
+    assert not [spec for spec in specs.values() if spec.platform == "button"]
+    assert specs["c-rc-0011r-1_external_temperature"].enabled_by_default is False
+
+
+# -- the variable lists follow the map --------------------------------------
+
+
+def test_lists_are_made_again_and_the_users_part_stays_as_written():
+    layout = _house().program_layout
+    config = first_config(layout, parse_pub_text(FREE_NAMES), "en")
+    text = dump_config(config).replace(
+        "    name: SA2-012M 2B3C\n", "    name: Garage  # the box by the door\n"
+    ).replace(
+        "    - name: HeatingSetpoint\n      address: R 200\n      type: REAL\n",
+        "    - name: HeatingSetpoint\n      address: R 200\n      type: REAL\n"
+        "      entity_name: Heating setpoint\n      enabled: true\n",
+    )
+    moved = FREE_NAMES.replace("HeatingSetpoint R F 200", "HeatingSetpoint R F 240").replace(
+        "BalconyLamp Y B 1 .0", "BalconyLamp Y B 1 .1"
+    ) + "NewCounter R W 300 UINT PUB_OUT\n"
+    updated = with_variable_lists(load_config(text), layout, parse_pub_text(moved))
+    new_text = replace_variable_lists(text, updated)
+    assert "    name: Garage  # the box by the door\n" in new_text
+    again = load_config(new_text)
+    assert again == updated
+    free = {v.name: v for v in again.free}
+    # the new place, and what the file held about the entity
+    assert (free["HeatingSetpoint"].address, free["HeatingSetpoint"].entity_name,
+            free["HeatingSetpoint"].enabled) == (240, "Heating setpoint", True)
+    assert free["NewCounter"].access == "read_only"
+    assert {v.name: v.used_by for v in again.inputs_outputs}["BalconyLamp"] == "sa2-012m-1/re2"
+
+    # lists not at the end: the whole file is written anew
+    rearranged = "version: 1\nvariables:\n  free: []\n  own: []\nmodules: []\n"
+    assert replace_variable_lists(rearranged, updated) == dump_config(updated)
+
+
+def test_an_attached_variable_keeps_its_output_and_takes_the_new_place():
+    layout = _house().program_layout
+    config = load_config(EXAMPLE)
+    pub = (
+        "garage_light_ON R B 500 .0 BOOL PUB_INOUT\n"
+        "state_garage_light Y B 1 .0 BOOL PUB_OUT\n"
+    )
+    updated = with_variable_lists(config, layout, parse_pub_text(pub))
+    attached = {v.name: v for v in updated.attached}
+    assert (attached["garage_light_ON"].address, attached["garage_light_ON"].by) == (
+        500, "pattern")
+    # the map no longer has it: the output still names it, so it stays as it was
+    assert attached["garage_light_OFF"].address == 100
+    load_config(dump_config(updated))
+
+
+# -- in Home Assistant ------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _auto_enable_custom_integrations(enable_custom_integrations):
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_plc_on_the_network():
+    with patch("custom_components.epsnet.config_flow.async_search_plcs", AsyncMock(return_value=[])):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_program_checksum_read():
+    with patch(
+        "custom_components.epsnet.program_watch.read_program_checksum",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
+async def _set_up(hass: HomeAssistant):
+    result = await _finish_progress(hass, await _pick_found_plc(hass))
+    if result["type"] != FlowResultType.CREATE_ENTRY:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "inventory_only"}
+        )
+    await hass.async_block_till_done()
+    return result["result"]
+
+
+async def test_setup_writes_the_file_into_the_config_folder(hass: HomeAssistant) -> None:
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        assert path == Path(hass.config.path("epsnet", "cpu_127_0_0_1.yaml"))
+        text = await _config_text(hass, entry)
+        assert text.startswith("# How this PLC is shown in Home Assistant.\n")
+        assert "  - id: sa2-012m-1\n    type: SA2-012M\n    cib_address: 2B3C\n" in text
+        # Configure shows where the file is
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["description_placeholders"]["file"] == str(path)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_changed_file_does_nothing_until_it_is_applied(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        registry = er.async_get(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        text = await _config_text(hass, entry)
+        changed = text.replace("    name: SA2-012M 2B3C\n", "    name: Garage relays\n").replace(
+            "      re1:\n        name: Relay 1\n", "      re1:\n        name: Garage light\n"
+        )
+        await hass.async_add_executor_job(path.write_text, changed, "utf-8")
+
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        relay = registry.async_get("switch.sa2_012m_2b3c_relay_1")
+        assert relay.original_name == "Relay 1"
+
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "apply_file"}
+        )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        # the names changed; the entity IDs are the ones Home Assistant made first
+        relay = registry.async_get("switch.sa2_012m_2b3c_relay_1")
+        assert relay.original_name == "Garage light"
+        device = dr.async_get(hass).async_get(relay.device_id)
+        assert device.name == "Garage relays"
+        assert hass.states.get("switch.sa2_012m_2b3c_relay_1").name == "Garage relays Garage light"
+
+        # applying again: there is nothing to apply
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "apply_file"}
+        )
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "apply_file_nothing")
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_file_with_errors_changes_nothing_and_says_where(hass: HomeAssistant) -> None:
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        result = await _change_config(
+            hass, entry, "      re1:\n        name: Relay 1\n",
+            "      re1:\n        name: Relay 1\n        as: lamp\n      re99:\n        name: x\n",
+        )
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "apply_file")
+        errors = result["description_placeholders"]["errors"]
+        text = (await _config_text(hass, entry)).split("\n")
+        line = text.index("        as: lamp") + 1
+        assert f"- line {line}: `as: lamp` is not possible here (possible: switch, light)" in errors
+        assert f"- line {line + 1}: a SA2-012M has no `re99`" in errors
+        assert hass.states.get("switch.sa2_012m_2b3c_relay_1") is not None
+
+        # corrected, "Try again" takes it
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        fixed = "\n".join(text).replace("        as: lamp\n      re99:\n        name: x\n", "        as: light\n")
+        await hass.async_add_executor_job(path.write_text, fixed, "utf-8")
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert hass.states.get("light.sa2_012m_2b3c_relay_1") is not None
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_enabled_false_is_the_start_of_the_entity(hass: HomeAssistant) -> None:
+    """What a new entity starts as. One that exists keeps what Home Assistant
+    holds for it."""
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        await _change_config(
+            hass, entry, "      re7:\n        name: Relay 7\n",
+            "      re7:\n        name: Relay 7\n        enabled: false\n",
+        )
+        specs = {spec.key: spec for spec in hass.data[DOMAIN][entry.entry_id].catalog.entities}
+        assert specs["sa2-012m-1_re7"].enabled_by_default is False
+        assert specs["sa2-012m-1_re8"].enabled_by_default is True
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_czech_home_assistant_gets_czech_names(hass: HomeAssistant) -> None:
+    hass.config.language = "cs"
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        assert "        name: Tlačítko 1 nahoru\n" in await _config_text(hass, entry)
+        assert hass.states.get("switch.sa2_012m_2b3c_rele_1").name == "SA2-012M 2B3C Relé 1"
+        # the press of a button is named after the button, in Czech
+        press = hass.states.get("button.wsb2_40_1a2b_tlacitko_1_nahoru_stisk")
+        assert press.name == "WSB2-40 1A2B Tlačítko 1 nahoru stisk"
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_file_of_an_earlier_setup_is_used_again(hass: HomeAssistant) -> None:
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        await _change_config(
+            hass, entry, "      re1:\n        name: Relay 1\n",
+            "      re1:\n        name: Garage light\n",
+        )
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entry = await _set_up(hass)
+        assert hass.states.get("switch.sa2_012m_2b3c_garage_light") is not None
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_entities_of_the_version_before_the_file_are_removed_once(
+    hass: HomeAssistant,
+) -> None:
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.epsnet.map_sources import entries_crc, serialize_entries
+
+    entries = parse_pub_text(FREE_NAMES)
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=4, minor_version=2, title="CPU (127.0.0.1)",
+        data={"name": "CPU", "host": "127.0.0.1", "port": 61682, "local_port": 61681,
+              "scan_interval": 500,
+              "map": {"entries": serialize_entries(entries), "crc": entries_crc(entries),
+                      "source": "plc"}},
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    devices = dr.async_get(hass)
+    old_device = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{entry.entry_id}_runtime_40015382_01")},
+        name="SA2-012M 2B3C",
+    )
+
+    def add(domain, key, device_id=None):
+        return registry.async_get_or_create(
+            domain, DOMAIN, f"{entry.entry_id}_{key}", config_entry=entry, device_id=device_id
+        ).entity_id
+
+    old_relay = add("switch", "io_0_2_3151_2b3c_relay_re1", old_device.id)
+    old_light = add("light", "hall_light")
+    variable = add("number", "var:HeatingSetpoint")
+    metric = add("sensor", "average_read_duration_ms")
+
+    with _patch_plc_with_a_program_layout(FREE_NAMES):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert registry.async_get(old_light) is None
+        assert registry.async_get(old_relay) is None
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_1").unique_id == (
+            f"{entry.entry_id}_sa2-012m-1_re1")
+        assert devices.async_get(old_device.id) is None
+        # a variable is still the same entity, and so are the read statistics
+        assert registry.async_get(variable) is not None
+        assert registry.async_get(metric) is not None
+
+        # only once: what the user removes from the file later is not swept away here
+        left = add("switch", "something_else")
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert registry.async_get(left) is not None
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
+    hass: HomeAssistant, tmp_path
+) -> None:
+    from tests.test_integration import _open_reimport_file_form, _patch_upload
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        text = await _config_text(hass, entry)
+        # an edit that is not applied yet, with a comment
+        edited = text.replace(
+            "      re1:\n        name: Relay 1\n",
+            "      re1:\n        name: Lamp  # not applied yet\n",
+        )
+        await hass.async_add_executor_job(path.write_text, edited, "utf-8")
+
+        result = await _open_reimport_file_form(hass)
+        with _patch_upload(FREE_NAMES, tmp_path):
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"map_file": "0123456789abcdef0123456789abcdef"}
+            )
+        await hass.async_block_till_done()
+        result = await hass.config_entries.options.async_configure(result["flow_id"])
+        await hass.async_block_till_done()
+
+        text = await _config_text(hass, entry)
+        assert "        name: Lamp  # not applied yet\n" in text
+        assert "      used_by: sa2-012m-1/re1\n" in text
+        # the variables are in use; the edit still waits for the user
+        assert hass.states.get("switch.sa2_012m_2b3c_relay_1").name == "SA2-012M 2B3C Relay 1"
+        from homeassistant.helpers import entity_registry as er
+
+        assert er.async_get(hass).async_get("number.cpu_heatingsetpoint") is not None
+        await hass.config_entries.async_unload(entry.entry_id)

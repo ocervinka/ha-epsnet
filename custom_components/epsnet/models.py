@@ -258,6 +258,58 @@ class ModuleChannel:
     bit: int | None = None
     raw_scale: MathFormula = MathFormula.NONE
     enabled_by_default: bool = True
+    # In the config file: the channel's key under ``channels:`` (short, after
+    # the label printed on the module; never changed once released), and what
+    # its default name is made of (``module_names``). Derived from the label
+    # and the role when not given.
+    file_key: str = ""
+    name_key: str = ""
+    number: int | None = None
+
+    def __post_init__(self) -> None:
+        file_key, name_key, number = _file_identity(self)
+        if not self.file_key:
+            object.__setattr__(self, "file_key", file_key)
+        if not self.name_key:
+            object.__setattr__(self, "name_key", name_key)
+        if self.number is None:
+            object.__setattr__(self, "number", number)
+
+
+_LABEL_RE = re.compile(r"^(.*?)\s*(\d+)?$")
+_NAME_KEYS = {
+    ("relay", ""): "relay",
+    ("local_switch", ""): "front_button",
+    ("dimmer", ""): "output",
+    ("tamper", ""): "tamper",
+    ("input", ""): "input",
+    ("input", "CLICK"): "short_press",
+    ("input", "PRESS"): "long_press",
+    ("button", ""): "button",
+    ("button", "UP"): "up",
+    ("button", "DOWN"): "down",
+    ("led", "GREEN"): "green_led",
+    ("led", "RED"): "red_led",
+    ("humidity", ""): "humidity",
+    ("analog_temperature", ""): "analog_input",
+}
+
+
+def _file_identity(channel: ModuleChannel) -> tuple[str, str, int | None]:
+    """(file key, name key, number) of a channel, from its label and role."""
+    stem, digits = _LABEL_RE.match(channel.label).groups()
+    number = int(digits) if digits else None
+    if channel.role == "analog_temperature":
+        number = int(channel.key.rsplit("_", 1)[1])
+        return f"ai{number}", "analog_input", number
+    if channel.role in ("temperature", "humidity"):
+        return channel.key, channel.key, None
+    file_key = channel.label.replace(" ", "").lower()
+    name_key = _NAME_KEYS.get((channel.role, stem.upper()), _NAME_KEYS.get((channel.role, "")))
+    if name_key is None:
+        # a flag with a technical label (a status bit): shown as it is
+        return file_key, "", None
+    return file_key, name_key, number
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +382,9 @@ class RuntimeModelInfo:
     outputs: tuple[ModuleItem, ...] = ()
     # the program may hold more items after the described ones (internal data)
     extra_items_ignored: bool = False
+    # Home Assistant may act as a press of the module's buttons (write a 1
+    # into the input). Off for a module whose buttons are not confirmed.
+    buttons_pressable: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -562,6 +617,10 @@ class EntitySpec:
     # the state is a module's output that has no command variables: a value
     # written into it stays unless the PLC program assigns that output itself
     direct_output: bool = False
+    # an input shown the other way round: on when the input is off
+    inverted: bool = False
+    # the entity that acts as a press of a button: the button's own name
+    press_of: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -127,14 +127,16 @@
     "step": {
       "init": {
         "title": "Nastavenie PLC",
-        "description": "Moduly: {modules} · premenné: {variables}",
+        "description": "Moduly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
+          "apply_file": "Použiť konfiguračný súbor",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
           "diagnostics": "Stiahnuť diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úprave súboru. Ukáže chyby v súbore, alebo integráciu znovu načíta so zmenami.",
           "reimport_plc": "Po zmene programu v PLC. ID entít sa nezmenia.",
           "reimport_file": "Keď v PLC názvy nie sú, alebo sú zastarané.",
           "speed": "Ako často sa z PLC čítajú hodnoty.",
@@ -143,14 +145,16 @@
       },
       "init_plc_busy": {
         "title": "Nastavenie PLC",
-        "description": "⚠️ PLC práve používa iný program. Zatvorte ho a skúste to znova.\n\nModuly: {modules} · premenné: {variables}",
+        "description": "⚠️ PLC práve používa iný program. Zatvorte ho a skúste to znova.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
+          "apply_file": "Použiť konfiguračný súbor",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
           "diagnostics": "Stiahnuť diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úprave súboru. Ukáže chyby v súbore, alebo integráciu znovu načíta so zmenami.",
           "reimport_plc": "Po zmene programu v PLC. ID entít sa nezmenia.",
           "reimport_file": "Keď v PLC názvy nie sú, alebo sú zastarané.",
           "speed": "Ako často sa z PLC čítajú hodnoty.",
@@ -159,14 +163,16 @@
       },
       "init_cannot_connect": {
         "title": "Nastavenie PLC",
-        "description": "⚠️ PLC neodpovedá, názvy premenných sa preto nenačítali.\n\nModuly: {modules} · premenné: {variables}",
+        "description": "⚠️ PLC neodpovedá, názvy premenných sa preto nenačítali.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
+          "apply_file": "Použiť konfiguračný súbor",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
           "diagnostics": "Stiahnuť diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úprave súboru. Ukáže chyby v súbore, alebo integráciu znovu načíta so zmenami.",
           "reimport_plc": "Po zmene programu v PLC. ID entít sa nezmenia.",
           "reimport_file": "Keď v PLC názvy nie sú, alebo sú zastarané.",
           "speed": "Ako často sa z PLC čítajú hodnoty.",
@@ -175,14 +181,16 @@
       },
       "init_no_map": {
         "title": "Nastavenie PLC",
-        "description": "⚠️ V PLC nie sú názvy premenných uložené, zostali preto tie doterajšie. Načítajte ich zo súboru .pub.\n\nModuly: {modules} · premenné: {variables}",
+        "description": "⚠️ V PLC nie sú názvy premenných uložené, zostali preto tie doterajšie. Načítajte ich zo súboru .pub.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
+          "apply_file": "Použiť konfiguračný súbor",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
           "diagnostics": "Stiahnuť diagnostiku"
         },
         "menu_option_descriptions": {
+          "apply_file": "Po úprave súboru. Ukáže chyby v súbore, alebo integráciu znovu načíta so zmenami.",
           "reimport_plc": "Po zmene programu v PLC. ID entít sa nezmenia.",
           "reimport_file": "Keď v PLC názvy nie sú, alebo sú zastarané.",
           "speed": "Ako často sa z PLC čítajú hodnoty.",
@@ -244,6 +252,16 @@
       },
       "reimport_file_run": {
         "title": "Načítať názvy premenných zo súboru"
+      },
+      "apply_file": {
+        "title": "Konfiguračný súbor obsahuje chyby",
+        "description": "Nič sa nezmenilo. Opravte súbor a skúste to znovu.\n\n{file}\n\n{errors}",
+        "submit": "Skúsiť znovu"
+      },
+      "apply_file_nothing": {
+        "title": "Nie je čo použiť",
+        "description": "Súbor sa zhoduje s tým, čo je už použité.\n\n{file}",
+        "submit": "Zavrieť"
       }
     },
     "progress": {
@@ -415,6 +433,11 @@
       },
       "block_count": {
         "name": "Počet čítaných blokov"
+      }
+    },
+    "button": {
+      "press": {
+        "name": "{name} stlačenie"
       }
     }
   },

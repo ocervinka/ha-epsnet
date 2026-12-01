@@ -19,6 +19,7 @@ from custom_components.epsnet.const import DOMAIN
 from custom_components.epsnet.pubfile import parse_pub_text
 from tests.test_integration import (
     _CLIENT,
+    _change_config,
     _finish_progress,
     _patch_plc_with_a_program_layout,
     _pick_found_plc,
@@ -188,14 +189,46 @@ def _fast_confirm():
         yield
 
 
-async def test_switch_presses_only_when_needed_and_reads_the_output_back(
-    hass: HomeAssistant, _fast_confirm
-) -> None:
+async def test_an_output_is_written_and_read_back(hass: HomeAssistant, _fast_confirm) -> None:
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        relay = "switch.sa2_012m_2b3c_re5"
+        relay = "switch.sa2_012m_2b3c_relay_5"
         assert hass.states.get(relay).state == "off"
+
+        await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
+        assert plc.written == [(("Y", 1, 4), True)]
+        assert hass.states.get(relay).state == "on"
+
+        # already on: nothing is written
+        await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
+        assert len(plc.written) == 1
+
+        await hass.services.async_call("switch", "turn_off", {"entity_id": relay}, blocking=True)
+        assert plc.written[1:] == [(("Y", 1, 4), False)]
+        assert hass.states.get(relay).state == "off"
+
+        # a wall button is simply pressed
+        await hass.services.async_call(
+            "button", "press", {"entity_id": "button.wsb2_40_1a2b_button_2_up_press"}, blocking=True
+        )
+        assert plc.written[2:] == [(("X", 4, 2), True)]
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+_RELAY_5 = "      re5:\n        name: Relay 5\n"
+
+
+async def test_front_button_control_presses_only_when_needed(
+    hass: HomeAssistant, _fast_confirm
+) -> None:
+    """``control: front_button`` in the config file: the output is switched by
+    a press of its button on the module, and written when that changes nothing."""
+    plc = _Plc()
+    with _patch_plc_with_a_program_layout(), _patch_plc(plc):
+        entry = await _set_up_without_a_map(hass, plc)
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        control: front_button\n")
+        relay = "switch.sa2_012m_2b3c_relay_5"
 
         await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
         assert plc.written == [(("X", 9, 4), True)]
@@ -205,32 +238,30 @@ async def test_switch_presses_only_when_needed_and_reads_the_output_back(
         await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
         assert len(plc.written) == 1
 
+        # the program has no rule for the button: the press first, then the output itself
+        plc.front_buttons = False
         await hass.services.async_call("switch", "turn_off", {"entity_id": relay}, blocking=True)
-        assert plc.written[1:] == [(("X", 9, 4), True)]
+        assert plc.written[1:] == [(("X", 9, 4), True), (("Y", 1, 4), False)]
         assert hass.states.get(relay).state == "off"
 
-        # a wall button is simply pressed
+        # another relay of the module is still written directly
         await hass.services.async_call(
-            "button", "press", {"entity_id": "button.wsb2_40_1a2b_up2"}, blocking=True
+            "switch", "turn_on", {"entity_id": "switch.sa2_012m_2b3c_relay_6"}, blocking=True
         )
-        assert plc.written[2:] == [(("X", 4, 2), True)]
+        assert plc.written[3:] == [(("Y", 1, 5), True)]
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_switch_writes_the_output_when_the_front_button_changes_nothing(
-    hass: HomeAssistant, _fast_confirm
-) -> None:
-    plc = _Plc(front_buttons=False)
+async def test_control_never_only_shows_the_output(hass: HomeAssistant, _fast_confirm) -> None:
+    plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        relay = "switch.sa2_012m_2b3c_re5"
-        await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
-        # the press first, then the output itself
-        assert plc.written == [(("X", 9, 4), True), (("Y", 1, 4), True)]
-        assert hass.states.get(relay).state == "on"
-        await hass.services.async_call("switch", "turn_off", {"entity_id": relay}, blocking=True)
-        assert plc.written[2:] == [(("X", 9, 4), True), (("Y", 1, 4), False)]
-        assert hass.states.get(relay).state == "off"
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        control: never\n")
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                "switch", "turn_on", {"entity_id": "switch.sa2_012m_2b3c_relay_5"}, blocking=True
+            )
+        assert plc.written == []
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -240,17 +271,17 @@ async def test_switch_reports_a_program_that_controls_the_output_itself(
     plc = _Plc(front_buttons=False, assigns_outputs=True)
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        relay = "switch.sa2_012m_2b3c_re5"
+        relay = "switch.sa2_012m_2b3c_relay_5"
         with pytest.raises(HomeAssistantError) as raised:
             await hass.services.async_call("switch", "turn_on", {"entity_id": relay}, blocking=True)
-        assert raised.value.translation_key == "output_did_not_change"
-        assert raised.value.translation_placeholders == {"name": "SA2-012M 2B3C RE5"}
-        assert plc.written == [(("X", 9, 4), True), (("Y", 1, 4), True)]
+        assert raised.value.translation_key == "output_write_did_not_stay"
+        assert raised.value.translation_placeholders == {"name": "SA2-012M 2B3C Relay 5"}
+        assert plc.written == [(("Y", 1, 4), True)]
         assert hass.states.get(relay).state == "off"
         # the failure is also in the log, where one made from the UI can be found later
         assert (
-            "SA2-012M 2B3C RE5 is not as wanted after a press of its front button and a "
-            "value written into it: the PLC program controls this output itself"
+            "SA2-012M 2B3C Relay 5 is not as wanted after a value written into it: "
+            "the PLC program controls this output itself"
         ) in caplog.text
         await hass.config_entries.async_unload(entry.entry_id)
 
@@ -261,7 +292,7 @@ async def test_an_led_is_a_switch_that_writes_its_output(
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        led = "switch.wsb2_40_1a2b_red1"
+        led = "switch.wsb2_40_1a2b_red_led_1"
         assert hass.states.get(led).state == "off"
         await hass.services.async_call("switch", "turn_on", {"entity_id": led}, blocking=True)
         (place, value), = plc.written
@@ -273,22 +304,22 @@ async def test_an_led_is_a_switch_that_writes_its_output(
         with pytest.raises(HomeAssistantError) as raised:
             await hass.services.async_call("switch", "turn_off", {"entity_id": led}, blocking=True)
         assert raised.value.translation_key == "output_write_did_not_stay"
-        assert raised.value.translation_placeholders == {"name": "WSB2-40 1A2B RED1"}
+        assert raised.value.translation_placeholders == {"name": "WSB2-40 1A2B Red LED 1"}
         assert hass.states.get(led).state == "on"
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_a_dimmer_output_is_a_light_pressed_on_and_dimmed_by_a_written_level(
+async def test_a_dimmer_output_is_a_light_with_a_written_level(
     hass: HomeAssistant, _fast_confirm
 ) -> None:
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        light = "light.da2_22m_3c4d_out2"
+        light = "light.da2_22m_3c4d_output_2"
         assert hass.states.get(light).state == "off"
 
         await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
-        assert plc.written == [(("X", 12, 1), True)]
+        assert plc.written == [(("Y", 7, None), 100.0)]
         assert hass.states.get(light).attributes["brightness"] == 255
 
         await hass.services.async_call(
@@ -298,14 +329,35 @@ async def test_a_dimmer_output_is_a_light_pressed_on_and_dimmed_by_a_written_lev
         assert hass.states.get(light).attributes["brightness"] == 102
 
         await hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
-        assert plc.written[2:] == [(("X", 12, 1), True)]
+        assert plc.written[2:] == [(("Y", 7, None), 0.0)]
         assert hass.states.get(light).state == "off"
 
-        # no rule for the front button in the program: on is written as 100 %
-        plc.front_buttons = False
+        # with the front button chosen, on is a press of it
+        output = "      out2:\n        name: Output 2\n"
+        await _change_config(hass, entry, output, output + "        control: front_button\n")
         await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
-        assert plc.written[3:] == [(("X", 12, 1), True), (("Y", 7, None), 100.0)]
+        assert plc.written[3:] == [(("X", 12, 1), True)]
         assert hass.states.get(light).state == "on"
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_relay_shown_as_a_light_is_written_as_a_relay(
+    hass: HomeAssistant, _fast_confirm
+) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    plc = _Plc()
+    with _patch_plc_with_a_program_layout(), _patch_plc(plc):
+        entry = await _set_up_without_a_map(hass, plc)
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        as: light\n")
+        registry = er.async_get(hass)
+        # another kind of entity: the switch is gone, the light is new
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_5") is None
+        light = "light.sa2_012m_2b3c_relay_5"
+        await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
+        assert plc.written == [(("Y", 1, 4), True)]
+        assert hass.states.get(light).state == "on"
+        assert "brightness" not in hass.states.get(light).attributes["supported_color_modes"]
         await hass.config_entries.async_unload(entry.entry_id)
 
 

@@ -129,33 +129,32 @@ async def test_discover_flow_sets_up_entry_and_entities(hass: HomeAssistant) -> 
         assert result["description"] == "with_names"
         assert result["description_placeholders"]["variables"] == str(len(SYNTH_ENTRIES))
 
-        lights = [s for s in hass.states.async_all() if s.entity_id.startswith("light.")]
-        switches = [s for s in hass.states.async_all() if s.entity_id.startswith("switch.")]
-        assert lights, "expected light entities from the synthetic catalog"
-        assert switches, "expected switch entities from the synthetic catalog"
+        # this PLC's program layout is not read, so its modules are not known:
+        # the variables are offered, each as a disabled entity
+        from homeassistant.helpers import entity_registry as er
+
+        variables = [
+            item
+            for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if item.unique_id.startswith(f"{entry.entry_id}_var:")
+        ]
+        assert variables and all(item.disabled_by is not None for item in variables)
 
 
 async def test_turn_on_reaches_the_client_write(hass: HomeAssistant) -> None:
     set_value = AsyncMock()
-    with _patch_client(set_value):
-        await _run_discover_flow(hass)
+    with _patch_plc_with_a_program_layout(), patch(f"{_CLIENT}.set_value", set_value):
+        result = await _finish_progress(hass, await _pick_found_plc(hass))
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "inventory_only"}
+        )
         await hass.async_block_till_done()
-
-        # Only entities backed by an _ON command write; turn each on until one
-        # routes through the client, proving the HA service -> client wiring.
-        targets = [
-            s.entity_id for s in hass.states.async_all()
-            if s.entity_id.split(".")[0] in ("switch", "light")
-        ]
-        assert targets, "expected switch/light entities"
-        for eid in targets:
-            with contextlib.suppress(Exception):
-                await hass.services.async_call(
-                    eid.split(".")[0], "turn_on", {"entity_id": eid}, blocking=True
-                )
-            if set_value.await_count:
-                break
-        await hass.async_block_till_done()
+        # the simulated output never changes, so the call ends in an error;
+        # this is about the Home Assistant service reaching the client
+        with contextlib.suppress(Exception):
+            await hass.services.async_call(
+                "switch", "turn_on", {"entity_id": "switch.sa2_012m_2b3c_relay_1"}, blocking=True
+            )
         assert set_value.await_count >= 1, "turn_on should reach the client write path"
 
 
@@ -611,7 +610,7 @@ async def test_no_map_can_continue_with_the_modules_only(hass: HomeAssistant) ->
         assert diag["catalog"]["groups"]
 
 
-async def test_entry_without_a_map_lists_modules_without_entities(hass: HomeAssistant) -> None:
+async def test_entry_without_a_map_or_a_program_layout_has_no_modules(hass: HomeAssistant) -> None:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -627,7 +626,10 @@ async def test_entry_without_a_map_lists_modules_without_entities(hass: HomeAssi
         await hass.async_block_till_done()
 
         assert entry.state is ConfigEntryState.LOADED
-        assert dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        # the modules are known from the PLC program's layout, which this PLC
+        # does not give: no devices, and no config file is written yet
+        assert not dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert hass.data[DOMAIN][entry.entry_id].config_path is None
         platforms = ("light.", "switch.", "binary_sensor.")
         assert not [s for s in hass.states.async_all() if s.entity_id.startswith(platforms)]
         assert ir.async_get(hass).async_get_issue(DOMAIN, f"no_variable_map_{entry.entry_id}")
@@ -651,7 +653,8 @@ async def _open_reimport_file_form(hass: HomeAssistant) -> dict:
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] == FlowResultType.MENU
-    assert result["menu_options"] == ["reimport_plc", "reimport_file", "speed", "diagnostics"]
+    # "apply_file" comes first once the PLC has a config file
+    assert result["menu_options"][-4:] == ["reimport_plc", "reimport_file", "speed", "diagnostics"]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "reimport_file"}
     )
@@ -689,7 +692,7 @@ async def test_reimport_from_a_file_replaces_the_map_in_the_same_entry(
 async def test_reimport_from_a_file_of_another_project_keeps_the_map(
     hass: HomeAssistant, tmp_path
 ) -> None:
-    with _patch_client(AsyncMock()):
+    with _patch_plc_with_a_program_layout(FREE_NAMES):
         await _run_discover_flow(hass)
         await hass.async_block_till_done()
         entry = hass.config_entries.async_entries(DOMAIN)[0]
@@ -715,17 +718,11 @@ async def test_reimport_of_a_file_with_only_some_of_the_names_in_use_is_taken(
     when no line that names a module is left."""
     own = "boiler_setpoint R F 200 REAL PUB_INOUT\n"
 
-    async def _fetch(*_a, **_k):
-        await asyncio.sleep(0)
-        return ("SIM PLC", SYNTH_ENTRIES + parse_pub_text(own))
-
-    with _patch_client(AsyncMock()), patch(
-        f"{_CLIENT}.async_fetch_pub_from_plc", AsyncMock(side_effect=_fetch)
-    ):
+    with _patch_plc_with_a_program_layout(FREE_NAMES + own):
         await _run_discover_flow(hass)
         await hass.async_block_till_done()
         entry = hass.config_entries.async_entries(DOMAIN)[0]
-        assert len(entry.data["map"]["entries"]) == len(SYNTH_ENTRIES) + 1
+        assert len(entry.data["map"]["entries"]) == len(parse_pub_text(FREE_NAMES)) + 1
 
         # the same variable at another address is not the same project
         result = await _open_reimport_file_form(hass)
@@ -910,9 +907,9 @@ HeatingSetpoint R F 200 REAL PUB_INOUT
 """
 
 
-def _patch_plc_with_a_program_layout():
+def _patch_plc_with_a_program_layout(stored: str = ""):
     """A PLC whose program places a wall switch, a relay module and a dimmer,
-    and that stores no variable names."""
+    and that stores no variable names (or those of ``stored``)."""
     from tests.test_program_entities import DIMMER, HOUSE, RELAY, WSB, _inventory, _layout
 
     inventory = _inventory(_layout(HOUSE), [WSB, RELAY, DIMMER])
@@ -923,7 +920,7 @@ def _patch_plc_with_a_program_layout():
 
     async def _no_map(*_a, **_k):
         await asyncio.sleep(0)
-        return ("SIM PLC", ())
+        return ("SIM PLC", parse_pub_text(stored) if stored else ())
 
     async def _get_values(entries, *_a, **_k):
         return {e.name: 0 for e in entries}
@@ -958,30 +955,33 @@ async def test_setup_with_a_file_of_free_names_names_the_inputs_and_outputs(
             result = await _finish_progress(hass, result)
         assert result["type"] == FlowResultType.CREATE_ENTRY
         assert result["description"] == "names_only_spare"
-        assert result["description_placeholders"] == {
-            "modules": "3", "variables": "4", "named": "3", "spare": "1", "plc": "CPU",
-        }
         await hass.async_block_till_done()
 
         entry = result["result"]
-        # every entity is the program's, so they keep their identity later on
-        assert entry.data["program_entities_first"] is True
         registry = er.async_get(hass)
         names = {
             item.unique_id.removeprefix(f"{entry.entry_id}_"): item.original_name
             for item in er.async_entries_for_config_entry(registry, entry.entry_id)
         }
-        assert names["io_0_2_3126_1a2b_button_up1"] == "KitchenDoorButton"
-        assert names["io_0_2_3126_1a2b_temperature"] == "HallTemperature"
-        assert names["io_0_2_3151_2b3c_relay_re1"] == "BalconyLamp"
-        assert names["io_0_2_3151_2b3c_relay_re2"] == "RE2"
-        # no command variables: a relay is switched by a press of its front
-        # button, and the only lights are the dimmer's outputs themselves
+        # an entity is its module and its input or output; the names are the
+        # generic ones, whatever the program calls the variable at that place
+        assert names["wsb2-40-1_up1"] == "Button 1 up"
+        assert names["wsb2-40-1_temperature"] == "Temperature"
+        assert names["sa2-012m-1_re1"] == "Relay 1"
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_1").unique_id == (
+            f"{entry.entry_id}_sa2-012m-1_re1")
         assert hass.states.async_entity_ids("light") == [
-            "light.da2_22m_3c4d_out1", "light.da2_22m_3c4d_out2"]
-        assert registry.async_get("switch.sa2_012m_2b3c_balconylamp").unique_id == (
-            f"{entry.entry_id}_io_0_2_3151_2b3c_relay_re1")
-        assert registry.async_get("binary_sensor.sa2_012m_2b3c_balconylamp") is None
+            "light.da2_22m_3c4d_output_1", "light.da2_22m_3c4d_output_2"]
+        # the press of a wall button is named after the button
+        assert registry.async_get("button.wsb2_40_1a2b_button_1_up_press").unique_id == (
+            f"{entry.entry_id}_wsb2-40-1_up1_press")
+        # the file says which variable is which input or output
+        text = await _config_text(hass, entry)
+        assert (
+            "    - name: KitchenDoorButton\n      address: X 4.0\n      type: BOOL\n"
+            "      access: read_only\n      used_by: wsb2-40-1/up1\n"
+        ) in text
+        assert "  free:\n    - name: HeatingSetpoint\n      address: R 200\n" in text
         # the variable in the program's memory is offered, disabled, on the PLC's device
         setpoint = registry.async_get("number.cpu_heatingsetpoint")
         assert setpoint.unique_id == f"{entry.entry_id}_var:HeatingSetpoint"
@@ -991,7 +991,7 @@ async def test_setup_with_a_file_of_free_names_names_the_inputs_and_outputs(
 
 
 async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp_path) -> None:
-    """Set up without names, then the file: same entities, now named."""
+    """Set up without names, then the file: same entities, and its variables."""
     from homeassistant.helpers import entity_registry as er
 
     with _patch_plc_with_a_program_layout():
@@ -1011,8 +1011,9 @@ async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp
             }
 
         before = _registered()
-        up1 = f"{entry.entry_id}_io_0_2_3126_1a2b_button_up1"
-        assert before[up1][1] == "UP1"
+        up1 = f"{entry.entry_id}_wsb2-40-1_up1"
+        assert before[up1][1] == "Button 1 up"
+        assert "KitchenDoorButton" not in await _config_text(hass, entry)
 
         result = await _open_reimport_file_form(hass)
         with _patch_upload(FREE_NAMES, tmp_path):
@@ -1030,8 +1031,34 @@ async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp
         assert {uid: after[uid][0] for uid in before} == {
             uid: ids[0] for uid, ids in before.items()
         }
-        assert after[up1][1] == "KitchenDoorButton"
+        # names are the user's: loading the program's names changes none
+        assert after[up1][1] == "Button 1 up"
+        assert "used_by: wsb2-40-1/up1" in await _config_text(hass, entry)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def _config_text(hass: HomeAssistant, entry) -> str:
+    from pathlib import Path
+
+    path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+    return await hass.async_add_executor_job(path.read_text, "utf-8")
+
+
+async def _change_config(hass: HomeAssistant, entry, old: str, new: str) -> dict:
+    """Edit the config file as a user would, then Configure -> apply."""
+    from pathlib import Path
+
+    path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+    text = await _config_text(hass, entry)
+    assert text.count(old) == 1, old
+    await hass.async_add_executor_job(path.write_text, text.replace(old, new), "utf-8")
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["menu_options"][0] == "apply_file"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "apply_file"}
+    )
+    await hass.async_block_till_done()
+    return result
 
 
 PROGRAM_VARIABLES = FREE_NAMES + """
@@ -1121,7 +1148,8 @@ LastAlarmText R B 500 STRING[20] PUB_INOUT
 async def test_time_date_and_text_variables_are_shown_and_set(
     hass: HomeAssistant, tmp_path
 ) -> None:
-    """A TIME variable is a duration and a time of day; the user enables one."""
+    """A TIME variable is a duration, or a time of day when a rule of the
+    config file says so."""
     await hass.config.async_set_time_zone("Europe/Prague")
     values = {
         "StairsDelay": 90_500,  # milliseconds
@@ -1150,33 +1178,39 @@ async def test_time_date_and_text_variables_are_shown_and_set(
         }
         assert created == {
             "number.cpu_heatingsetpoint",  # of the names the other tests use
-            "number.cpu_stairsdelay_duration",
-            "time.cpu_stairsdelay_time_of_day",
-            "number.cpu_wakeup_duration",
-            "time.cpu_wakeup_time_of_day",
-            "sensor.cpu_pumpruntime_duration",
-            "sensor.cpu_pumpruntime_time_of_day",
+            "number.cpu_stairsdelay",
+            "number.cpu_wakeup",
+            "sensor.cpu_pumpruntime",
             "date.cpu_filterchanged",
             "datetime.cpu_lastalarm",
             "sensor.cpu_lastalarmtext",
         }
-        assert hass.states.get("number.cpu_stairsdelay_duration") is None  # all start disabled
+        assert hass.states.get("number.cpu_stairsdelay") is None  # all start disabled
+
+        result = await _change_config(
+            hass, entry, "  rules: []\n",
+            "  rules:\n    - match: WakeUp\n      as: time_of_day\n"
+            "    - match: \"pump*\"\n      as: time_of_day\n",
+        )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        # the same entity, now of another kind
+        assert registry.async_get("number.cpu_wakeup") is None
+        assert registry.async_get("time.cpu_wakeup").unique_id == f"{entry.entry_id}_var:WakeUp"
 
         await _enable(
             hass, entry,
-            "number.cpu_stairsdelay_duration",
-            "time.cpu_wakeup_time_of_day",
-            "sensor.cpu_pumpruntime_duration",
-            "sensor.cpu_pumpruntime_time_of_day",
+            "number.cpu_stairsdelay",
+            "time.cpu_wakeup",
+            "sensor.cpu_pumpruntime",
             "date.cpu_filterchanged",
             "datetime.cpu_lastalarm",
             "sensor.cpu_lastalarmtext",
         )
-        delay = hass.states.get("number.cpu_stairsdelay_duration")
+        delay = hass.states.get("number.cpu_stairsdelay")
         assert (delay.state, delay.attributes["unit_of_measurement"]) == ("90.5", "s")
-        assert hass.states.get("time.cpu_wakeup_time_of_day").state == "06:30:00"
-        assert hass.states.get("sensor.cpu_pumpruntime_duration").state == "86400.0"
-        assert hass.states.get("sensor.cpu_pumpruntime_time_of_day").state == "unavailable"
+        assert hass.states.get("time.cpu_wakeup").state == "06:30:00"
+        # 24 hours is no time of day
+        assert hass.states.get("sensor.cpu_pumpruntime").state == "unavailable"
         assert hass.states.get("date.cpu_filterchanged").state == "2015-05-11"
         # 11:46:57 in the PLC is 11:46:57 in Home Assistant's time zone
         assert hass.states.get("datetime.cpu_lastalarm").state == "2026-11-22T10:46:57+00:00"
@@ -1184,11 +1218,11 @@ async def test_time_date_and_text_variables_are_shown_and_set(
 
         await hass.services.async_call(
             "number", "set_value",
-            {"entity_id": "number.cpu_stairsdelay_duration", "value": 120}, blocking=True,
+            {"entity_id": "number.cpu_stairsdelay", "value": 120}, blocking=True,
         )
         await hass.services.async_call(
             "time", "set_value",
-            {"entity_id": "time.cpu_wakeup_time_of_day", "time": "07:15:00"}, blocking=True,
+            {"entity_id": "time.cpu_wakeup", "time": "07:15:00"}, blocking=True,
         )
         await hass.services.async_call(
             "date", "set_value",
@@ -1207,7 +1241,7 @@ async def test_time_date_and_text_variables_are_shown_and_set(
             ("LastAlarm", 1795680000.0),
         ]
         assert isinstance(written[0][1], int) and isinstance(written[1][1], int)
-        assert hass.states.get("time.cpu_wakeup_time_of_day").state == "07:15:00"
+        assert hass.states.get("time.cpu_wakeup").state == "07:15:00"
         await hass.config_entries.async_unload(entry.entry_id)
 
 

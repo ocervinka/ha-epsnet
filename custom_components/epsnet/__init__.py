@@ -7,10 +7,9 @@ from dataclasses import dataclass
 import logging
 from pathlib import Path
 
-from .catalog import EntityCatalog, build_catalog, unsupported_module_summary
+from .catalog import EntityCatalog, unsupported_module_summary
 from .client import EpsnetClient
 from .const import (
-    CONF_PROGRAM_FIRST,
     ISSUE_TRACKER_URL,
     CONF_HOST,
     CONF_LOCAL_PORT,
@@ -32,7 +31,7 @@ from .const import (
 from .diagnostics import build_catalog_snapshot, write_catalog_snapshot
 from .epsnet_udp import EpsnetError, EpsnetUdpClient
 from .map_sources import deserialize_entries
-from .models import DetectedDevice, PubEntry, RuntimeDiscoveredDevice
+from .models import PubEntry
 from .pubfile import PubFileParseError, load_pub_entries
 
 LOGGER = logging.getLogger(__name__)
@@ -57,49 +56,26 @@ class EpsnetRuntimeData:
     coordinator: object
     artifact_path: str
     pub_enrichment_active: bool
-
-
-def _matched_devices_by_runtime_slot(
-    catalog: EntityCatalog,
-) -> dict[tuple[int, int], DetectedDevice]:
-    return {
-        (device.runtime_group_token, device.runtime_index): device
-        for device in catalog.devices_by_key.values()
-        if device.runtime_group_token is not None and device.runtime_index is not None
-    }
+    # the config file; None while it could not be written yet
+    config_path: str | None = None
 
 
 def _registry_identifiers(entry_id: str, *keys: str) -> set[tuple[str, str]]:
     return {(DOMAIN, f"{entry_id}_{key}") for key in keys}
 
 
-def _runtime_device_name(
-    runtime_device: RuntimeDiscoveredDevice, matched_device: DetectedDevice | None
-) -> str:
-    if matched_device is not None:
-        return matched_device.name
-    return runtime_device.suggested_name
-
-
-async def _async_register_runtime_devices(hass, *, entry_id: str, catalog: EntityCatalog) -> None:
-    """Register all discovered runtime devices in the Home Assistant device registry."""
+def _async_register_devices(hass, *, entry_id: str, catalog: EntityCatalog) -> None:
+    """Every module of the config file is a device, also one without entities."""
     from homeassistant.helpers import device_registry as dr
 
     device_registry = dr.async_get(hass)
-    matched_devices = _matched_devices_by_runtime_slot(catalog)
-    for runtime_device in catalog.runtime_inventory.devices:
-        matched_device = matched_devices.get((runtime_device.group_token, runtime_device.runtime_index))
-        registry_keys = (
-            matched_device.registry_keys
-            if matched_device is not None
-            else (runtime_device.registry_key,)
-        )
+    for device in catalog.devices_by_key.values():
         device_registry.async_get_or_create(
             config_entry_id=entry_id,
-            identifiers=_registry_identifiers(entry_id, *registry_keys),
-            manufacturer=runtime_device.manufacturer,
-            model=runtime_device.model,
-            name=_runtime_device_name(runtime_device, matched_device),
+            identifiers=_registry_identifiers(entry_id, device.key),
+            manufacturer=device.manufacturer,
+            model=device.model,
+            name=device.name,
         )
 
 
@@ -137,27 +113,42 @@ def _async_update_no_map_issue(
     )
 
 
-def _async_remove_stale_program_entities(hass, entry, catalog: EntityCatalog) -> None:
-    """Drop registry entries of program-placed entities the catalog no longer has.
+def _async_remove_what_was_before_the_file(hass, entry, catalog: EntityCatalog) -> None:
+    """Drop the entities and devices of a version that had no config file.
 
-    A channel loses its program entity when a map entity starts showing it (a
-    corrected ``.pub``) or when the program no longer places it. Only done when
-    the whole layout was read, so a failed read never removes anything.
+    With the file an entity is identified by its module and its input or
+    output, no longer by a variable's name or a place on the bus. The entities
+    made before are no longer provided; left behind they would also hold the
+    entity IDs the new ones should get. Done once, when the file is first
+    written for an entry. Variables keep their entities: those are identified
+    by the variable's name as before.
     """
-    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-    from .program_entities import PROGRAM_ENTITY_PREFIX
+    from .sensor import POLL_METRIC_KEYS
 
-    layout = catalog.runtime_inventory.program_layout
-    if layout is None or layout.error or any(m.error for m in layout.masters):
-        return
     registry = er.async_get(hass)
-    prefix = f"{entry.entry_id}_{PROGRAM_ENTITY_PREFIX}"
-    current = {f"{entry.entry_id}_{spec.key}" for spec in catalog.entities}
+    kept = {f"{entry.entry_id}_{spec.key}" for spec in catalog.entities}
+    kept |= {f"{entry.entry_id}_{key}" for key in POLL_METRIC_KEYS}
+    removed = 0
     for item in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if item.unique_id.startswith(prefix) and item.unique_id not in current:
-            LOGGER.info("Removing %s: its channel is no longer placed from the program", item.entity_id)
+        if item.unique_id not in kept:
             registry.async_remove(item.entity_id)
+            removed += 1
+    devices = dr.async_get(hass)
+    current = _registry_identifiers(entry.entry_id, *catalog.devices_by_key)
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if device.identifiers & current:
+            continue
+        if not er.async_entries_for_device(registry, device.id, include_disabled_entities=True):
+            devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+    if removed:
+        LOGGER.warning(
+            "%s: %d entities of the version before the config file were removed; "
+            "the modules' entities are created again under new entity IDs",
+            entry.title,
+            removed,
+        )
 
 
 def _async_remove_replaced_entities(hass, entry, catalog: EntityCatalog) -> None:
@@ -372,7 +363,9 @@ async def async_setup_entry(hass, entry) -> bool:
     """Set up EPSNET from a config entry."""
     from homeassistant.exceptions import ConfigEntryNotReady
 
+    from .config_store import async_resolve_config
     from .coordinator import EpsnetDataCoordinator
+    from .file_catalog import build_file_catalog
 
     host = str(entry.data[CONF_HOST])
     port = int(entry.data[CONF_PORT])
@@ -388,13 +381,13 @@ async def async_setup_entry(hass, entry) -> bool:
         # re-fetch at runtime, so startup never contends for the exclusive session.
         inventory = await client.discover_runtime_inventory()
 
-        catalog = build_catalog(
-            entries,
-            inventory,
-            program_first=bool(entry.data.get(CONF_PROGRAM_FIRST)),
+        resolved = await async_resolve_config(
+            hass, entry, inventory.program_layout, entries
         )
+        catalog = build_file_catalog(resolved.config, inventory)
         _async_update_unsupported_issue(hass, entry, catalog)
-        _async_remove_stale_program_entities(hass, entry, catalog)
+        if resolved.created:
+            _async_remove_what_was_before_the_file(hass, entry, catalog)
         _async_remove_replaced_entities(hass, entry, catalog)
         _async_remove_unused_variable_entities(hass, entry, catalog)
         _log_shared_addresses(entry)
@@ -439,7 +432,7 @@ async def async_setup_entry(hass, entry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
     coordinator.start_fast_lane()
-    await _async_register_runtime_devices(hass, entry_id=entry.entry_id, catalog=catalog)
+    _async_register_devices(hass, entry_id=entry.entry_id, catalog=catalog)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = EpsnetRuntimeData(
         catalog=catalog,
@@ -447,6 +440,7 @@ async def async_setup_entry(hass, entry) -> bool:
         coordinator=coordinator,
         artifact_path=str(artifact_path),
         pub_enrichment_active=bool(entries),
+        config_path=str(resolved.path) if resolved.path else None,
     )
     await hass.config_entries.async_forward_entry_setups(entry, SUPPORTED_PLATFORMS)
     from .program_layout import layout_fingerprint
@@ -473,11 +467,13 @@ async def async_remove_entry(hass, entry) -> None:
     """Drop the Repairs issues a deleted entry left behind."""
     from homeassistant.helpers import issue_registry as ir
 
+    from .config_store import async_forget
     from .program_watch import clear_names_issues
 
     for prefix in _ENTRY_ISSUE_PREFIXES:
         ir.async_delete_issue(hass, DOMAIN, f"{prefix}_{entry.entry_id}")
     clear_names_issues(hass, entry.entry_id)
+    await async_forget(hass, entry)
 
 
 async def async_remove_config_entry_device(hass, config_entry, device_entry) -> bool:
@@ -493,13 +489,7 @@ async def async_remove_config_entry_device(hass, config_entry, device_entry) -> 
     if runtime is None:
         return False
     current = _registry_identifiers(
-        config_entry.entry_id,
-        *(
-            key
-            for device in runtime.catalog.devices_by_key.values()
-            for key in device.registry_keys
-        ),
-        *(device.registry_key for device in runtime.catalog.runtime_inventory.devices),
+        config_entry.entry_id, *runtime.catalog.devices_by_key
     )
     return not (device_entry.identifiers & current)
 

@@ -1002,6 +1002,10 @@ class ReimportSteps(ProgressSteps):
                 await self._reimport_client.async_close()
 
 
+# problems of a config file shown in the dialog at once
+_SHOWN_PROBLEMS = 30
+
+
 class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
     """Any-time settings: reload the variable names (from the PLC or a file),
     change the update speed, download diagnostics.
@@ -1027,10 +1031,14 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
         # comes from the translations, not from English built here.
         step_id = f"init_{self._error}" if self._error else "init"
         self._error = None
+        options = ["reimport_plc", "reimport_file", "speed", "diagnostics"]
+        if runtime is not None and runtime.config_path:
+            options.insert(0, "apply_file")
         return self.async_show_menu(
             step_id=step_id,
-            menu_options=["reimport_plc", "reimport_file", "speed", "diagnostics"],
+            menu_options=options,
             description_placeholders={
+                "file": (runtime.config_path if runtime is not None else None) or "–",
                 "modules": (
                     str(len(runtime.catalog.runtime_inventory.devices))
                     if runtime is not None
@@ -1124,6 +1132,45 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
         return await self.async_step_speed(user_input)
 
     # -- Diagnostics download ------------------------------------------------
+
+    # -- The config file -----------------------------------------------------
+
+    async def async_step_apply_file(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Take the config file as it is now: its errors, or a reload with it."""
+        from .config_file import ConfigFileError
+        from .config_store import async_apply_file
+
+        runtime = self._runtime()
+        path = (runtime.config_path if runtime is not None else None) or "–"
+        try:
+            changed = await async_apply_file(self.hass, self.config_entry)
+        except ConfigFileError as err:
+            shown = [f"- {problem}" for problem in err.problems[:_SHOWN_PROBLEMS]]
+            if len(err.problems) > _SHOWN_PROBLEMS:
+                shown.append(f"- … (+{len(err.problems) - _SHOWN_PROBLEMS})")
+            return self.async_show_form(
+                step_id="apply_file",
+                data_schema=vol.Schema({}),
+                description_placeholders={
+                    "file": path,
+                    "errors": "\n".join(shown) or "- the file is not there",
+                },
+            )
+        if not changed:
+            return self.async_show_form(
+                step_id="apply_file_nothing",
+                data_schema=vol.Schema({}),
+                description_placeholders={"file": path},
+            )
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        return self.async_create_entry(title="", data={})
+
+    async def async_step_apply_file_nothing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return self.async_create_entry(title="", data={})
 
     async def async_step_diagnostics(
         self, user_input: dict[str, Any] | None = None
