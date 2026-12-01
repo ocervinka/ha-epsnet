@@ -271,9 +271,13 @@ U názvů a u `enabled` platí poslední změna, ať jste ji udělali kdekoli:
 
 - Entitě, kterou v Home Assistantu povolíte nebo zakážete, se v souboru hned zapíše
   `enabled: true` nebo `enabled: false`.
-- Název zadaný v dialogu entity se zapíše do jejího `name:`. Stane se vlastním názvem entity
-  v integraci, takže pole pro název v dialogu je zase prázdné a název ukazuje jako výchozí. Totéž
-  platí pro název modulu zadaný v dialogu zařízení.
+- Název zadaný v dialogu entity se zapíše do jejího `name:`. Zůstane i v dialogu a Home
+  Assistant takový název zobrazuje přesně tak, jak jste ho zadali: „Čerpadlo“. Každý jiný název
+  se zobrazuje za názvem modulu: „SA2-012M 2B3C Relé 2“. Když ten název později změníte
+  v souboru nebo v editoru, při použití se nový název zapíše i do dialogu. Pokud chcete mít
+  název modulu zase vpředu, pole pro název v dialogu vymažte.
+- Název modulu zadaný v dialogu zařízení se zapíše do `name:` modulu a stane se vlastním
+  názvem zařízení v integraci.
 - Co jste změnili, když integrace neběžela, se zapíše při jejím dalším spuštění.
 - Ostatní úpravy, které v souboru čekají na použití, zůstanou beze změny i s komentáři a dál
   čekají.

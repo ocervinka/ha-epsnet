@@ -46,6 +46,8 @@ class ApplyPlan:
     changed: set[str] = field(default_factory=set)
     # of the changed ones, those whose shown name changes (their module's or their own)
     renamed: set[str] = field(default_factory=set)
+    # of those, the new own name of each whose own name changes
+    new_names: dict[str, str] = field(default_factory=dict)
     enable: set[str] = field(default_factory=set)
     disable: set[str] = field(default_factory=set)
     unused_rules: int = 0
@@ -125,6 +127,8 @@ def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyP
             plan.changed.add(key)
             if before.name != after.name or device_renamed:
                 plan.renamed.add(key)
+            if before.name != after.name:
+                plan.new_names[key] = after.name
     # enabled: only what the file says otherwise than the config that runs
     before_said, now_said = enabled_in(applied), enabled_in(config)
     for key, enabled in now_said.items():
@@ -226,6 +230,12 @@ async def async_apply(hass, entry, plan: ApplyPlan, *, rename_entity_ids: bool) 
             item = by_key.get(key)
             if item is not None and item.disabled_by is not disabled_by:
                 registry.async_update_entity(item.entity_id, disabled_by=disabled_by)
+    # a name typed in Home Assistant is shown instead of the file's: where the
+    # file's name changed, the last change is the file's
+    for key, name in plan.new_names.items():
+        item = by_key.get(key)
+        if item is not None and item.name and item.name != name and key not in plan.removed | plan.replaced:
+            registry.async_update_entity(item.entity_id, name=name)
 
     read = await async_read_file(hass, entry)
     if read is not None and read[0] != plan.text:
