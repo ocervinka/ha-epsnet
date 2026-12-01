@@ -64,7 +64,16 @@ _ACCESS = {"PUB_OUT": "read_only", "PUB_IN": "write_only", "PUB_INOUT": "read_wr
 _PUB_ACCESS = {value: key for key, value in _ACCESS.items()}
 _REGISTERS = frozenset("XYRS")
 # what an input is, by the file's ``as:``
-_INPUT_CLASSES = {"motion": "motion", "door": "door", "window": "window", "contact": "opening"}
+_INPUT_CLASSES = {
+    "motion": "motion",
+    "door": "door",
+    "window": "window",
+    "contact": "opening",
+    "garage_door": "garage_door",
+    "occupancy": "occupancy",
+    "smoke": "smoke",
+    "moisture": "moisture",
+}
 # (platform when it can be set, platform when it is only shown)
 _KIND_PLATFORMS = {
     DURATION: ("number", "sensor"),
@@ -737,7 +746,7 @@ class _Builder:
             if role == "relay":
                 changes |= {
                     "platform": "light" if shown_as == "light" else "switch",
-                    "device_class": None,
+                    "device_class": "outlet" if shown_as == "outlet" else None,
                 }
             elif role == "led":
                 changes |= {"platform": "switch", "device_class": None}

@@ -140,6 +140,28 @@ def test_an_input_that_is_no_button_any_more_loses_its_events():
     assert not config.modules[2].channels["in1"].events
 
 
+def test_a_relay_can_be_a_socket_and_an_input_a_smoke_detector():
+    from custom_components.epsnet.file_catalog import build_file_catalog
+
+    config = edit_config(
+        load_config(_text()),
+        [
+            _edit("sa2-012m-1", "re2", "as", "outlet"),
+            _edit("da2-22m-1", "in1", "as", "smoke"),
+            _edit("da2-22m-1", "in2", "as", "garage_door"),
+        ],
+    )
+    specs = {spec.key: spec for spec in build_file_catalog(config, _house()).entities}
+    assert (specs["sa2-012m-1_re2"].platform, specs["sa2-012m-1_re2"].device_class) == (
+        "switch", "outlet",
+    )
+    assert specs["sa2-012m-1_re3"].device_class is None
+    assert (specs["da2-22m-1_in1"].platform, specs["da2-22m-1_in1"].device_class) == (
+        "binary_sensor", "smoke",
+    )
+    assert specs["da2-22m-1_in2"].device_class == "garage_door"
+
+
 def test_what_cannot_be_is_refused():
     text = _text()
     with pytest.raises(EditError, match="cannot be empty"):
@@ -165,7 +187,7 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     by_key = {channel["key"]: channel for channel in relays["channels"]}
     lamp = by_key["re1"]
     # its variable has "lamp" in the name: a light by the rules
-    assert (lamp["as"], lamp["as_default"], lamp["as_choices"]) == (None, "light", ["switch", "light"])
+    assert (lamp["as"], lamp["as_default"], lamp["as_choices"]) == (None, "light", ["switch", "light", "outlet"])
     assert (lamp["label"], lamp["program_name"], lamp["entity_id"]) == (
         "Relé 1", "BalconyLamp", "light.lamp",
     )

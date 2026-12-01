@@ -27,13 +27,16 @@ MODEL_INFOS_BY_TYPE: dict[str, RuntimeModelInfo] = {
 # What an input or output can be shown as (``as:``), by the role its module
 # type gives it. The first one is what an absent key means, where there is one.
 AS_BY_ROLE = {
-    "relay": ("switch", "light"),
-    "input": ("button", "motion", "door", "window", "contact"),
+    "relay": ("switch", "light", "outlet"),
+    "input": (
+        "button", "motion", "door", "window", "contact",
+        "garage_door", "occupancy", "smoke", "moisture",
+    ),
     "button": ("button",),
 }
 AS_FOR_TIME = ("duration", "time_of_day")
 # what a rule's ``as:`` can be: it acts where it fits (a relay, an input, a TIME)
-AS_IN_RULES = ("switch", "light", "button", "motion", "door", "window", "contact") + AS_FOR_TIME
+AS_IN_RULES = AS_BY_ROLE["relay"] + AS_BY_ROLE["input"] + AS_FOR_TIME
 OUTPUT_ROLES = frozenset({"relay", "dimmer", "led"})
 CONTROLS = ("commands", "direct", "front_button", "never")
 COMMAND_ROLES = ("on", "off", "toggle", "level")

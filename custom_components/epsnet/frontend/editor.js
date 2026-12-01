@@ -25,6 +25,11 @@ const TEXTS = {
     as_door: "Door",
     as_window: "Window",
     as_contact: "Contact",
+    as_outlet: "Socket",
+    as_garage_door: "Garage door",
+    as_occupancy: "Occupancy",
+    as_smoke: "Smoke",
+    as_moisture: "Moisture",
     as_plain: "On/off sensor",
     more: "More settings",
     inverted: "Inverted: on when the contact is open",
@@ -85,6 +90,8 @@ const TEXTS = {
     fileChanged:
       "The config file changed in the meantime and was loaded again. Check your changes and save again.",
     cannotSave: "This cannot be saved",
+    emptyName: "{what}: the name cannot be empty",
+    emptyCounter: "{what}: {event} is counted by the PLC program, but no variable is picked",
     showEntity: "Show the entity",
     back: "Back to the modules",
     menu: "Menu",
@@ -108,6 +115,11 @@ const TEXTS = {
     as_door: "Dveře",
     as_window: "Okno",
     as_contact: "Kontakt",
+    as_outlet: "Zásuvka",
+    as_garage_door: "Garážová vrata",
+    as_occupancy: "Přítomnost",
+    as_smoke: "Kouř",
+    as_moisture: "Vlhkost",
     as_plain: "Binární senzor",
     more: "Další nastavení",
     inverted: "Invertovat: sepnuto při rozpojeném kontaktu",
@@ -168,6 +180,8 @@ const TEXTS = {
     fileChanged:
       "Konfigurační soubor se mezitím změnil a načetl se znovu. Zkontrolujte své změny a uložte je znovu.",
     cannotSave: "Tohle nejde uložit",
+    emptyName: "{what}: jméno nesmí být prázdné",
+    emptyCounter: "{what}: {event} počítá program PLC, ale není vybraná proměnná",
     showEntity: "Zobrazit entitu",
     back: "Zpět na moduly",
     menu: "Nabídka",
@@ -191,6 +205,11 @@ const TEXTS = {
     as_door: "Dvere",
     as_window: "Okno",
     as_contact: "Kontakt",
+    as_outlet: "Zásuvka",
+    as_garage_door: "Garážová brána",
+    as_occupancy: "Prítomnosť",
+    as_smoke: "Dym",
+    as_moisture: "Vlhkosť",
     as_plain: "Binárny senzor",
     more: "Ďalšie nastavenia",
     inverted: "Invertovať: zopnuté pri rozpojenom kontakte",
@@ -251,6 +270,8 @@ const TEXTS = {
     fileChanged:
       "Konfiguračný súbor sa medzitým zmenil a načítal sa znova. Skontrolujte svoje zmeny a uložte ich znova.",
     cannotSave: "Toto sa nedá uložiť",
+    emptyName: "{what}: meno nesmie byť prázdne",
+    emptyCounter: "{what}: {event} počíta program PLC, ale nie je vybraná premenná",
     showEntity: "Zobraziť entitu",
     back: "Späť na moduly",
     menu: "Ponuka",
@@ -413,7 +434,9 @@ section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
 .details.changed { border-left-color: var(--primary-color); }
 .details h3 { margin: 12px 0 6px; font-size: 12px; font-weight: 500; color: var(--secondary-text-color); text-transform: none; }
 .details .pair { display: grid; grid-template-columns: 110px 1fr; gap: 6px 8px; align-items: center; margin-bottom: 6px; }
-.details .triple { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+.details .triple { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+.details .triple select + span { display: none; }
+.details .triple input { grid-column: 2; }
 .details .note { color: var(--secondary-text-color); font-size: 12px; margin-top: 4px; }
 .check { display: flex; gap: 8px; align-items: center; cursor: pointer; margin-top: 12px; }
 .check input { width: 18px; height: 18px; accent-color: var(--primary-color); margin: 0; flex: none; }
@@ -1083,7 +1106,35 @@ class EpsnetEditorPanel extends HTMLElement {
     }
   }
 
+  // what the page can tell is wrong without asking: said in the user's language
+  _ownProblems() {
+    const problems = [];
+    for (const { module, key, field, value } of this._editList()) {
+      const of = this._module(module);
+      const channel = key === null ? null : this._channel(module, key);
+      const what = channel ? `${of?.name || module} / ${channel.label}` : of?.name || module;
+      if (field === "name" && !String(value ?? "").trim()) {
+        problems.push({ line: 0, message: this._t("emptyName", { what }) });
+      } else if (field === "events") {
+        for (const [event, how] of Object.entries(value || {})) {
+          if (how && how !== "scan" && !how.counter) {
+            problems.push({
+              line: 0,
+              message: this._t("emptyCounter", { what, event: this._t("event_" + event) }),
+            });
+          }
+        }
+      }
+    }
+    return problems;
+  }
+
   async _save() {
+    const own = this._ownProblems();
+    if (own.length) {
+      this._showProblems(own);
+      return;
+    }
     const request = { entry_id: this._entryId, version: this._data.version, edits: this._editList() };
     this._busy = true;
     this._renderHeader();

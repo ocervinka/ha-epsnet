@@ -252,7 +252,7 @@ the name the line has. The editor shows these lines greyed.
 | `name` | the entity's name. Home Assistant shows the module's name in front of it |
 | `program_name` | the variable the program has at this input or output; written by the integration, changes nothing by itself |
 | `enabled` | `false`: the entity is disabled; `true`: enabled. Without the key the module type decides (status flags and a room controller's external temperature start disabled) |
-| `as` | what it is. A relay: `switch` or `light`. An input: `button`, `motion`, `door`, `window`, `contact`. Without the key the rules decide (below), else a relay is a switch and an input a plain on/off sensor |
+| `as` | what it is. A relay: `switch`, `light` or `outlet` (a socket). An input: `button`, `motion`, `door`, `window`, `contact`, `garage_door`, `occupancy`, `smoke`, `moisture`. Without the key the rules decide (below), else a relay is a switch and an input a plain on/off sensor |
 | `inverted` | `true` for an input that is on when its contact is open |
 | `control` | how an output is switched, see "Controlling outputs" |
 | `commands` | the command variables of an output: `on`, `off`, `toggle`, `level` |
@@ -413,7 +413,7 @@ it.
 
 | Property | Meaning |
 | --- | --- |
-| `as` | `light` / `switch`, `motion` / `door` / `window` / `contact` / `button`: what the relay or the input with this variable is (its own `as:` comes first). `duration` / `time_of_day` for a `TIME` |
+| `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: what the relay or the input with this variable is (its own `as:` comes first). `duration` / `time_of_day` for a `TIME` |
 | `access: never_write` | the entity only shows the value |
 | `unit` | the unit shown |
 | `scale` | the value in the PLC times this is the value shown (`0.1` for tenths of a degree) |

@@ -238,7 +238,7 @@ z řádku. Editor tyto řádky zobrazuje šedě.
 | `name` | název entity. Home Assistant před něj dává název modulu |
 | `program_name` | proměnná, kterou má program na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
 | `enabled` | `false`: entita je zakázaná; `true`: povolená. Bez klíče rozhoduje typ modulu (stavové příznaky a externí teplota pokojového ovladače jsou zpočátku zakázané) |
-| `as` | co to je. Relé: `switch` (spínač) nebo `light` (světlo). Vstup: `button` (tlačítko), `motion` (pohyb), `door` (dveře), `window` (okno), `contact` (kontakt). Bez klíče rozhodují pravidla (níže), jinak je relé spínač a vstup obyčejný binární senzor |
+| `as` | co to je. Relé: `switch` (spínač), `light` (světlo) nebo `outlet` (zásuvka). Vstup: `button` (tlačítko), `motion` (pohyb), `door` (dveře), `window` (okno), `contact` (kontakt), `garage_door` (garážová vrata), `occupancy` (přítomnost), `smoke` (kouř), `moisture` (vlhkost). Bez klíče rozhodují pravidla (níže), jinak je relé spínač a vstup obyčejný binární senzor |
 | `inverted` | `true` u vstupu, který je sepnutý při rozpojeném kontaktu |
 | `control` | jak se výstup ovládá, viz „Ovládání výstupů“ |
 | `commands` | povelové proměnné výstupu: `on`, `off`, `toggle`, `level` |
@@ -398,7 +398,7 @@ z posledního pravidla, které ji nastavuje.
 
 | Vlastnost | Význam |
 | --- | --- |
-| `as` | `light` / `switch`, `motion` / `door` / `window` / `contact` / `button`: co je relé nebo vstup s touto proměnnou (jejich vlastní `as:` má přednost). `duration` / `time_of_day` u proměnné `TIME` |
+| `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: co je relé nebo vstup s touto proměnnou (jejich vlastní `as:` má přednost). `duration` / `time_of_day` u proměnné `TIME` |
 | `access: never_write` | entita hodnotu jen zobrazuje |
 | `unit` | zobrazená jednotka |
 | `scale` | hodnota v PLC vynásobená tímto číslem je zobrazená hodnota (`0.1` pro desetiny stupně) |

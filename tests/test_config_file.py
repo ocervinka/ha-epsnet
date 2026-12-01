@@ -188,7 +188,7 @@ def test_every_problem_is_reported_with_its_line():
     lines = bad.split("\n")
     found = _problems(bad)
     by_text = {lines[line - 1].strip(): message for line, message in found}
-    assert "not possible here (possible: switch, light)" in by_text["as: lamp"]
+    assert "not possible here (possible: switch, light, outlet)" in by_text["as: lamp"]
     assert "four characters printed on the module" in by_text["cib_address: 1A"]
     assert "`no_such_variable` is not in this file's variable lists" in by_text["on: no_such_variable"]
     assert "a double press cannot be scanned" in by_text["double: scan"]
@@ -538,7 +538,7 @@ async def test_a_file_with_errors_changes_nothing_and_says_where(hass: HomeAssis
         errors = result["description_placeholders"]["errors"]
         text = (await _config_text(hass, entry)).split("\n")
         line = text.index("        as: lamp") + 1
-        assert f"- line {line}: `as: lamp` is not possible here (possible: switch, light)" in errors
+        assert f"- line {line}: `as: lamp` is not possible here (possible: switch, light, outlet)" in errors
         assert f"- line {line + 1}: a SA2-012M has no `re99`" in errors
         assert hass.states.get("switch.sa2_012m_2b3c_relay_1") is not None
 
