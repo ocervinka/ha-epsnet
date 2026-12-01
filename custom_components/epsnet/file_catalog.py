@@ -492,14 +492,17 @@ def import_map(
 _LANGUAGES = ("en", "cs", "sk")
 
 
-def names_from_program(config: ConfigFile) -> ConfigFile:
+def names_from_program(config: ConfigFile, only: str | None = None) -> ConfigFile:
     """Every module, input and output called as the PLC program calls it,
     without the ``strip`` prefixes (an output's variable is ``state_<name>``).
-    One the program has no name for keeps its name."""
+    One the program has no name for keeps its name. ``only``: the id of the
+    one module to name."""
     return replace(
         config,
         modules=tuple(
-            replace(
+            module
+            if only not in (None, module.id)
+            else replace(
                 module,
                 name=module.program_name or module.name,
                 channels={
@@ -517,11 +520,17 @@ def names_from_program(config: ConfigFile) -> ConfigFile:
     )
 
 
-def names_generic(config: ConfigFile, language: str | None) -> ConfigFile:
+def names_generic(
+    config: ConfigFile, language: str | None, only: str | None = None
+) -> ConfigFile:
     """Every module called by its model and address, every input and output
-    by what it is ("Relay 1"), in ``language``."""
+    by what it is ("Relay 1"), in ``language``. ``only``: the id of the one
+    module to name."""
     modules = []
     for module in config.modules:
+        if only not in (None, module.id):
+            modules.append(module)
+            continue
         known = channels_by_key(module.info)
         modules.append(
             replace(

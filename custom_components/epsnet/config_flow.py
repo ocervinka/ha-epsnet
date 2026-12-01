@@ -979,6 +979,8 @@ class ReimportSteps(ProgressSteps):
                 await self._reimport_client.async_close()
 
 
+# the choice "every module" where one module can be picked
+_ALL_MODULES = "all"
 # problems of a config file shown in the dialog at once
 _SHOWN_PROBLEMS = 30
 
@@ -1186,6 +1188,38 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
     ) -> FlowResult:
         return await self._async_name("names_generic", user_input)
 
+    async def async_step_names_scope(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Which modules to name: all of them, or one."""
+        from .config_file import ConfigFileError, load_config
+        from .config_store import async_read_file
+
+        if user_input is not None:
+            self._names_module = user_input["module"]
+            return await self._async_name(self._names_action, None)
+        read = await async_read_file(self.hass, self.config_entry)
+        try:
+            modules = load_config(read[0]).modules if read else ()
+        except ConfigFileError:
+            return await self.async_step_apply_file()
+        # The label of the first one comes from the translations (selector.module).
+        options = [SelectOptionDict(value=_ALL_MODULES, label=_ALL_MODULES)] + [
+            SelectOptionDict(value=module.id, label=module.name) for module in modules
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required("module", default=_ALL_MODULES): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options,
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key="module",
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="names_scope", data_schema=schema)
+
     async def _async_name(self, action: str, user_input: dict[str, Any] | None) -> FlowResult:
         """One of the two naming actions: what it renames, then doing it."""
         from .config_apply import async_rename
@@ -1202,10 +1236,15 @@ class EpsnetOptionsFlow(ReimportSteps, config_entries.OptionsFlow):
             config = load_config(read[0])
         except ConfigFileError:
             return await self.async_step_apply_file()
+        only = getattr(self, "_names_module", None)
+        if only is None:
+            self._names_action = action
+            return await self.async_step_names_scope()
+        only = None if only == _ALL_MODULES else only
         new = (
-            names_from_program(config)
+            names_from_program(config, only)
             if action == "names_from_program"
-            else names_generic(config, self.hass.config.language)
+            else names_generic(config, self.hass.config.language, only)
         )
         changes = name_changes(config, new)
         if not changes:

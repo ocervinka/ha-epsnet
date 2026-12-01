@@ -939,7 +939,7 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
 async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
     from homeassistant.helpers import entity_registry as er
 
-    async def _name(action: str, confirm: dict | None = None) -> dict:
+    async def _name(action: str, confirm: dict | None = None, module: str = "all") -> dict:
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["menu_options"][:2] == ["apply_file", "names"]
         result = await hass.config_entries.options.async_configure(
@@ -949,6 +949,10 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": action}
         )
+        if result.get("step_id") == "names_scope":
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"module": module}
+            )
         if confirm is not None:
             result = await hass.config_entries.options.async_configure(result["flow_id"], confirm)
             await hass.async_block_till_done()
@@ -985,6 +989,17 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         assert registry.async_get("light.hall_hall_light_stairs").original_name == "Relay 1"
         assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in await _config_text(hass, entry)
         assert (await _name("names_generic"))["step_id"] == "names_nothing"
+
+        # one module alone: the dimmer and its inputs and outputs
+        result = await _name("names_from_program", module="da2-22m-1")
+        assert result["description_placeholders"]["count"] == "4"
+        assert "SA2-012M" not in result["description_placeholders"]["changes"]
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"rename_entity_ids": False}
+        )
+        await hass.async_block_till_done()
+        text = await _config_text(hass, entry)
+        assert "    name: DIM\n" in text and "    name: SA2-012M 2B3C\n" in text
 
         # with edits waiting in the file the user applies them first
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
