@@ -15,6 +15,7 @@ import re
 from .catalog import PROGRAM_VARIABLE_KEY_PREFIX, PROGRAM_VARIABLES_DEVICE_KEY
 from .config_file import (
     DEFAULT_PATTERNS,
+    DEFAULT_RULES,
     DEFAULT_STRIP,
     ChannelConfig,
     OUTPUT_ROLES,
@@ -269,10 +270,14 @@ def first_config(
     taken: set[str] = set()
     modules = [_new_module(placed, taken, language) for placed in place_modules(layout)]
     return import_map(
-        ConfigFile(modules=tuple(modules), strip=DEFAULT_STRIP, patterns=DEFAULT_PATTERNS),
+        ConfigFile(
+            modules=tuple(modules),
+            strip=DEFAULT_STRIP,
+            patterns=DEFAULT_PATTERNS,
+            rules=DEFAULT_RULES,
+        ),
         layout,
         entries,
-        first=True,
     )
 
 
@@ -371,13 +376,6 @@ def reconcile_modules(
 # -- the import of a variable map --------------------------------------------
 
 
-# a relay whose variable in the program has one of these in its name is
-# written into the file as a light (English, Czech and Slovak)
-_LIGHT_WORDS = ("light", "svetl", "světl", "lamp")
-# and an input with one of these as a motion sensor or a contact
-_INPUT_WORDS = (("pir", "motion"), ("motion", "motion"), ("pohyb", "motion"), ("magnet", "contact"))
-
-
 def _strip(name: str, prefixes: tuple[str, ...]) -> str:
     for prefix in prefixes:
         if name.startswith(prefix) and len(name) > len(prefix):
@@ -413,8 +411,6 @@ def import_map(
     config: ConfigFile,
     layout: ProgramIoLayout | None,
     entries: tuple[PubEntry, ...],
-    *,
-    first: bool = False,
 ) -> ConfigFile:
     """``config`` after the variable names were loaded (again).
 
@@ -426,10 +422,9 @@ def import_map(
       its own name in the map (after the ``strip`` prefixes), exactly;
     - an output that has command variables and no ``control:`` gets
       ``control: commands``. Without the key an output is written directly;
-    - in the first file only (``first``): a relay whose variable is called a
-      light is written as one, an input called a motion sensor or a magnetic
-      contact as that. Later an ``as:`` is the user's alone, so an
-      entity never changes its kind because names were loaded.
+
+    What a relay or an input is shown as follows the file's rules, by the
+    program name written here.
 
     Never changed: a name, command variables an output already has, a
     ``control:`` that is there.
@@ -478,22 +473,8 @@ def import_map(
                         )
                 if control is None and commands:
                     control = "commands"
-            shown_as = channel.shown_as
-            if first and stem is not None:
-                lowered = stem.lower()
-                if roles.get(key) == "relay":
-                    if any(word in lowered for word in _LIGHT_WORDS):
-                        shown_as = "light"
-                elif roles.get(key) == "input":
-                    shown_as = next(
-                        (kind for word, kind in _INPUT_WORDS if word in lowered), None
-                    )
             channels[key] = replace(
-                channel,
-                program_name=program_name,
-                commands=commands,
-                control=control,
-                shown_as=shown_as,
+                channel, program_name=program_name, commands=commands, control=control
             )
         modules.append(
             replace(module, program_name=_shared_prefix(stems), channels=channels)
@@ -726,9 +707,10 @@ class _Builder:
             from_program=True,
         )
         changes: dict[str, object] = {}
+        shown_as = self.config.shown_as(channel, role)
         if role == "input":
             changes = {
-                "device_class": _INPUT_CLASSES.get(channel.shown_as or ""),
+                "device_class": _INPUT_CLASSES.get(shown_as or ""),
                 "inverted": channel.inverted,
             }
         elif role == "button":
@@ -741,7 +723,7 @@ class _Builder:
             changes = self._output(module, channel, placed, front_button)
             if role == "relay":
                 changes |= {
-                    "platform": "light" if channel.shown_as == "light" else "switch",
+                    "platform": "light" if shown_as == "light" else "switch",
                     "device_class": None,
                 }
             elif role == "led":

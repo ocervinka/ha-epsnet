@@ -13,7 +13,7 @@ import logging
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .config_file import ConfigFile, load_config
+from .config_file import DEFAULT_RULES, ConfigFile, load_config
 from .config_edit import update_text
 from .config_store import async_read_file, async_save_applied, async_write_file
 from .const import DOMAIN
@@ -90,7 +90,11 @@ def enabled_in(config: ConfigFile) -> dict[str, bool]:
 def _unused_rules(config: ConfigFile) -> int:
     names = [variable.name for variable in config.variables]
     return sum(
-        1 for rule in config.rules if not any(rule.matches(name) is not None for name in names)
+        1
+        for rule in config.rules
+        # the rules every file starts with are no typing mistake
+        if rule not in DEFAULT_RULES
+        and not any(rule.matches(name) is not None for name in names)
     )
 
 

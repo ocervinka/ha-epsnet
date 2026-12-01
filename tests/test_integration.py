@@ -1049,8 +1049,13 @@ async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp
         after = _registered()
         # the file adds only the program's own variable, as an entity of its own
         assert after.keys() - before.keys() == {f"{entry.entry_id}_var:HeatingSetpoint"}
-        assert {uid: after[uid][0] for uid in before} == {
-            uid: ids[0] for uid, ids in before.items()
+        # the relay the program calls a lamp is a light now, by the rules of the
+        # file; every other entity is the one it was
+        lamp = f"{entry.entry_id}_sa2-012m-1_re1"
+        assert (before[lamp][0], after[lamp][0]) == (
+            "switch.sa2_012m_2b3c_relay_1", "light.sa2_012m_2b3c_relay_1")
+        assert {uid: after[uid][0] for uid in before if uid != lamp} == {
+            uid: ids[0] for uid, ids in before.items() if uid != lamp
         }
         # names are the user's: loading the program's names changes none
         assert after[up1][1] == "Button 1 up"
@@ -1216,7 +1221,7 @@ async def test_time_date_and_text_variables_are_shown_and_set(
         assert hass.states.get("number.cpu_stairsdelay") is None  # all start disabled
 
         result = await _change_config(
-            hass, entry, "  rules: []\n",
+            hass, entry, "  rules:\n",
             "  rules:\n    - match: WakeUp\n      as: time_of_day\n"
             "    - match: \"pump*\"\n      as: time_of_day\n",
         )

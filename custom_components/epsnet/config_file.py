@@ -32,6 +32,8 @@ AS_BY_ROLE = {
     "button": ("button",),
 }
 AS_FOR_TIME = ("duration", "time_of_day")
+# what a rule's ``as:`` can be: it acts where it fits (a relay, an input, a TIME)
+AS_IN_RULES = ("switch", "light", "button", "motion", "door", "window", "contact") + AS_FOR_TIME
 OUTPUT_ROLES = frozenset({"relay", "dimmer", "led"})
 CONTROLS = ("commands", "direct", "front_button", "never")
 COMMAND_ROLES = ("on", "off", "toggle", "level")
@@ -169,6 +171,16 @@ class ConfigFile:
     def variables(self) -> tuple[VariableConfig, ...]:
         return self.own + self.inputs_outputs + self.attached + self.free
 
+    def shown_as(self, channel: ChannelConfig, role: str) -> str | None:
+        """What an input or output is shown as: its own ``as:``, else the
+        ``as:`` a rule gives the variable at its address, where that fits it."""
+        if channel.shown_as is not None:
+            return channel.shown_as
+        if channel.program_name is None:
+            return None
+        wanted = self.rule_properties(channel.program_name).get("as")
+        return wanted if wanted in AS_BY_ROLE.get(role, ()) else None
+
     def rule_properties(self, name: str) -> dict[str, object]:
         """What the rules set for one variable: each property from the last rule."""
         properties: dict[str, object] = {}
@@ -177,6 +189,18 @@ class ConfigFile:
                 properties.update(rule.properties)
         return properties
 
+
+# The rules a new file starts with: what a relay or an input is, told by the
+# name its variable has in the PLC program (English, Czech and Slovak words).
+DEFAULT_RULES = tuple(
+    Rule(f"*{word}*", {"as": shown_as})
+    for shown_as, words in (
+        ("light", ("light", "lamp", "svetl", "světl")),
+        ("motion", ("pir", "motion", "pohyb")),
+        ("contact", ("magnet",)),
+    )
+    for word in words
+)
 
 # The patterns a new file starts with: command variables named after the
 # output's own variable, without its "state_" prefix.
@@ -556,7 +580,7 @@ def _read_rules(reader: _Reader, items: _Seq) -> tuple[Rule, ...]:
         reader.keys(item, ("match",) + RULE_KEYS)
         match = reader.text(item, "match", required=True)
         found: dict[str, object] = {
-            "as": reader.choice(item, "as", AS_FOR_TIME),
+            "as": reader.choice(item, "as", AS_IN_RULES),
             "access": reader.choice(item, "access", ("never_write",)),
             "unit": reader.text(item, "unit"),
             "scale": _number(reader, item, "scale"),

@@ -7,6 +7,7 @@ switch, a 12-relay module and a dimmer).
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -684,7 +685,8 @@ async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
         assert "        name: Lamp  # not applied yet\n" in text
         assert "      used_by: sa2-012m-1/re1\n" in text
         # the variables are in use; the edit still waits for the user
-        assert hass.states.get("switch.sa2_012m_2b3c_relay_1").name == "SA2-012M 2B3C Relay 1"
+        # (the relay the program calls a lamp is a light now, by the file's rules)
+        assert hass.states.get("light.sa2_012m_2b3c_relay_1").name == "SA2-012M 2B3C Relay 1"
         from homeassistant.helpers import entity_registry as er
 
         assert er.async_get(hass).async_get("number.cpu_heatingsetpoint") is not None
@@ -720,7 +722,10 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     relays = config.modules[1]
     stairs = relays.channels["re1"]
     assert stairs.program_name == "state_HALL_light_stairs"
-    assert (stairs.shown_as, stairs.control) == ("light", "commands")
+    # what it is shown as is left to the rules: the program calls it a light
+    assert (stairs.shown_as, stairs.control) == (None, "commands")
+    assert config.shown_as(stairs, "relay") == "light"
+    assert config.rules[0].match == "*light*"
     assert stairs.commands == {
         "on": "HALL_light_stairs_ON",
         "off": "HALL_light_stairs_OFF",
@@ -737,7 +742,10 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     assert relays.program_name == "HALL"
     # inputs the program calls a motion sensor and a magnetic contact
     inputs = config.modules[2].channels
-    assert (inputs["in1"].shown_as, inputs["in2"].shown_as) == ("motion", "contact")
+    assert (config.shown_as(inputs["in1"], "input"), config.shown_as(inputs["in2"], "input")) == (
+        "motion", "contact")
+    # a rule's `as:` acts only where it fits: "light" makes no input a light
+    assert config.shown_as(replace(inputs["in1"], program_name="DIM_light_x"), "input") is None
     # a dimmer output also takes its level: the variable of its own name
     table = config.modules[2].channels["out1"]
     assert table.commands == {
@@ -760,7 +768,7 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     assert "var:HALL_light_stairs_ON" not in specs and "var:HALL_light_stairs" in specs
 
 
-def test_names_loaded_later_change_no_name_kind_or_assignment_made_by_hand():
+def test_names_loaded_later_change_no_name_or_assignment_made_by_hand():
     from custom_components.epsnet.config_edit import update_text
     from custom_components.epsnet.file_catalog import import_map
 
@@ -889,7 +897,7 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
             .replace("      re2:\n        name: Relay 2\n", "      re2:\n        name: Pump\n")
             .replace("      re3:\n        name: Relay 3\n",
                      "      re3:\n        name: Relay 3\n        as: light\n")
-            .replace("  rules: []\n", "  rules:\n    - match: \"NoSuch*\"\n      unit: h\n")
+            .replace("  rules:\n", "  rules:\n    - match: \"NoSuch*\"\n      unit: h\n")
         )
         await hass.async_add_executor_job(path.write_text, changed, "utf-8")
         result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -1087,9 +1095,10 @@ async def test_names_loaded_again_are_used_only_after_a_confirmation(
         assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "reimport_done")
         assert result["description_placeholders"]["variables"] == "18"
         assert result["description_placeholders"]["added"] == "4"
-        # the two relays and the dimmer output that get command variables
-        assert result["description_placeholders"]["changed"] == "3"
-        assert result["description_placeholders"]["replaced"] == "0"
+        # a relay and the dimmer output get command variables, two inputs are
+        # called a motion sensor and a contact; a relay called a light becomes one
+        assert result["description_placeholders"]["changed"] == "4"
+        assert result["description_placeholders"]["replaced"] == "1"
         # nothing has changed yet
         assert await _config_text(hass, entry) == before
         assert not entry.data["map"]["entries"]
@@ -1098,8 +1107,8 @@ async def test_names_loaded_again_are_used_only_after_a_confirmation(
         assert result["type"] == FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()
         assert "          on: HALL_light_stairs_ON\n" in await _config_text(hass, entry)
-        # a relay stays the switch it was: names loaded later change no kind
-        assert registry.async_get("switch.sa2_012m_2b3c_relay_1") is not None
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_1") is None
+        assert registry.async_get("light.sa2_012m_2b3c_relay_1") is not None
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -1147,7 +1156,7 @@ RULES = """\
 
 def _ruled_config():
     text = dump_config(first_config(_house().program_layout, parse_pub_text(RULED), "en"))
-    return load_config(text.replace("  rules: []\n", RULES))
+    return load_config(text.replace("  rules:\n", RULES))
 
 
 def test_rules_are_read_checked_and_written_back():
@@ -1233,7 +1242,7 @@ async def test_ruled_variables_in_home_assistant(hass: HomeAssistant) -> None:
         set_value=AsyncMock(side_effect=_set_value),
     ):
         entry = await _set_up(hass)
-        await _change_config(hass, entry, "  rules: []\n", RULES)
+        await _change_config(hass, entry, "  rules:\n", RULES)
         await _enable(
             hass, entry, "number.cpu_roomtemp", "sensor.cpu_outsidetemp",
             "select.heating_heatingmode", "sensor.cpu_pumpstate", "time.cpu_schedule_end",
