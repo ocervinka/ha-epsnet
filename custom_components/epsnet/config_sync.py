@@ -6,12 +6,10 @@ made in Home Assistant is written into the file at once.
 
 - An entity enabled or disabled in Home Assistant: ``enabled:`` of its input,
   output or variable.
-- A name typed in the entity's dialog: ``name:``. It also stays in Home
-  Assistant, which shows a name typed there as it is, without the module's
-  name before it. When the file's name changes later, applying the file puts
-  the new name there too.
-- A name typed for a module's device: the module's ``name:``. The integration
-  takes it as its own name for the device and clears Home Assistant's override.
+- A name typed in the entity's dialog: ``name:``. The integration takes it as
+  its own name for the entity and clears Home Assistant's override, so there
+  is one name, the file's.
+- A name typed for a module's device: the module's ``name:``, the same way.
 
 What was changed while the integration was not running is found at its next
 start: the registry is compared with the config that is applied.
@@ -54,7 +52,7 @@ def _entity_changes(
     if target is None:
         return []
     changes = []
-    if name and item.name and item.name.strip() and item.name.strip() != _name_in(config, target):
+    if name and item.name and item.name.strip():
         changes.append(Change(*target, "name", item.name.strip()))
     if (
         enabled
@@ -64,17 +62,6 @@ def _entity_changes(
     ):
         changes.append(Change(*target, "enabled", item.disabled_by is None))
     return changes
-
-
-def _name_in(config: ConfigFile, target: tuple[str | None, str]) -> str | None:
-    """The name the config has for an input, an output or a variable."""
-    module_id, key = target
-    if module_id is None:
-        return next((v.entity_name for v in config.variables if v.name == key), None)
-    for module in config.modules:
-        if module.id == module_id:
-            return module.channels[key].name
-    return None
 
 
 def _module_of(config: ConfigFile, entry_id: str, device: dr.DeviceEntry) -> str | None:
@@ -90,8 +77,8 @@ def _module_of(config: ConfigFile, entry_id: str, device: dr.DeviceEntry) -> str
 def async_catch_up(hass, entry, config: ConfigFile, catalog: EntityCatalog) -> list[Change]:
     """What was changed in Home Assistant while the integration was not running.
 
-    A name typed for an entity stays there as well; a device's is taken (its
-    override is cleared). The caller writes the changes into the config.
+    Names typed there are taken (their overrides are cleared); the caller
+    writes the changes into the config.
     """
     registry = er.async_get(hass)
     prefix = f"{entry.entry_id}_"
@@ -101,9 +88,13 @@ def async_catch_up(hass, entry, config: ConfigFile, catalog: EntityCatalog) -> l
         if not item.unique_id.startswith(prefix):
             continue
         key = item.unique_id.removeprefix(prefix)
-        changes.extend(
-            _entity_changes(config, enabled_now.get(key), item, key, name=True, enabled=True)
-        )
+        found = _entity_changes(config, enabled_now.get(key), item, key, name=True, enabled=True)
+        for change in found:
+            if change.field == "name":
+                registry.async_update_entity(
+                    item.entity_id, name=None, original_name=change.value
+                )
+        changes.extend(found)
     devices = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
         module = _module_of(config, entry.entry_id, device)
@@ -173,6 +164,12 @@ class ConfigSync:
         if not changes:
             return
         self._take(changes)
+        for change in changes:
+            if change.field == "name":
+                # the name is the integration's own now: one name, the file's
+                registry.async_update_entity(
+                    item.entity_id, name=None, original_name=change.value
+                )
 
     @callback
     def _device_changed(self, event) -> None:

@@ -286,13 +286,9 @@ For names and for `enabled` the last change wins, wherever you made it:
 
 - An entity you enable or disable in Home Assistant gets `enabled: true` or `enabled: false` in
   the file, at once.
-- A name you type in the entity's dialog is written to its `name:`. It also stays in the
-  dialog, and Home Assistant shows a name typed there exactly as typed: "Pump". Every other
-  name is shown after its module's name: "SA2-012M 2B3C Relay 2". When you later change that
-  name in the file or in the editor, applying puts the new name into the dialog too. Empty the
-  dialog's name field to get the module's name back in front.
-- A module's name typed in the device's dialog is written to the module's `name:` and becomes
-  the integration's own name for the device.
+- A name you type in the entity's dialog is written to its `name:`. It becomes the integration's
+  own name for the entity, so the dialog's name field is empty again and shows the name as the
+  default. The same holds for a module's name typed in the device's dialog.
 - What you changed while the integration was not running is written at its next start.
 - Other edits waiting in the file stay as they are, comments too, and stay unapplied.
 - While the file cannot be read (a half-finished edit), the change waits and is written once the

@@ -150,10 +150,10 @@ async def test_a_name_typed_in_home_assistant_becomes_the_name_in_the_file(
         text = await _config_text(hass, entry)
         assert "      re2:\n        name: Pump\n" in text
         assert "      up1:\n        name: Hall\n" in text
-        # it stays in Home Assistant too, which shows a typed name as it is
+        # one name, the integration's: Home Assistant's override is cleared
         relay = registry.async_get(RELAY_2)
-        assert (relay.name, relay.original_name) == ("Pump", "Pump")
-        assert hass.states.get(RELAY_2).name == "Pump"
+        assert (relay.name, relay.original_name) == (None, "Pump")
+        assert hass.states.get(RELAY_2).name == "SA2-012M 2B3C Pump"
         # what is named after the button follows
         assert registry.async_get(UP_1_PRESS).original_name == "Hall press"
         assert await _nothing_to_apply(hass, entry)
@@ -161,38 +161,8 @@ async def test_a_name_typed_in_home_assistant_becomes_the_name_in_the_file(
         # it holds over a restart of the integration
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
-        assert hass.states.get(RELAY_2).name == "Pump"
-        assert registry.async_get(RELAY_2).name == "Pump"
-        assert "      re2:\n        name: Pump\n" in await _config_text(hass, entry)
-        assert await _nothing_to_apply(hass, entry)
-
-        # the file's name changes later: applying it puts the new name there as well
-        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
-        text = await _config_text(hass, entry)
-        await hass.async_add_executor_job(
-            path.write_text,
-            text.replace("      re2:\n        name: Pump\n", "      re2:\n        name: Well pump\n"),
-            "utf-8",
-        )
-        result = await hass.config_entries.options.async_init(entry.entry_id)
-        result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {"next_step_id": "apply_file"}
-        )
-        await hass.config_entries.options.async_configure(
-            result["flow_id"], {"rename_entity_ids": False}
-        )
-        await hass.async_block_till_done()
-        relay = registry.async_get(RELAY_2)
-        assert (relay.name, relay.original_name) == ("Well pump", "Well pump")
-        assert hass.states.get(RELAY_2).name == "Well pump"
-        assert "      re2:\n        name: Well pump\n" in await _config_text(hass, entry)
-        assert await _nothing_to_apply(hass, entry)
-
-        # the typed name taken away again: the file's name, after the module's
-        registry.async_update_entity(RELAY_2, name=None)
-        await hass.async_block_till_done()
-        assert hass.states.get(RELAY_2).name == "SA2-012M 2B3C Well pump"
-        assert "      re2:\n        name: Well pump\n" in await _config_text(hass, entry)
+        assert hass.states.get(RELAY_2).name == "SA2-012M 2B3C Pump"
+        assert registry.async_get(RELAY_2).name is None
 
         # a name typed for the entity that writes a press stays in Home Assistant
         registry.async_update_entity(UP_1_PRESS, name="Ring")
@@ -265,7 +235,7 @@ async def test_a_file_that_cannot_be_read_gets_the_change_once_it_reads_again(
         registry.async_update_entity(RELAY_2, name="Pump")
         await hass.async_block_till_done()
         # Home Assistant shows the name; the half-edited file is left alone
-        assert hass.states.get(RELAY_2).name == "Pump"
+        assert hass.states.get(RELAY_2).name == "SA2-012M 2B3C Pump"
         assert await _config_text(hass, entry) == broken
 
         # corrected, with an edit of the user's own: the next apply brings the name
@@ -286,7 +256,7 @@ async def test_a_file_that_cannot_be_read_gets_the_change_once_it_reads_again(
             result["flow_id"], {"rename_entity_ids": False}
         )
         await hass.async_block_till_done()
-        assert hass.states.get(RELAY_2).name == "Pump"
+        assert hass.states.get(RELAY_2).name == "SA2-012M 2B3C Pump"
         assert registry.async_get("switch.sa2_012m_2b3c_relay_3").original_name == "Fan"
         await hass.config_entries.async_unload(entry.entry_id)
 
@@ -318,8 +288,8 @@ async def test_changes_made_while_the_integration_was_not_running_are_caught_up(
         assert "    name: Garage relays\n" in text
         assert "      re2:\n        name: Pump\n" in text
         assert "      re3:\n        name: Relay 3\n        enabled: false\n" in text
-        assert registry.async_get(RELAY_2).name == "Pump"
-        assert hass.states.get(RELAY_2).name == "Pump"
+        assert registry.async_get(RELAY_2).name is None
+        assert hass.states.get(RELAY_2).name == "Garage relays Pump"
         device = devices.async_get(device_id)
         assert (device.name, device.name_by_user) == ("Garage relays", None)
         assert await _nothing_to_apply(hass, entry)
