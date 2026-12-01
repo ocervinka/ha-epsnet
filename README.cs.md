@@ -19,18 +19,21 @@ v upozornění v **Opravách**, takže víte, co chybí.
 ## Co umí
 
 - komunikuje přímo protokolem EPSNET přes UDP, PLCComS není potřeba
-- při nastavení projde PLC a zjistí, které moduly CIB jsou skutečně připojené; proměnné z mapy
-  přiřadí k modulům podle adresy (proměnná patří modulu, jehož vstupem nebo výstupem je), takže
-  názvy nemusí mít žádný předepsaný tvar
-- mapu publikovaných proměnných (soubor `.pub` k programu) načte přímo z PLC, nebo z nahraného souboru
-- bez mapy vytvoří entity pro všechny vstupy a výstupy podporovaných modulů CIB podle konfigurace
-  I/O uložené přímo v programu PLC
-- ovládání bez povelových proměnných: tlačítka nástěnných ovladačů lze stisknout z Home Assistantu
-  a relé, výstupy stmívačů a signalizační LED ovládat tlačítky přímo na modulech nebo zápisem
-  přímo do výstupu
-- entity pro světla, spínače, tlačítka, binární vstupy (tlačítka, PIR, magnetické kontakty) a teploty
+- při nastavení zjistí, které moduly CIB jsou připojené, a z konfigurace I/O uložené v programu
+  PLC načte všechny vstupy a výstupy podporovaných modulů
+- pro každé PLC vede jeden **konfigurační soubor** (YAML), který říká, jak se PLC v Home
+  Assistantu zobrazuje: názvy, co který vstup a výstup je, jak se který výstup ovládá a které
+  proměnné mají entity. Soubor upravíte a použijete; do té doby se nic nemění
+- mapu publikovaných proměnných (soubor `.pub` k programu) načte přímo z PLC, nebo z nahraného
+  souboru: z ní jsou názvy z programu a povelové proměnné, přes které se výstupy ovládají
+- ovládání bez povelových proměnných: relé, výstupy stmívačů a signalizační LED zápisem do výstupu
+  nebo tlačítkem přímo na modulu; tlačítka nástěnných ovladačů lze stisknout z Home Assistantu
+- krátký, dvojitý a dlouhý stisk tlačítka jako události pro automatizace
+- entity pro světla, spínače, tlačítka, události, binární senzory, senzory, čísla, výběry, časy
+  a data
 - ostatní zveřejněné proměnné programu (příznaky, žádané hodnoty, povely) jako entity, které si
-  povolíte podle potřeby
+  povolíte podle potřeby a upravíte pravidly (jednotka, měřítko, rozsah, texty pro hodnoty)
+- názvy a povolení entit změněné v Home Assistantu zapisuje zpět do konfiguračního souboru
 - binární vstupy čte zvlášť a častěji (např. každých 100 ms), aby zachytila i krátký stisk tlačítka
 - diagnostika a senzory s dobou čtení
 
@@ -38,7 +41,7 @@ Podporované moduly: `SA2-04M`, `SA2-012M`, `DA2-22M`, `WSB2-20`, `WSB2-40`, `IM
 `IM2-140M`, `C-IT-0200I`, `C-RC-0011R` (teplota, vlhkost, externí teplota, tlačítka) a `C-IR-0303M`
 (3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy). Poslední dva jsou
 doplněné podle popisu modulu a zatím nevyzkoušené na skutečné instalaci. Externí teplota
-ovladače C-RC-0011R je zpočátku zakázaná: povol ji tam, kde je připojené externí čidlo.
+ovladače C-RC-0011R je zpočátku zakázaná: povolte ji tam, kde je připojené externí čidlo.
 
 ## Instalace
 
@@ -72,17 +75,18 @@ Zkopírujte složku `custom_components/epsnet` do konfigurační složky Home As
    a obvykle se nemění (port PLC `61682`, místní port `61681`).
 2. **Počkejte.** Integrace se připojí, projde připojené moduly a načte názvy proměnných uložené
    v PLC. Typ PLC a počet modulů ukáže hned, jakmile je zjistí.
-3. **Hotovo.** Home Assistant vypíše moduly a nabídne jejich přiřazení do místností.
+3. **Hotovo.** Home Assistant vypíše moduly a nabídne jejich přiřazení do místností. Všechno se
+   jmenuje podle typu modulu a vstupu nebo výstupu („SA2-012M 2B3C Relé 1“). Pokud chcete názvy
+   z programu PLC, zvolte potom **Nastavit → Pojmenovat moduly, vstupy a výstupy**.
 
 Home Assistant může PLC najít i sám: objeví se pak na stránce integrací pod *Zjištěno*
 a po zvolení **Přidat** začne nastavení krokem 2.
 
 Na další věci se nastavení ptá jen tehdy, když je z PLC samo nezjistí:
 
-- **V PLC nejsou uložené názvy proměnných** (viz níže): nahrajte soubor `.pub` k programu, nebo
-  pokračujte bez něj. Home Assistant pak všechno pojmenuje podle typu modulu a adresy na sběrnici
-  a ovládá jen to, co program v PLC dovolí (viz „Ovládání bez povelových proměnných“ níže), dokud
-  soubor nedoplníte.
+- **V PLC nejsou uložené názvy proměnných** (viz „Mapa proměnných“ níže): nahrajte soubor `.pub`
+  k programu, nebo pokračujte bez něj. I bez názvů dostane každý vstup a výstup svou entitu;
+  do výstupů se pak zapisuje přímo a ostatní proměnné programu integrace nezná.
 - **PLC právě používá jiný program** (například programovací nástroj): zavřete ho a zkuste to
   znovu, nebo raději nahrajte soubor `.pub`.
 - **Nahraný soubor neodpovídá žádnému z modulů** (žádná jeho proměnná není vstupem ani výstupem
@@ -91,166 +95,365 @@ Na další věci se nastavení ptá jen tehdy, když je z PLC samo nezjistí:
 
 Názvy proměnných se uloží do konfigurace integrace a samy se znovu nenačítají, protože jejich
 čtení obsadí servisní spojení s PLC. Když PLC dostane nový program, objeví se upozornění
-v **Nastavení → Opravy**: dokud názvy nenačtete znovu, chybí světla a čidla, která jste přidali,
-a hodnoty i ovládání mohou být chybné, pokud nový program umístil proměnné v paměti PLC jinam.
-Upozornění nabídne načíst názvy znovu z PLC (nebo nahrát nový soubor `.pub`, pokud názvy pocházejí
-ze souboru nebo v PLC žádné nejsou), případně stávající názvy ponechat, když má nový program úplně
-stejné proměnné. Po načtení ukáže, kolik proměnných přibylo, ubylo a kolik se jich přesunulo.
+v **Nastavení → Opravy**: dokud názvy nenačtete znovu, mohou být hodnoty i ovládání chybné,
+pokud nový program umístil proměnné v paměti PLC jinam. Upozornění nabídne načíst názvy znovu
+z PLC (nebo nahrát nový soubor `.pub`, pokud názvy pocházejí ze souboru nebo v PLC žádné nejsou),
+případně stávající názvy ponechat, když má nový program úplně stejné proměnné. Než se nově
+načtené názvy použijí, ukáže, co změní (kolik entit přibude, ubude a kolik se jich nahradí),
+a počká na potvrzení.
 
-Totéž jde udělat kdykoli ručně: **Nastavit → Znovu načíst názvy proměnných z PLC**, nebo **Načíst
-názvy proměnných ze souboru .pub**, když v PLC názvy nejsou nebo jsou zastaralé (program nahraný
-z Mosaicu). Integrace i ID entit zůstanou. Pokud se názvy opravdu změnily, objeví se upozornění
-v Opravách. Soubor, který neodpovídá žádnému modulu PLC, integrace odmítne jako soubor z jiného
-projektu. Platí dvě výjimky. Soubor, který vznikl z dosavadního smazáním řádků, přijme vždy: tak
-si necháte jen proměnné, které chcete. A pokud žádnému modulu neodpovídají ani dosavadní názvy
-(takový soubor jste si při nastavení zvolili), nahradí je jakýkoli jiný soubor. V **Nastavit →
-Rychlost čtení** lze změnit
-pauzu po přečtení všech hodnot (výchozí 500 ms) a interval čtení tlačítek a čidel (u nových
-instalací 100 ms); formulář ukazuje i doby čtení změřené na vaší instalaci.
+**Nastavit** u integrace nabízí:
 
-### Mapa proměnných
+- *Použít konfigurační soubor* (další kapitola);
+- *Pojmenovat moduly, vstupy a výstupy* (viz „Názvy“ níže);
+- *Znovu načíst názvy proměnných z PLC*, nebo *Načíst názvy proměnných ze souboru .pub*, když
+  v PLC názvy nejsou nebo jsou zastaralé (program nahraný z Mosaicu). Soubor, který neodpovídá
+  žádnému modulu PLC, integrace odmítne jako soubor z jiného projektu. Platí dvě výjimky: soubor,
+  který vznikl z dosavadního smazáním řádků, přijme vždy, a pokud žádnému modulu neodpovídají ani
+  dosavadní názvy, nahradí je jakýkoli jiný soubor;
+- *Rychlost čtení*: pauza po přečtení všech hodnot (výchozí 500 ms) a interval čtení tlačítek
+  a čidel (u nových instalací 100 ms); formulář ukazuje i doby čtení změřené na vaší instalaci;
+- *Stáhnout diagnostiku*.
 
-Mapa je soubor `.pub` k programu: seznam publikovaných proměnných s jejich názvy a adresami v PLC.
-Entity podle ní dostanou vaše vlastní názvy a integrace přes její proměnné (`_ON` / `_OFF`
-v programu) ovládá výstupy.
+Adresu a porty změníte v nabídce integrace volbou pro změnu připojení (anglicky *Reconfigure*).
 
-**Názvy se přiřazují podle adresy.** Z programu PLC je vidět, kde v paměti PLC leží vstupy
-a výstupy každého modulu. Proměnná z mapy, která tam leží, tedy patří tomuto modulu a pojmenuje
-jeho vstup nebo výstup, ať se jmenuje jakkoli. Mají-li proměnné jednoho modulu společný začátek
-názvu (`SW_hall_UP1`, `SW_hall_TERM`…), pojmenuje tento začátek modul (*SW_hall*) a zbytek kanál
-(*UP1*). Nemají-li žádný, modul se dál jmenuje podle typu a adresy na sběrnici (*WSB2-40 1A2B*)
-a jeho entity nesou celé názvy proměnných. Jen když se konfiguraci I/O z programu nepodaří
-přečíst, seskupí integrace proměnné podle názvů a skupiny přiřadí modulům podle pořadí; k tomu
-jsou potřeba názvy v podobě, jakou vytváří FoxTool.
+## Konfigurační soubor
 
-**K ovládání přes program jsou potřeba povelové proměnné.** Program PLC své výstupy obvykle
-nastavuje v každém cyklu, takže hodnota, kterou do takového výstupu zapíše Home Assistant, hned
-zmizí. Home Assistant proto o přepnutí žádá program. Jde to, když mapa pro výstup obsahuje tyto
-proměnné (příklad pro název `Lamp`):
+Při prvním spuštění zapíše integrace pro každé PLC jeden soubor do konfigurační složky Home
+Assistantu: `epsnet/<název PLC>.yaml` (přesnou cestu ukazuje **Nastavit**). Jsou v něm všechny
+moduly, které program PLC používá, všechny jejich vstupy a výstupy a proměnné programu. Soubor
+je váš a upravíte ho v čemkoli (doplněk *File editor* nebo *Studio Code Server*, Samba, SSH).
 
-| Proměnná | Kde | K čemu je |
-| --- | --- | --- |
-| `state_Lamp` | přímo výstup (`Y`) | říká, který výstup kterého modulu to je |
-| `Lamp` | paměť programu (`R`), `BOOL` | stav, který Home Assistant zobrazuje |
-| `Lamp_ON`, `Lamp_OFF` | paměť programu (`R`), `BOOL` | Home Assistant jednu z nich nastaví na 1; program výstup přepne a proměnnou vynuluje |
+**Změněný soubor nic nedělá, dokud ho nepoužijete.** **Nastavit → Použít konfigurační soubor**
+soubor přečte a zkontroluje ho celý:
 
-Programy z FoxToolu je zveřejňují pro každý výstup. Do vlastního programu si je doplníte sami,
-spolu s několika řádky, které na ně reagují. Entita je světlo, pokud název obsahuje `light`, jinak
-spínač. U výstupu stmívače je `Lamp` typu `REAL` a obsahuje úroveň v procentech; tu Home Assistant
-zapisuje při nastavení jasu. Výstup bez těchto proměnných se místo toho ovládá
-přímo (další odstavec). Pokud mapa neobsahuje žádné, napíše to nastavení ve svém závěrečném
-shrnutí.
+- Soubor s chybami nic nezmění. Chyby se vypíšou s čísly řádků.
+- Soubor bez chyb se porovná s tím, co právě běží. Uvidíte, kolik entit přibude, kolik se změní,
+  kolik se odebere a kolik se nahradí entitou jiného typu a kolik se jich povolí a zakáže. Teprve
+  po potvrzení se něco změní.
+- Entita, kterou soubor už neobsahuje, se odebere. Vstup nebo výstup, ze kterého se stane entita
+  jiného typu (z relé, které bylo spínač, se stane světlo), je nová entita: oblast, štítky, ikona a skrytí se
+  přenesou, historie začíná znovu.
 
-**Ovládání bez povelových proměnných.** Umožňují ho dvě vlastnosti PLC, s mapou i bez ní:
+```yaml
+version: 1
+settings:
+  text_encoding: auto
 
-- *Vstup* se v každém cyklu načítá z modulu. Zapsaná 1 v něm vydrží jen do té doby, takže program
-  uvidí jeden krátký stisk.
-- *Výstup* si zapsanou hodnotu ponechá, pokud ho program sám nenastavuje. Většina programů výstupy,
-  které řídí, nastavuje v každém cyklu, a zapsaná hodnota pak hned zmizí.
+modules:
+  - id: sa2-012m-1            # je součástí identity entit: neměňte ho
+    type: SA2-012M
+    cib_address: 2B3C         # adresa modulu na sběrnici
+    name: Relé v garáži       # název zařízení v Home Assistantu
+    channels:
+      re1:
+        name: Světlo v garáži
+        program_name: state_GARAGE_light   # proměnná na tomto výstupu (jen informace)
+        as: light
+        control: commands
+        commands:
+          on: GARAGE_light_ON
+          off: GARAGE_light_OFF
+      re2:
+        name: Čerpadlo
+        enabled: false
+      sw1:
+        name: Tlačítko na modulu 1
+  - id: wsb2-40-1
+    type: WSB2-40
+    cib_address: 1A2B
+    name: Ovladač v hale
+    channels:
+      up1:
+        name: Tlačítko 1 nahoru
+        events:
+          single: scan
+          long: scan
+      temperature:
+        name: Teplota
 
-Integrace je využívá takto:
+variables:
+  attach:
+    strip:
+      - state_
+    patterns:
+      - on: '{name}_ON'
+        off: '{name}_OFF'
+        toggle: '{name}_TRIG'
+        level: '{name}'
+  own: []
+  rules:
+    - match: '*light*'
+      as: light
+    - match: 'RoomTemp_*'
+      unit: '°C'
+      scale: 0.1
+  # Rewritten by the integration (`name:` and `enabled:` are yours):
+  inputs_outputs:
+    - var: state_GARAGE_light
+      address: Y 1.0
+      type: BOOL
+      access: read_only
+      used_by: sa2-012m-1/re1
+  attached:
+    - var: GARAGE_light_ON
+      address: R 100.0
+      type: BOOL
+      used_by: sa2-012m-1/re1
+      by: pattern
+    - var: GARAGE_light_OFF
+      address: R 100.1
+      type: BOOL
+      used_by: sa2-012m-1/re1
+      by: pattern
+  free:
+    - var: PartyMode
+      address: R 300.2
+      type: BOOL
+      name: Večírek
+      enabled: true
+```
 
-- **Tlačítka nástěnných ovladačů.** Každé tlačítko má vedle svého senzoru i entitu tlačítka.
-  Když ji v Home Assistantu stisknete, program udělá totéž, co při stisku skutečného tlačítka.
-  Jde jen o krátký stisk, dlouhý ani dvojitý takto udělat nelze.
-- **Relé.** Modul relé má pro každý výstup malé tlačítko přímo na sobě a programy z FoxToolu jím
-  přepínají výstup se stejným číslem. Relé bez povelových proměnných je proto spínač: Home
-  Assistant výstup přečte, tlačítko stiskne jen tehdy, když výstup není v požadovaném stavu,
-  a výstup přečte znovu. Pokud stisk nic nezměnil, zapíše hodnotu přímo do výstupu a přečte ho
-  ještě jednou.
-- **Výstupy stmívačů.** Výstup stmívače bez povelových proměnných je světlo. Zapnutí a vypnutí
-  funguje jako u relé (stisk tlačítka na modulu nastaví výstup na 100 % nebo na 0). Jas se do
-  výstupu zapisuje jako úroveň.
-- **Signalizační LED.** LED nástěnného ovladače bez povelových proměnných je spínač, který
-  zapisuje přímo do výstupu.
+### Moduly, vstupy a výstupy
 
-Pokud výstup ani potom není v požadovaném stavu, řídí ho program v PLC sám: entita ohlásí chybu
-a dál ukazuje skutečný stav. LED nebo jas tedy takto nastavíte jen v programu, který daný výstup
-sám nenastavuje.
+Modul se v PLC hledá podle typu a `cib_address`. Jeho `id` (typ a pořadové číslo) je součástí
+identity jeho entit, takže modul vyměněný za jiný stejného typu si entity ponechá: použití
+souboru nabídne novou adresu. Modul, který do PLC přibude později, doplní do souboru nejbližší
+použití souboru a upozorní na něj Opravy. Pokud u modulu nechcete žádné entity, napište mu
+`channels: {}`; modul smazaný ze souboru se do něj doplní znovu.
 
-Výstup, který povelové proměnné má, se ovládá přes ně, nikdy těmito způsoby. Ve vlastním programu
-stačí pro každý výstup jeden řádek, který ho tlačítkem na modulu přepne. Změřeno na centrální
-jednotce CU2-01M (firmware 7.2): stisk s programem z FoxToolu i s ručně psanými programy, na
-modulech SA2-012M, SA2-04M/Sn a DA2-22M; zápis do výstupu s ručně psanými programy. Kde program
-výstup nenastavuje, hodnota zůstala: u relé, u LED i u výstupu stmívače (úrovně 40 % a 70 %). Kde
-ho program nastavuje, hodnota nezůstala a entita to ohlásila: u LED a u výstupu stmívače. Jiné CPU
-nebo firmware se může chovat jinak; dejte prosím vědět, co pozorujete.
+Každý vstup a výstup má klíč daný typem modulu: `re1` (relé), `sw1` (tlačítko přímo na modulu
+relé nebo stmívače), `in1` (vstup), `out1` (výstup stmívače), `up1` / `down1` a `green1` / `red1`
+(tlačítka a LED nástěnného ovladače), `ai1` (analogový vstup), `temperature`, `humidity` a další.
+Vstup nebo výstup smazaný ze souboru entitu nemá.
 
-**Ostatní proměnné programu.** Všechno ostatní, co program zveřejňuje (příznaky, režimy, žádané
-hodnoty, povely pod vlastními názvy), nabídne integrace jako entity, které přímo odpovídají hodnotě
-proměnné. Patří k zařízení, které představuje samotné PLC a jmenuje se podle jeho typu:
+| Klíč | Význam |
+| --- | --- |
+| `name` | název entity. Home Assistant před něj dává název modulu |
+| `program_name` | proměnná, kterou má program na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
+| `enabled` | `false`: entita je zakázaná; `true`: povolená. Bez klíče rozhoduje typ modulu (stavové příznaky a externí teplota pokojového ovladače jsou zpočátku zakázané) |
+| `as` | co to je. Relé: `switch` (spínač) nebo `light` (světlo). Vstup: `button` (tlačítko), `motion` (pohyb), `door` (dveře), `window` (okno), `contact` (kontakt). Bez klíče rozhodují pravidla (níže), jinak je relé spínač a vstup obyčejný binární senzor |
+| `inverted` | `true` u vstupu, který je sepnutý při rozpojeném kontaktu |
+| `control` | jak se výstup ovládá, viz „Ovládání výstupů“ |
+| `commands` | povelové proměnné výstupu: `on`, `off`, `toggle`, `level` |
+| `events` | které stisky tlačítka vyvolají událost, viz „Stisky tlačítek“ |
+
+### Názvy
+
+V Home Assistantu se zobrazuje jen `name:`. Při prvním spuštění dostane každý modul, vstup
+a výstup obecný název v jazyce, který má Home Assistant v tu chvíli nastavený: „SA2-012M 2B3C“,
+„Relé 1“, „Tlačítko 1 nahoru“. Názvy se mění jen tehdy, když je změníte vy:
+
+- v souboru (a soubor použijete);
+- v dialogu entity nebo zařízení v Home Assistantu (viz „Soubor se řídí Home Assistantem“);
+- volbou **Nastavit → Pojmenovat moduly, vstupy a výstupy**, pro všechny moduly nebo pro jeden:
+  - *podle souboru .pub*: každý dostane název, který pro něj používá program v PLC
+    (`GARAGE_light`); kde program název nemá, zůstane ten současný;
+  - *podle modelu a kanálu*: znovu obecné názvy.
+
+  Obě volby ukážou seznam „před → po“ a řeknou, kolik z přepisovaných názvů jste zadali sami.
+
+Nový název nemění ID entity (`light.sa2_012m_2b3c_rele_1`): to Home Assistant vytvoří jednou,
+když se entita objeví poprvé. Při použití souboru i při pojmenování lze zaškrtnout *Přejmenovat
+také ID entit, kterým se změnil název*. Automatizace a dashboardy, které používají stará ID, je
+pak potřeba upravit ručně.
+
+### Soubor se řídí Home Assistantem
+
+U názvů a u `enabled` platí poslední změna, ať jste ji udělali kdekoli:
+
+- Entitě, kterou v Home Assistantu povolíte nebo zakážete, se v souboru hned zapíše
+  `enabled: true` nebo `enabled: false`.
+- Název zadaný v dialogu entity se zapíše do jejího `name:`. Stane se vlastním názvem entity
+  v integraci, takže pole pro název v dialogu je zase prázdné a název ukazuje jako výchozí. Totéž
+  platí pro název modulu zadaný v dialogu zařízení.
+- Co jste změnili, když integrace neběžela, se zapíše při jejím dalším spuštění.
+- Ostatní úpravy, které v souboru čekají na použití, zůstanou beze změny i s komentáři a dál
+  čekají.
+- Když soubor zrovna nejde přečíst (rozdělaná úprava), změna počká a zapíše se, jakmile soubor
+  přečíst půjde.
+
+ID entity, oblast, štítky, ikona a nastavení zobrazení zůstávají jen v Home Assistantu. Stejně
+tak všechno, co nastavíte u entity pro stisk tlačítka a u entity událostí tlačítka: ty v souboru
+vlastní klíče nemají.
+
+### Ovládání výstupů
+
+Program PLC své výstupy obvykle nastavuje v každém cyklu, takže hodnota zapsaná do takového
+výstupu hned zmizí. Klíč `control:` říká, jak Home Assistant výstup ovládá:
+
+| `control:` | Co Home Assistant udělá |
+| --- | --- |
+| `commands` | nastaví povelové proměnné výstupu a přepnutí nechá na programu. Zapíše ho integrace, když proměnné najde (níže) |
+| `direct` | zapíše hodnotu přímo do výstupu a přečte ho zpět. Tak se ovládá i výstup bez tohoto klíče |
+| `front_button` | moduly relé a stmívačů: stiskne tlačítko daného výstupu přímo na modulu (jen když výstup není v požadovaném stavu) a výstup přečte; pokud se nic nezměnilo, zapíše hodnotu jako u `direct` |
+| `never` | nic: entita stav výstupu jen zobrazuje |
+
+Pokud výstup u `direct` a `front_button` ani potom není v požadovaném stavu, řídí ho program
+sám: entita ohlásí chybu a dál ukazuje skutečný stav.
+
+**Povelové proměnné** se hledají podle názvu při načtení názvů proměnných. Pro výstup, jehož
+proměnná se jmenuje `state_Lamp` (předpony uvedené pod `strip` se vynechají, zbude `Lamp`),
+hledají vzory ze souboru:
+
+| Proměnná | K čemu je |
+| --- | --- |
+| `Lamp_ON`, `Lamp_OFF` | Home Assistant jednu z nich nastaví na 1; program výstup přepne a proměnnou vynuluje |
+| `Lamp_TRIG` | přepne výstup do opačného stavu; nastavuje se, jen když výstup není v požadovaném stavu |
+| `Lamp` (číslo, jen u výstupů stmívačů) | úroveň v procentech |
+
+Výstup dostane `control: commands`, když program má `_ON` a `_OFF`, nebo `_TRIG`, nebo úroveň.
+Programy z FoxToolu je zveřejňují pro každý výstup. Pokud se ve vašem programu jmenují jinak,
+upravte vzory pod `variables: attach:` a načtěte názvy znovu, nebo proměnné napište k výstupu
+pod `commands:` sami; co jste napsali ručně, integrace nikdy nepřepíše.
+
+**Tlačítka nástěnných ovladačů.** Každé tlačítko má vedle svého senzoru i entitu tlačítka
+(„Tlačítko 1 nahoru stisk“). Když ji v Home Assistantu stisknete, zapíše se do vstupu krátký
+stisk a program udělá totéž, co při stisku skutečného tlačítka. Pokojový ovladač C-RC-0011R tyto
+entity zatím nemá.
+
+Změřeno na centrální jednotce CU2-01M (firmware 7.2), na modulech SA2-012M, SA2-04M a DA2-22M:
+zapsaná hodnota ve výstupu zůstane tam, kde ho program sám nenastavuje (relé, LED, úroveň
+stmívače), a nezůstane tam, kde ho nastavuje; tlačítko na modulu funguje s programem z FoxToolu
+i s ručně psanými programy, které jím výstup přepínají. Jiné CPU nebo firmware se může chovat
+jinak; dejte prosím vědět, co pozorujete.
+
+### Stisky tlačítek
+
+Tlačítko je binární senzor, který je sepnutý, dokud ho držíte. S klíčem `events:` dostane navíc
+entitu událostí („Tlačítko 1 nahoru stisky“), na kterou mohou reagovat automatizace:
+
+```yaml
+      up1:
+        name: Tlačítko 1 nahoru
+        events:
+          single: scan
+          long: scan
+          double: {counter: HALL_up1_double_count}
+```
+
+- `scan`: integrace sleduje vstup při rychlém čtení. Krátký stisk se ohlásí při uvolnění
+  tlačítka, dlouhý po 0,8 s držení (krátký se pak už neohlásí). Stisk kratší než interval
+  rychlého čtení může uniknout.
+- `{counter: NÁZEV}`: stisky počítá program PLC v proměnné a událost se ohlásí pokaždé, když se
+  číslo změní. Nic neunikne a o tom, co je dvojitý stisk, rozhoduje program. Dvojitý stisk jde
+  získat jen takto.
+
+Události může mít i vstup s `as: button`. Čidla pohybu a kontakty je nepotřebují: automatizace
+reagují přímo na jejich binární senzory.
+
+### Proměnné
+
+Proměnné programu jsou pod `variables:` ve čtyřech seznamech. Tři z nich integrace zapisuje
+znovu při každém načtení názvů; vaše jsou v nich jen `name:` a `enabled:`, a ty zůstávají:
+
+- `inputs_outputs`: proměnné, které jsou vstupem nebo výstupem některého modulu (kterého, říká
+  `used_by:`); vlastní entitu nemají;
+- `attached`: povelové proměnné, které používá některý výstup; vlastní entitu nemají;
+- `free`: všechny ostatní. Každá se nabízí jako entita, která je **zakázaná**, dokud ji
+  nepovolíte: povel se od stavového příznaku rozeznat nedá a program může zveřejňovat stovky
+  proměnných. Zakázané entity se z PLC nečtou. Entita, kterou jste nikdy nepovolili, zmizí,
+  jakmile program její proměnnou přestane zveřejňovat.
+
+Seznam `own` je pro proměnné, které popíšete sami (`var`, `address`, například `R 2040` nebo
+`Y 0.3`, a `type`); ten integrace nepřepisuje nikdy.
 
 | Proměnná | Entita |
 | --- | --- |
 | `BOOL` v paměti programu (`R`) | spínač: zapnutí zapíše 1, vypnutí 0 |
-| číslo v paměti programu (celočíselné typy, `REAL`, `LREAL`) | číslo: zobrazuje hodnotu a umožňuje ji nastavit |
-| `TIME` v paměti programu | dvě entity: číslo (doba trvání v sekundách) a čas (čas dne) |
-| `TOD`, `DATE`, `DT` v paměti programu | čas, datum, datum a čas: zobrazuje hodnotu a umožňuje ji nastavit |
+| číslo v paměti programu | číslo; výběr, když jí pravidlo dá `choices` |
+| `TIME` | číslo (doba trvání v sekundách); čas s pravidlem `as: time_of_day` |
+| `TOD`, `DATE`, `DT` | čas, datum, datum a čas |
 | `STRING` | senzor: zobrazuje text |
 | zveřejněná jen pro čtení (`PUB_OUT`) nebo mimo paměť programu | binární senzor nebo senzor |
 
-Tyto entity vznikají **zakázané**: povel se od stavového příznaku rozeznat nedá a program může
-zveřejňovat stovky proměnných. Na stránce zařízení si povolte ty, které potřebujete; teprve pak je
-integrace začne číst. Stejně se ovládá i program, který nemá proměnné `_ON` / `_OFF`: povolíte
-proměnné, přes které přijímá povely. Home Assistant zapíše hodnotu tak, jak je, a co s ní program
-udělá, záleží na programu. Povel, který si program sám vynuluje, se za okamžik zase zobrazí jako
-vypnutý. Entita, kterou jste nikdy nepovolili, zmizí, jakmile program její proměnnou přestane
-zveřejňovat.
+Tyto entity patří k zařízení, které představuje samotné PLC, pokud jim pravidlo neurčí jiné.
 
-**Proměnná typu `TIME` má dvě entity**, protože v PLC není nikde uvedeno, jestli jde o dobu trvání
-(třeba doběh) nebo o čas dne (třeba časový program): `NÁZEV (duration)` a `NÁZEV (time of day)`.
-Povolte tu, která odpovídá. Čas dne není dostupný, dokud je v proměnné 24 hodin nebo víc. Datum
-a čas je místní čas PLC a integrace ho bere jako čas v časovém pásmu Home Assistanta. Texty se
-čtou ve středoevropské znakové sadě (Windows-1250). `STRING` delší než 239 znaků entitu nemá.
+**Pravidla** nastavují vlastnosti všem proměnným, jejichž název odpovídá. `match` je celý název
+bez ohledu na velikost písmen, `*` zastupuje libovolný počet znaků. Každá vlastnost se bere
+z posledního pravidla, které ji nastavuje.
 
-Nastavení může pokračovat i bez mapy. Integrace pak přečte konfiguraci I/O, která je součástí
-programu PLC (který modul leží kde v paměti PLC), a vytvoří entitu pro každý vstup a výstup
-podporovaných modulů CIB: tlačítka, vstupy, teploty, relé, LED a výstupy stmívačů. Entity
-se jmenují podle typu modulu a adresy na sběrnici (např. *WSB2-40 1A2B Temperature*). Co Home
-Assistant dokáže ovládat bez povelových proměnných programu, závisí na programu (viz „Ovládání
-bez povelových proměnných“ výše). Když soubor `.pub`
-doplníte později, tyto entity zůstanou (stejná ID, historie i automatizace), dostanou názvy
-z vašeho programu a přibudou světla a spínače, pro které má program povelové proměnné. Výjimkou je
-výstup, který je dostane: jeho vlastní spínač nebo světlo nahradí senzor vedle nového světla nebo
-spínače, takže automatizace, které používaly ten původní, je potřeba přepsat na novou entitu. Moduly na interní sběrnici CPU (ne CIB) zahrnuté
-nejsou.
+| Vlastnost | Význam |
+| --- | --- |
+| `as` | `light` / `switch`, `motion` / `door` / `window` / `contact` / `button`: co je relé nebo vstup s touto proměnnou (jejich vlastní `as:` má přednost). `duration` / `time_of_day` u proměnné `TIME` |
+| `access: never_write` | entita hodnotu jen zobrazuje |
+| `unit` | zobrazená jednotka |
+| `scale` | hodnota v PLC vynásobená tímto číslem je zobrazená hodnota (`0.1` pro desetiny stupně) |
+| `precision` | počet desetinných míst, 0 až 6 |
+| `min`, `max` | rozsah, který lze nastavit |
+| `choices` | texty pro celočíselné hodnoty: `0: "Vypnuto"`, `1: "Automaticky"` |
+| `no_value` | hodnoty, které znamenají „žádná hodnota“, například `-40` bez připojeného čidla |
+| `device` | název vlastního zařízení pro tyto entity |
+| `fast` | `true`: po povolení entity se čte při rychlém čtení |
+| `text_encoding` | znaková sada textu, pokud je jiná než v `settings` |
+| `end_of_day` | `true`: 23:59:59 se do PLC zapíše jako 24:00:00 |
 
-S mapou integrace přidá i kanály, které žádná z entit mapy nezobrazuje (např. sabotážní kontakty,
-stavové příznaky, místní tlačítka reléových modulů, fyzické stavy výstupů). U modulu, který mapa
-pojmenovala, jsou vypnuté; zapněte si ty, které chcete. U modulu známého jen podle typu a adresy
-na sběrnici jsou zapnuté. Kanál, pro který má mapa proměnnou, nese její název. Vypnuté entity se
-z PLC nečtou. Když takový kanál začne zobrazovat entita z nově načtené mapy, nebo ho program
-přestane používat, přidaná entita se odstraní.
+Nový soubor začíná pravidly, podle kterých je relé světlo, když jeho proměnná obsahuje `light`,
+`lamp`, `svetl` nebo `světl`, vstup čidlo pohybu, když obsahuje `pir`, `motion` nebo `pohyb`,
+a kontakt, když obsahuje `magnet`. Pravidla si můžete upravit nebo smazat.
 
-Pokud dvě proměnné mapy ukazují na stejný vstupní nebo výstupní bit, integrace na to při startu
-upozorní v logu a diagnostika je vypíše. Obvykle jde o chybu exportu (např. relé 9–12 modulu
-s 12 relé dostala bajt relé 1–4) a entita jedné proměnné pak ukazuje kanál té druhé. Soubor `.pub`
-exportujte znovu nebo ho opravte a načtěte ho znovu.
+Čas dne 24:00:00 v PLC se zobrazí jako 23:59:59. Datum a čas je místní čas PLC a integrace ho
+bere jako čas v časovém pásmu Home Assistantu. Texty se čtou jako UTF-8, pokud to platné UTF-8
+je, jinak ve středoevropské znakové sadě (Windows-1250); `text_encoding` v `settings` nastaví
+jednu znakovou sadu pro všechny. `STRING` delší než 239 znaků entitu nemá.
 
-Když PLC dostane nový program, integrace to pozná (změní se kontrolní součet programu), počká,
-až programovací nástroj skončí, a konfiguraci I/O přečte znovu. Pokud se změnila, integrace se
-znovu načte. Do té doby jsou entity vytvořené podle programu nedostupné.
+### Mapa proměnných
 
-Diagnostický soubor stáhnete v **Nastavit → Stáhnout diagnostiku**. Volba *Skrýt názvy proměnných*
-je zaškrtnutá, takže soubor můžete sdílet veřejně: vlastní slova v názvech se nahradí značkami
-`w1`, `w2`… Když zaškrtnutí zrušíte, zůstanou v souboru skutečné názvy. Volba se zapamatuje.
+Mapa je soubor `.pub` k programu: seznam publikovaných proměnných s jejich názvy a adresami
+v PLC. Z ní jsou tři seznamy proměnných, `program_name` každého vstupu a výstupu (proměnná, která
+leží na jeho adrese, ať se jmenuje jakkoli) a povelové proměnné. Žádný `name:` nikdy nemění.
 
 - **FoxTool** ukládá `.pub` do PLC při každém nahrání programu, takže ho tam nastavení najde.
 - **Mosaic** ho ukládá do složky projektu v počítači, a jen když je v okně *Manažer projektu → Sw →
   Exportní soubory* (anglicky *Project manager → Sw → Export files*) zaškrtnutá volba *Assembler
   (.pub)*. Tento soubor nahrajte, až si o něj nastavení řekne.
 
+Pokud dvě proměnné mapy ukazují na stejný vstupní nebo výstupní bit, integrace na to při startu
+upozorní v logu a diagnostika je vypíše. Obvykle jde o chybu exportu (např. relé 9–12 modulu
+s 12 relé dostala bajt relé 1–4). Soubor `.pub` exportujte znovu nebo ho opravte a načtěte znovu.
+
+Když PLC dostane nový program, integrace to pozná (změní se kontrolní součet programu), počká,
+až programovací nástroj skončí, a konfiguraci I/O přečte znovu. Pokud se změnila, integrace se
+znovu načte. Do té doby jsou entity modulů nedostupné.
+
 Procházení PLC a načítání mapy používají dočasný port UDP, takže se FoxTool, Mosaic i Firmware
 Updater mohou k PLC připojit, i když Home Assistant běží (výhradní spojení s PLC je obsazené jen
 několik minut při načítání mapy).
 
+Diagnostický soubor stáhnete v **Nastavit → Stáhnout diagnostiku**. Obsahuje i konfiguraci, která
+je právě použitá. Volba *Skrýt názvy proměnných* je zaškrtnutá, takže soubor můžete sdílet
+veřejně: vlastní slova v názvech proměnných se nahradí značkami `w1`, `w2`… a názvy zobrazované
+v Home Assistantu se očíslují („name 1“). Když zaškrtnutí zrušíte, zůstanou v souboru skutečné
+názvy. Volba se zapamatuje.
+
+### Přechod z verze 0.7
+
+S konfiguračním souborem je entita určená svým modulem a vstupem nebo výstupem, už ne názvem
+proměnné. Při prvním spuštění verze 0.8 se proto entity modulů vytvoří znovu, **s novými ID
+a bez historie**, a ty původní se odeberou. Automatizace, dashboardy a skripty, které je
+používají, je potřeba přepsat na nové entity. Entity ostatních proměnných programu si ID
+i historii ponechají.
+
+## Omezení
+
+- Jen moduly CIB; moduly na interní sběrnici CPU zahrnuté nejsou.
+- Když se konfiguraci I/O z programu PLC nepodaří přečíst, integrace moduly nezná: konfigurační
+  soubor nevznikne a entity mají jen proměnné programu.
+- Bez mapy proměnných se do výstupů zapisuje přímo, což funguje jen tam, kde program výstup sám
+  nenastavuje (viz „Ovládání výstupů“).
+- Texty (`STRING`) se jen zobrazují. Strukturované proměnné entity nemají.
+- Složené entity (termostat z žádané hodnoty, teploty a režimu; žaluzie ze dvou relé) zatím
+  nejsou.
+
 ## Jazyky
 
-Obrazovky nastavení, volby, upozornění a názvy diagnostických senzorů jsou anglicky, česky a slovensky;
-Home Assistant použije jazyk z vašeho uživatelského profilu. Názvy světel, spínačů a vstupů se
-berou z názvů proměnných v programu PLC, takže se zobrazí přesně tak, jak jsou pojmenované tam.
+Obrazovky nastavení, volby, upozornění a názvy diagnostických senzorů jsou anglicky, česky
+a slovensky; Home Assistant použije jazyk z vašeho uživatelského profilu. Obecné názvy modulů,
+vstupů a výstupů („Relé 1“, „Relay 1“) se do konfiguračního souboru zapíšou jednou, v jazyce,
+který má Home Assistant při prvním spuštění; pojmenování *podle modelu a kanálu* je zapíše znovu
+v aktuálním jazyce.
 
-Podrobnosti (diagnostika, testy, omezení) jsou v [anglickém README](README.md).
+Další podrobnosti (diagnostika, senzory s dobou čtení, testy) jsou v [anglickém README](README.md).
 
 ## Viz také
 
