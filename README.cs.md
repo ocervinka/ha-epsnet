@@ -122,7 +122,8 @@ Adresu a porty změníte v nabídce integrace volbou pro změnu připojení (ang
 Při prvním spuštění zapíše integrace pro každé PLC jeden soubor do konfigurační složky Home
 Assistantu: `epsnet/<název PLC>.yaml` (přesnou cestu ukazuje **Nastavit**). Jsou v něm všechny
 moduly, které program PLC používá, všechny jejich vstupy a výstupy a proměnné programu. Soubor
-je váš a upravíte ho v čemkoli (doplněk *File editor* nebo *Studio Code Server*, Samba, SSH).
+je váš a upravíte ho v čemkoli (doplněk *File editor* nebo *Studio Code Server*, Samba, SSH). Názvy
+a nejběžnější nastavení jdou měnit i na stránce v Home Assistantu, viz „Editor“.
 
 **Změněný soubor nic nedělá, dokud ho nepoužijete.** **Nastavit → Použít konfigurační soubor**
 soubor přečte a zkontroluje ho celý:
@@ -276,6 +277,23 @@ U názvů a u `enabled` platí poslední změna, ať jste ji udělali kdekoli:
 ID entity, oblast, štítky, ikona a nastavení zobrazení zůstávají jen v Home Assistantu. Stejně
 tak všechno, co nastavíte u entity pro stisk tlačítka a u entity událostí tlačítka: ty v souboru
 vlastní klíče nemají.
+
+### Editor
+
+V postranním panelu je stránka **EPSNET**, kterou vidí jen správci. Ukazuje moduly ze souboru.
+U každého vstupu a výstupu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
+šipka na konci řádku otevře zbytek: `inverted`, události stisků tlačítka, způsob ovládání
+výstupu a jeho povelové proměnné. V řádku je i název, který má proměnná v programu PLC,
+a aktuální hodnota; kliknutím na hodnotu otevřete entitu.
+
+**Uložit** nejdřív ukáže, co se změní, stejně jako **Použít konfigurační soubor**, a po
+potvrzení změny zapíše do souboru a soubor použije. Zapisují se jen změněné klíče: vaše
+komentáře a zbytek souboru zůstanou beze změny.
+
+- Změny, které jste v souboru udělali ručně a ještě nepoužili, se použijí zároveň. Stránka na
+  to před uložením upozorní.
+- Soubor s chybami se zobrazí i s chybami. Dokud ho neopravíte, nejde na stránce nic měnit.
+- Pravidla, seznamy proměnných a typ a adresa modulu se mění jen v souboru.
 
 ### Ovládání výstupů
 

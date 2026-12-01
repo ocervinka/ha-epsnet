@@ -524,6 +524,9 @@ async def async_setup_entry(hass, entry) -> bool:
     if resolved.path is not None:
         runtime.sync = ConfigSync(hass, entry, runtime)
         runtime.sync.start()
+    from .editor import async_setup_editor
+
+    await async_setup_editor(hass)
     from .program_layout import layout_fingerprint
     from .program_watch import ProgramWatcher
 
@@ -556,6 +559,10 @@ async def async_remove_entry(hass, entry) -> None:
         ir.async_delete_issue(hass, DOMAIN, f"{prefix}_{entry.entry_id}")
     clear_names_issues(hass, entry.entry_id)
     await async_forget(hass, entry)
+    if not hass.config_entries.async_entries(DOMAIN):
+        from .editor import async_remove_editor
+
+        async_remove_editor(hass)
 
 
 async def async_remove_config_entry_device(hass, config_entry, device_entry) -> bool:

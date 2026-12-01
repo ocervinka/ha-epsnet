@@ -17,6 +17,7 @@ import yaml
 from .config_file import (
     ConfigFile,
     ConfigFileError,
+    EventSource,
     _scalar,
     dump_config,
     load_config,
@@ -26,7 +27,9 @@ from .config_file import (
 
 # keys of a module and of an input or output the integration may set
 _MODULE_KEYS = ("name", "cib_address", "program_name")
-_CHANNEL_KEYS = ("name", "program_name", "enabled", "as", "control", "commands")
+_CHANNEL_KEYS = (
+    "name", "program_name", "enabled", "as", "inverted", "events", "control", "commands",
+)
 # of a variable the user listed under ``own``; the other lists are written anew
 _VARIABLE_KEYS = ("name", "enabled")
 _ATTRIBUTES = {"as": "shown_as"}
@@ -115,13 +118,19 @@ def _block_end(lines: list[str], start: int, indent: int) -> int:
     return last
 
 
+def _value(value: object) -> str:
+    if isinstance(value, EventSource):
+        return "scan" if value.method == "scan" else f"{{counter: {_scalar(value.counter)}}}"
+    return _scalar(value)
+
+
 def _render(key: str, value: object, indent: int) -> list[str]:
     pad = " " * indent
     if isinstance(value, dict):
         return [f"{pad}{key}:"] + [
-            f"{pad}  {name}: {_scalar(item)}" for name, item in value.items()
+            f"{pad}  {name}: {_value(item)}" for name, item in value.items()
         ]
-    return [f"{pad}{key}: {_scalar(value)}"]
+    return [f"{pad}{key}: {_value(value)}"]
 
 
 def _child(node: yaml.Node, key: str) -> yaml.Node | None:
@@ -187,7 +196,8 @@ def _key_changes(
             if isinstance(after, dict):
                 changes[key] = dict(after) or None
             else:
-                changes[key] = None if after == "" else after
+                # a key that says nothing is left out: no name, not inverted
+                changes[key] = None if after == "" or (key == "inverted" and not after) else after
     return changes
 
 
@@ -205,9 +215,10 @@ def _variable_node(root: yaml.Node, name: str) -> yaml.Node | None:
 def update_text(text: str, new: ConfigFile) -> str:
     """``text`` changed so that it reads as ``new``.
 
-    Handles what the integration changes by itself: names, ``enabled``, the
-    program names, what a relay is shown as, an output's control and command
-    variables, and the three variable lists.
+    Handles what the integration and its editor change: names, ``enabled``,
+    the program names, what an input or output is shown as, ``inverted``, a
+    button's events, an output's control and command variables, and the three
+    variable lists.
     Anything else that differs, or a layout the edits cannot follow, gives the
     file written anew as a whole.
     """

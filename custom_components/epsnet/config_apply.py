@@ -133,16 +133,21 @@ def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyP
     return plan
 
 
-async def async_plan(hass, entry, runtime) -> ApplyPlan | None:
+async def async_plan(hass, entry, runtime, *, text: str | None = None) -> ApplyPlan | None:
     """The plan for the file as it is now; None when it is what is applied
-    and the PLC has no module the file does not know."""
+    and the PLC has no module the file does not know.
+
+    With ``text``, the plan for that text in place of the file's.
+    """
     if runtime.sync is not None:
         await runtime.sync.async_settle()
     await async_write_pending(hass, entry)
     read = await async_read_file(hass, entry)
     if read is None:
         return None
-    text, applied_text = read
+    applied_text = read[1]
+    if text is None:
+        text = read[0]
     modules = reconcile_modules(
         load_config(text),
         runtime.catalog.runtime_inventory.program_layout,

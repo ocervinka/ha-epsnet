@@ -1,6 +1,10 @@
 {
   "domain": "epsnet",
   "name": "Teco Foxtrot / iNELS 2 (EPSNET)",
+  "after_dependencies": [
+    "frontend",
+    "panel_custom"
+  ],
   "codeowners": [
     "@ocervinka"
   ],
@@ -9,7 +13,8 @@
     "file_upload",
     "http",
     "network",
-    "repairs"
+    "repairs",
+    "websocket_api"
   ],
   "dhcp": [
     {

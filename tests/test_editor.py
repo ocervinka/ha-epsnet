@@ -1,0 +1,280 @@
+"""The editor page's commands: what it is shown, and saving its edits."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.epsnet.config_file import ConfigFileError, dump_config, load_config
+from custom_components.epsnet.editor import (
+    EditError,
+    edit_config,
+    edited_text,
+    editor_view,
+    text_version,
+)
+from custom_components.epsnet.file_catalog import first_config
+from custom_components.epsnet.pubfile import parse_pub_text
+from tests.test_config_file import _house, _set_up
+from tests.test_integration import (
+    PROGRAM_VARIABLES,
+    _config_text,
+    _patch_plc_with_a_program_layout,
+)
+
+
+@pytest.fixture(autouse=True)
+def _auto_enable_custom_integrations(enable_custom_integrations):
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_plc_on_the_network():
+    with patch("custom_components.epsnet.config_flow.async_search_plcs", AsyncMock(return_value=[])):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_program_checksum_read():
+    with patch(
+        "custom_components.epsnet.program_watch.read_program_checksum",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
+def _text() -> str:
+    return dump_config(
+        first_config(_house().program_layout, parse_pub_text(PROGRAM_VARIABLES), "en")
+    )
+
+
+def _edit(module: str, key: str | None, field: str, value) -> dict:
+    return {"module": module, "key": key, "field": field, "value": value}
+
+
+def test_edits_change_their_keys_and_leave_the_rest_of_the_file():
+    text = _text().replace(
+        "      in1:\n        name: Input 1\n",
+        "      in1:\n        # the reed contact of the back door\n        name: Input 1\n",
+    )
+    after = edited_text(
+        text,
+        [
+            _edit("sa2-012m-1", None, "name", " Cellar "),
+            _edit("sa2-012m-1", "re2", "name", "Pump"),
+            _edit("sa2-012m-1", "re2", "as", "light"),
+            _edit("sa2-012m-1", "re3", "enabled", False),
+            _edit("da2-22m-1", "in1", "as", "door"),
+            _edit("da2-22m-1", "in1", "inverted", True),
+            _edit("wsb2-40-1", "up1", "events", {"single": "scan", "double": {"counter": "PumpRunHours"}}),
+            _edit("sa2-012m-1", "re4", "control", "front_button"),
+        ],
+    )
+    assert "    name: Cellar\n" in after
+    assert "      re2:\n        name: Pump\n        as: light\n" in after
+    assert "      re3:\n        name: Relay 3\n        enabled: false\n" in after
+    assert (
+        "      in1:\n        # the reed contact of the back door\n        name: Input 1\n"
+        "        as: door\n        inverted: true\n" in after
+    )
+    assert (
+        "        events:\n          single: scan\n          double: {counter: PumpRunHours}\n"
+        in after
+    )
+    assert "      re4:\n        name: Relay 4\n        control: front_button\n" in after
+    # nothing else moved: the same lines, plus the eight new ones and one changed
+    assert len(after.splitlines()) == len(text.splitlines()) + 8
+
+    # and back again: the keys go
+    back = edited_text(
+        after,
+        [
+            _edit("sa2-012m-1", "re2", "as", None),
+            _edit("da2-22m-1", "in1", "inverted", False),
+            _edit("wsb2-40-1", "up1", "events", {}),
+            _edit("sa2-012m-1", "re4", "control", None),
+        ],
+    )
+    assert "      re2:\n        name: Pump\n      re3:" in back
+    assert "inverted" not in back and "events" not in back and "control" not in back
+
+
+def test_command_variables_move_between_the_lists():
+    after = edited_text(
+        _text(), [_edit("sa2-012m-1", "re2", "commands", {"toggle": "PartyMode"})]
+    )
+    config = load_config(after)
+    attached = {v.name: v for v in config.attached}
+    assert (attached["PartyMode"].used_by, attached["PartyMode"].by) == ("sa2-012m-1/re2", "hand")
+    assert "PartyMode" not in {v.name for v in config.free}
+    assert "      re2:\n        name: Relay 2\n        commands:\n          toggle: PartyMode\n" in after
+
+    # control: commands is asked for, then the variables are taken away again
+    config = edit_config(
+        config,
+        [
+            _edit("sa2-012m-1", "re2", "control", "commands"),
+            _edit("sa2-012m-1", "re2", "commands", {}),
+        ],
+    )
+    relay = config.modules[1].channels["re2"]
+    assert (relay.control, relay.commands) == (None, {})
+    assert not config.attached
+    assert [v.name for v in config.free] == ["HeatingSetpoint", "PartyMode", "PumpRunHours"]
+
+
+def test_an_input_that_is_no_button_any_more_loses_its_events():
+    config = edit_config(
+        load_config(_text()),
+        [
+            _edit("da2-22m-1", "in1", "as", "button"),
+            _edit("da2-22m-1", "in1", "events", {"single": "scan"}),
+        ],
+    )
+    assert config.modules[2].channels["in1"].events
+    config = edit_config(config, [_edit("da2-22m-1", "in1", "as", "motion")])
+    assert not config.modules[2].channels["in1"].events
+
+
+def test_what_cannot_be_is_refused():
+    text = _text()
+    with pytest.raises(EditError, match="cannot be empty"):
+        edited_text(text, [_edit("sa2-012m-1", "re2", "name", "  ")])
+    with pytest.raises(EditError, match="no module"):
+        edited_text(text, [_edit("nothing-1", None, "name", "X")])
+    with pytest.raises(EditError, match="cannot be changed here"):
+        edited_text(text, [_edit("sa2-012m-1", "re2", "program_name", "X")])
+    # the file's own checks, with the line
+    with pytest.raises(ConfigFileError, match="cannot be shown as anything else"):
+        edited_text(text, [_edit("wsb2-40-1", "temperature", "as", "light")])
+    with pytest.raises(ConfigFileError, match="`NoSuch` is not in this file's variable lists"):
+        edited_text(text, [_edit("sa2-012m-1", "re2", "commands", {"on": "NoSuch"})])
+
+
+def test_the_page_is_shown_what_each_input_and_output_can_be():
+    text = edited_text(_text(), [_edit("sa2-012m-1", "re2", "as", "light")])
+    view = editor_view(text, _house().program_layout, {"sa2-012m-1_re1": "light.lamp"}, "cs")
+    wall, relays, dimmer = view["modules"]
+    assert (relays["id"], relays["type"], relays["cib_address"], relays["in_program"]) == (
+        "sa2-012m-1", "SA2-012M", "2B3C", True,
+    )
+    by_key = {channel["key"]: channel for channel in relays["channels"]}
+    lamp = by_key["re1"]
+    # its variable has "lamp" in the name: a light by the rules
+    assert (lamp["as"], lamp["as_default"], lamp["as_choices"]) == (None, "light", ["switch", "light"])
+    assert (lamp["label"], lamp["program_name"], lamp["entity_id"]) == (
+        "Relé 1", "BalconyLamp", "light.lamp",
+    )
+    assert by_key["re2"]["as"] == "light" and by_key["re2"]["as_default"] is None
+    assert lamp["control_choices"] == ["commands", "direct", "front_button", "never"]
+    assert lamp["command_roles"] == ["on", "off", "toggle"]
+    assert "as_choices" not in by_key["sw1"] and "control" not in by_key["sw1"]
+    button = wall["channels"][0]
+    # a wall button is a button and nothing else; it can have events
+    assert "as_choices" not in button and button["events"] == {}
+    temperature = next(c for c in wall["channels"] if c["key"] == "temperature")
+    assert "events" not in temperature and "inverted" not in temperature
+    led = next(c for c in wall["channels"] if c["key"] == "green1")
+    assert led["control_choices"] == ["commands", "direct", "never"]
+    out = next(c for c in dimmer["channels"] if c["key"] == "out1")
+    assert out["command_roles"] == ["on", "off", "toggle", "level"] and "as_choices" not in out
+    assert next(c for c in dimmer["channels"] if c["key"] == "in1")["inverted"] is False
+    assert view["bits"] == ["PartyMode"]
+    assert view["numbers"] == ["HallTemperature", "HeatingSetpoint", "PumpRunHours"]
+
+
+async def test_the_page_loads_plans_and_saves(hass: HomeAssistant, hass_ws_client) -> None:
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        client = await hass_ws_client(hass)
+
+        async def call(kind: str, **more):
+            await client.send_json_auto_id({"type": f"epsnet/editor/{kind}", **more})
+            return await client.receive_json()
+
+        entries = (await call("entries"))["result"]
+        assert [(e["entry_id"], e["loaded"]) for e in entries] == [(entry.entry_id, True)]
+        assert entries[0]["file"].endswith("cpu_127_0_0_1.yaml")
+
+        loaded = (await call("load", entry_id=entry.entry_id, language="en"))["result"]
+        assert loaded["unapplied"] is False and "problems" not in loaded
+        relay = next(
+            c for m in loaded["modules"] if m["id"] == "sa2-012m-1" for c in m["channels"]
+            if c["key"] == "re2"
+        )
+        assert relay["entity_id"] == "switch.sa2_012m_2b3c_relay_2"
+
+        edits = [
+            _edit("sa2-012m-1", "re2", "name", "Pump"),
+            _edit("sa2-012m-1", "re3", "as", "light"),
+            _edit("sa2-012m-1", "re4", "enabled", False),
+        ]
+        target = {"entry_id": entry.entry_id, "version": loaded["version"], "edits": edits}
+        before = await _config_text(hass, entry)
+        plan = (await call("plan", **target))["result"]["plan"]
+        assert (plan["changed"], plan["renamed"], plan["replaced"], plan["disabled"]) == (2, 1, 1, 1)
+        # a plan writes nothing
+        assert await _config_text(hass, entry) == before
+
+        # an edit the file's reader refuses comes back with its line, and nothing is written
+        refused = await call(
+            "save",
+            entry_id=entry.entry_id,
+            version=loaded["version"],
+            edits=[_edit("sa2-012m-1", "re2", "commands", {"on": "NoSuch"})],
+        )
+        problem = refused["result"]["problems"][0]
+        assert "NoSuch" in problem["message"] and problem["line"] > 0
+        assert await _config_text(hass, entry) == before
+
+        saved = await call("save", **target, rename_entity_ids=True)
+        assert saved["result"] == {"applied": True}
+        await hass.async_block_till_done()
+        text = await _config_text(hass, entry)
+        assert "      re2:\n        name: Pump\n" in text
+        registry = er.async_get(hass)
+        assert hass.states.get("switch.sa2_012m_2b3c_pump") is not None
+        assert registry.async_get("light.sa2_012m_2b3c_relay_3") is not None
+        assert registry.async_get("switch.sa2_012m_2b3c_relay_3") is None
+        assert (
+            registry.async_get("switch.sa2_012m_2b3c_relay_4").disabled_by
+            is er.RegistryEntryDisabler.INTEGRATION
+        )
+
+        # the edits were for the file as it was: for the file of now they are refused
+        stale = await call("plan", **target)
+        assert stale["error"]["code"] == "file_changed"
+
+        # the same again on the file of now: nothing to change
+        again = (await call("load", entry_id=entry.entry_id))["result"]
+        assert again["version"] == text_version(text) and again["unapplied"] is False
+        nothing = await call(
+            "plan", entry_id=entry.entry_id, version=again["version"], edits=edits
+        )
+        assert nothing["result"] == {"plan": None}
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_file_with_errors_is_shown_with_them(hass: HomeAssistant, hass_ws_client) -> None:
+    from pathlib import Path
+
+    from custom_components.epsnet.const import DOMAIN
+
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("        name: Relay 2\n", "        nme: Relay 2\n"), encoding="utf-8")
+        client = await hass_ws_client(hass)
+        await client.send_json_auto_id({"type": "epsnet/editor/load", "entry_id": entry.entry_id})
+        loaded = (await client.receive_json())["result"]
+        assert loaded["unapplied"] is True and "modules" not in loaded
+        assert any("nme" in problem["message"] for problem in loaded["problems"])
+
+        await client.send_json_auto_id({"type": "epsnet/editor/load", "entry_id": "nothing"})
+        assert (await client.receive_json())["error"]["code"] == "not_loaded"
+        await hass.config_entries.async_unload(entry.entry_id)

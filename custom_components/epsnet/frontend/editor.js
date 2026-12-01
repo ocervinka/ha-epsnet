@@ -1,0 +1,1173 @@
+// The editor page: the modules of a PLC's config file with their inputs and
+// outputs. What is changed here is written into the file and applied, after
+// the same confirmation as Configure -> Apply the config file shows.
+//
+// Plain web components and Home Assistant's theme variables: no build step,
+// nothing loaded from elsewhere.
+
+const TEXTS = {
+  en: {
+    search: "Search by name, type or address",
+    nothingFound: "Nothing matches.",
+    moduleName: "Module name",
+    notInProgram: "not in the PLC program",
+    notPlaced: "not in the PLC program",
+    programName: "in the PLC program",
+    colWhat: "Input / output",
+    colName: "Name",
+    colAs: "Shown as",
+    colValue: "Value",
+    colEnabled: "Enabled",
+    as_switch: "Switch",
+    as_light: "Light",
+    as_button: "Button",
+    as_motion: "Motion",
+    as_door: "Door",
+    as_window: "Window",
+    as_contact: "Contact",
+    as_plain: "On/off sensor",
+    more: "More settings",
+    inverted: "Inverted: on when the contact is open",
+    events: "Press events for automations",
+    event_single: "Single press",
+    event_double: "Double press",
+    event_long: "Long press",
+    eventOff: "Off",
+    eventScan: "Watched by Home Assistant",
+    eventCounter: "Counted by the PLC program",
+    counterVariable: "variable with the count",
+    scanNote: "Watched by Home Assistant: a press shorter than the fast read interval can be missed.",
+    control: "How Home Assistant switches it",
+    control_auto: "Automatic: through command variables when there are any, otherwise written directly",
+    control_commands: "Through command variables",
+    control_direct: "Written directly into the output",
+    control_front_button: "By pressing its front button on the module",
+    control_never: "Never: the entity only shows the state",
+    commands: "Command variables",
+    command_on: "On",
+    command_off: "Off",
+    command_toggle: "Toggle",
+    command_level: "Level (%)",
+    variable: "variable name",
+    save: "Save",
+    applyFile: "Apply the file",
+    discard: "Discard",
+    unapplied:
+      "The file has changes made outside this page that are not applied yet. Saving applies them too.",
+    fileErrors:
+      "The config file has errors. Correct it and load it again; until then nothing can be changed here.",
+    line: "line {n}",
+    reload: "Load again",
+    noFile:
+      "This PLC has no config file yet: the layout of its program could not be read.",
+    notLoaded: "This PLC is not loaded in Home Assistant.",
+    noEntries: "No PLC is set up.",
+    dialogTitle: "Save and apply",
+    dialogIntro: "The changes are written into the config file and applied:",
+    planAdded: "entities added: {n}",
+    planChanged: "entities changed: {n} (of them with another name: {r})",
+    planRemoved: "entities removed: {n}",
+    planReplaced: "entities replaced by one of another kind: {n} (their history starts again)",
+    planEnabled: "entities enabled: {n}",
+    planDisabled: "entities disabled: {n}",
+    planNewModules: "modules of the PLC added to the file: {n}",
+    planReplacedModules: "replaced modules that take their new address: {list}",
+    planFileOnly: "No entity changes; only the file is updated.",
+    renameIds: "Also rename the entity IDs of the entities whose names changed",
+    renameIdsNote:
+      "Automations and dashboards that use the old entity IDs must then be changed by hand.",
+    cancel: "Cancel",
+    apply: "Apply",
+    applying: "Applying…",
+    close: "Close",
+    applied: "Saved and applied.",
+    nothingToChange: "Nothing to change.",
+    fileChanged:
+      "The config file changed in the meantime and was loaded again. Check your changes and save again.",
+    cannotSave: "This cannot be saved",
+    showEntity: "Show the entity",
+    back: "Back to the modules",
+    menu: "Menu",
+  },
+  cs: {
+    search: "Hledat podle názvu, typu nebo adresy",
+    nothingFound: "Nic neodpovídá.",
+    moduleName: "Název modulu",
+    notInProgram: "není v programu PLC",
+    notPlaced: "není v programu PLC",
+    programName: "v programu PLC",
+    colWhat: "Vstup / výstup",
+    colName: "Název",
+    colAs: "Zobrazit jako",
+    colValue: "Hodnota",
+    colEnabled: "Povoleno",
+    as_switch: "Spínač",
+    as_light: "Světlo",
+    as_button: "Tlačítko",
+    as_motion: "Pohyb",
+    as_door: "Dveře",
+    as_window: "Okno",
+    as_contact: "Kontakt",
+    as_plain: "Binární senzor",
+    more: "Další nastavení",
+    inverted: "Invertovat: sepnuto při rozpojeném kontaktu",
+    events: "Události stisků pro automatizace",
+    event_single: "Krátký stisk",
+    event_double: "Dvojitý stisk",
+    event_long: "Dlouhý stisk",
+    eventOff: "Vypnuto",
+    eventScan: "Sleduje Home Assistant",
+    eventCounter: "Počítá program PLC",
+    counterVariable: "proměnná s počtem",
+    scanNote: "Sleduje Home Assistant: stisk kratší než interval rychlého čtení může uniknout.",
+    control: "Jak ho Home Assistant ovládá",
+    control_auto: "Automaticky: povelovými proměnnými, pokud nějaké má, jinak přímým zápisem",
+    control_commands: "Povelovými proměnnými",
+    control_direct: "Přímým zápisem do výstupu",
+    control_front_button: "Stiskem jeho tlačítka na modulu",
+    control_never: "Nikdy: entita stav jen zobrazuje",
+    commands: "Povelové proměnné",
+    command_on: "Zapnout",
+    command_off: "Vypnout",
+    command_toggle: "Přepnout",
+    command_level: "Úroveň (%)",
+    variable: "název proměnné",
+    save: "Uložit",
+    applyFile: "Použít soubor",
+    discard: "Zahodit",
+    unapplied:
+      "Soubor obsahuje změny provedené mimo tuto stránku, které ještě nejsou použité. Uložením se použijí také.",
+    fileErrors:
+      "Konfigurační soubor obsahuje chyby. Opravte ho a načtěte znovu; do té doby tu nejde nic měnit.",
+    line: "řádek {n}",
+    reload: "Načíst znovu",
+    noFile:
+      "Toto PLC zatím nemá konfigurační soubor: nepodařilo se přečíst rozložení jeho programu.",
+    notLoaded: "Toto PLC není v Home Assistantu načtené.",
+    noEntries: "Není nastavené žádné PLC.",
+    dialogTitle: "Uložit a použít",
+    dialogIntro: "Změny se zapíšou do konfiguračního souboru a použijí:",
+    planAdded: "přibude entit: {n}",
+    planChanged: "změní se entit: {n} (z toho s jiným názvem: {r})",
+    planRemoved: "odebere se entit: {n}",
+    planReplaced: "nahradí se entitou jiného typu: {n} (jejich historie začne znovu)",
+    planEnabled: "povolí se entit: {n}",
+    planDisabled: "zakáže se entit: {n}",
+    planNewModules: "moduly z PLC doplněné do souboru: {n}",
+    planReplacedModules: "vyměněné moduly, které dostanou novou adresu: {list}",
+    planFileOnly: "Žádná entita se nezmění; upraví se jen soubor.",
+    renameIds: "Přejmenovat také ID entit, kterým se změnil název",
+    renameIdsNote:
+      "Automatizace a dashboardy, které používají stará ID entit, pak musíte upravit ručně.",
+    cancel: "Zrušit",
+    apply: "Použít",
+    applying: "Používá se…",
+    close: "Zavřít",
+    applied: "Uloženo a použito.",
+    nothingToChange: "Není co měnit.",
+    fileChanged:
+      "Konfigurační soubor se mezitím změnil a načetl se znovu. Zkontrolujte své změny a uložte je znovu.",
+    cannotSave: "Tohle nejde uložit",
+    showEntity: "Zobrazit entitu",
+    back: "Zpět na moduly",
+    menu: "Nabídka",
+  },
+  sk: {
+    search: "Hľadať podľa názvu, typu alebo adresy",
+    nothingFound: "Nič nezodpovedá.",
+    moduleName: "Názov modulu",
+    notInProgram: "nie je v programe PLC",
+    notPlaced: "nie je v programe PLC",
+    programName: "v programe PLC",
+    colWhat: "Vstup / výstup",
+    colName: "Názov",
+    colAs: "Zobraziť ako",
+    colValue: "Hodnota",
+    colEnabled: "Povolené",
+    as_switch: "Spínač",
+    as_light: "Svetlo",
+    as_button: "Tlačidlo",
+    as_motion: "Pohyb",
+    as_door: "Dvere",
+    as_window: "Okno",
+    as_contact: "Kontakt",
+    as_plain: "Binárny senzor",
+    more: "Ďalšie nastavenia",
+    inverted: "Invertovať: zopnuté pri rozpojenom kontakte",
+    events: "Udalosti stlačení pre automatizácie",
+    event_single: "Krátke stlačenie",
+    event_double: "Dvojité stlačenie",
+    event_long: "Dlhé stlačenie",
+    eventOff: "Vypnuté",
+    eventScan: "Sleduje Home Assistant",
+    eventCounter: "Počíta program PLC",
+    counterVariable: "premenná s počtom",
+    scanNote: "Sleduje Home Assistant: stlačenie kratšie než interval rýchleho čítania môže uniknúť.",
+    control: "Ako ho Home Assistant ovláda",
+    control_auto: "Automaticky: povelovými premennými, ak nejaké má, inak priamym zápisom",
+    control_commands: "Povelovými premennými",
+    control_direct: "Priamym zápisom do výstupu",
+    control_front_button: "Stlačením jeho tlačidla na module",
+    control_never: "Nikdy: entita stav len zobrazuje",
+    commands: "Povelové premenné",
+    command_on: "Zapnúť",
+    command_off: "Vypnúť",
+    command_toggle: "Prepnúť",
+    command_level: "Úroveň (%)",
+    variable: "názov premennej",
+    save: "Uložiť",
+    applyFile: "Použiť súbor",
+    discard: "Zahodiť",
+    unapplied:
+      "Súbor obsahuje zmeny vykonané mimo tejto stránky, ktoré ešte nie sú použité. Uložením sa použijú tiež.",
+    fileErrors:
+      "Konfiguračný súbor obsahuje chyby. Opravte ho a načítajte znova; dovtedy sa tu nedá nič meniť.",
+    line: "riadok {n}",
+    reload: "Načítať znova",
+    noFile:
+      "Toto PLC zatiaľ nemá konfiguračný súbor: nepodarilo sa prečítať rozloženie jeho programu.",
+    notLoaded: "Toto PLC nie je v Home Assistante načítané.",
+    noEntries: "Nie je nastavené žiadne PLC.",
+    dialogTitle: "Uložiť a použiť",
+    dialogIntro: "Zmeny sa zapíšu do konfiguračného súboru a použijú:",
+    planAdded: "pribudne entít: {n}",
+    planChanged: "zmení sa entít: {n} (z toho s iným názvom: {r})",
+    planRemoved: "odoberie sa entít: {n}",
+    planReplaced: "nahradí sa entitou iného typu: {n} (ich história začne znovu)",
+    planEnabled: "povolí sa entít: {n}",
+    planDisabled: "zakáže sa entít: {n}",
+    planNewModules: "moduly z PLC doplnené do súboru: {n}",
+    planReplacedModules: "vymenené moduly, ktoré dostanú novú adresu: {list}",
+    planFileOnly: "Žiadna entita sa nezmení; upraví sa len súbor.",
+    renameIds: "Premenovať aj ID entít, ktorým sa zmenil názov",
+    renameIdsNote:
+      "Automatizácie a dashboardy, ktoré používajú staré ID entít, potom musíte upraviť ručne.",
+    cancel: "Zrušiť",
+    apply: "Použiť",
+    applying: "Používa sa…",
+    close: "Zavrieť",
+    applied: "Uložené a použité.",
+    nothingToChange: "Nie je čo meniť.",
+    fileChanged:
+      "Konfiguračný súbor sa medzitým zmenil a načítal sa znova. Skontrolujte svoje zmeny a uložte ich znova.",
+    cannotSave: "Toto sa nedá uložiť",
+    showEntity: "Zobraziť entitu",
+    back: "Späť na moduly",
+    menu: "Ponuka",
+  },
+};
+
+const EVENTS = ["single", "double", "long"];
+// the order of a module's rows: what is switched and named most comes first
+const ROLE_ORDER = ["relay", "dimmer", "input", "button", "led", "temperature", "analog_temperature", "humidity", "local_switch"];
+const roleRank = (role) => {
+  const rank = ROLE_ORDER.indexOf(role);
+  return rank < 0 ? ROLE_ORDER.length : rank;
+};
+const ICONS = {
+  menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
+  back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
+  down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
+};
+// what was changed and not saved yet, by PLC: it outlives a visit to another page
+const DRAFTS = new Map();
+
+const esc = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+  );
+const icon = (name) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const editKey = (module, key, field) => JSON.stringify([module, key ?? null, field]);
+
+const STYLE = `
+:host {
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+  background: var(--primary-background-color); color: var(--primary-text-color);
+  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, sans-serif));
+  font-size: 14px; -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+button, input, select { font: inherit; color: inherit; }
+header {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  height: var(--header-height, 56px); padding: 0 12px;
+  background: var(--app-header-background-color, var(--primary-color));
+  color: var(--app-header-text-color, #fff);
+  border-bottom: 1px solid var(--app-header-border-bottom, transparent);
+}
+header h1 { font-size: 20px; font-weight: 400; margin: 0 4px; white-space: nowrap; }
+header .file {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; opacity: .75;
+}
+header select {
+  background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 4px 6px;
+  max-width: 40vw;
+}
+header select option { color: var(--primary-text-color); background: var(--card-background-color); }
+.icon-button {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer; color: inherit;
+}
+.icon-button:hover { background: rgba(127,127,127,.18); }
+.button {
+  border: 0; border-radius: 18px; padding: 8px 16px; cursor: pointer; white-space: nowrap;
+  background: transparent; font-weight: 500;
+}
+.button:hover:not(:disabled) { background: rgba(127,127,127,.18); }
+.button.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+.button.primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--primary-color); }
+header .button.primary { box-shadow: 0 0 0 1px var(--app-header-background-color, transparent), 0 0 0 2px currentColor; }
+header .button.primary:disabled { box-shadow: none; }
+.button:disabled { opacity: .45; cursor: default; }
+main { flex: 1; min-height: 0; display: flex; }
+.banner {
+  flex: none; padding: 10px 16px; display: flex; gap: 12px; align-items: flex-start;
+  border-bottom: 1px solid var(--divider-color);
+  background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, var(--card-background-color));
+}
+.banner.error { background: color-mix(in srgb, var(--error-color, #db4437) 14%, var(--card-background-color)); }
+.banner .text { flex: 1; }
+.banner ul { margin: 6px 0 0; padding-left: 20px; font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 13px; }
+.message { margin: 48px auto; padding: 0 24px; max-width: 520px; text-align: center; color: var(--secondary-text-color); font-size: 16px; }
+nav {
+  width: 320px; flex: none; display: flex; flex-direction: column;
+  border-right: 1px solid var(--divider-color); background: var(--card-background-color);
+}
+nav .search { padding: 12px; border-bottom: 1px solid var(--divider-color); }
+.field {
+  width: 100%; padding: 8px 10px; border-radius: 6px; outline: none;
+  border: 1px solid var(--divider-color); background: var(--primary-background-color);
+}
+.field:hover { border-color: var(--secondary-text-color); }
+.field:focus { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color); }
+.field.invalid { border-color: var(--error-color, #db4437); }
+select.field { padding-right: 4px; }
+nav ul { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; }
+nav li {
+  padding: 9px 16px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+  border-left: 3px solid transparent;
+}
+nav li:hover { background: rgba(127,127,127,.1); }
+nav li.selected { border-left-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+nav li .name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav li .sub { grid-column: 1; color: var(--secondary-text-color); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav li.absent .name { color: var(--secondary-text-color); }
+.badge {
+  grid-row: 1 / span 2; grid-column: 2; align-self: center; min-width: 22px; height: 22px; padding: 0 7px;
+  border-radius: 11px; background: var(--primary-color); color: var(--text-primary-color, #fff);
+  font-size: 12px; font-weight: 500; display: grid; place-items: center;
+}
+nav .empty { padding: 16px; color: var(--secondary-text-color); }
+section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
+.card {
+  background: var(--card-background-color); max-width: 1100px; margin: 0 auto 16px;
+  border-radius: var(--ha-card-border-radius, 12px);
+  border: 1px solid var(--ha-card-border-color, var(--divider-color));
+}
+.head { padding: 16px; display: grid; gap: 8px; }
+.head label { font-size: 12px; color: var(--secondary-text-color); }
+.head .field { font-size: 18px; max-width: 520px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 8px; color: var(--secondary-text-color); font-size: 13px; }
+.chip { padding: 2px 9px; border-radius: 10px; background: var(--secondary-background-color); white-space: nowrap; }
+.chip.warn { background: color-mix(in srgb, var(--warning-color, #ffa600) 28%, transparent); color: var(--primary-text-color); }
+.chip code, .what code { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; }
+.grid { display: grid; grid-template-columns: minmax(200px, 1.2fr) minmax(170px, 1.3fr) 140px minmax(70px, 100px) 60px 40px; gap: 0 12px; align-items: center; }
+.columns { padding: 8px 16px; font-size: 12px; color: var(--secondary-text-color); border-bottom: 1px solid var(--divider-color); }
+.columns span:nth-child(5) { text-align: center; }
+.row { padding: 8px 16px 8px 13px; border-left: 3px solid transparent; border-top: 1px solid var(--divider-color); }
+.columns + .row { border-top: 0; }
+.row.changed { border-left-color: var(--primary-color); }
+.row.absent .what { opacity: .6; }
+.what { min-width: 0; }
+.what .key { color: var(--secondary-text-color); margin-left: 4px; }
+.what .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what .sub { color: var(--secondary-text-color); font-size: 12px; overflow-wrap: anywhere; line-height: 1.25; }
+.state {
+  border: 0; background: transparent; padding: 4px 0; text-align: left; cursor: pointer; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary-text-color);
+}
+.state:hover { color: var(--primary-color); text-decoration: underline; }
+.state.on { color: var(--state-active-color, var(--primary-color)); font-weight: 500; }
+.switch { justify-self: center; position: relative; width: 36px; height: 20px; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch i { position: absolute; inset: 3px 0; border-radius: 7px; background: var(--switch-unchecked-track-color, #9e9e9e); opacity: .5; transition: background .15s; }
+.switch b { position: absolute; top: 0; left: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-unchecked-button-color, #fafafa); box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .15s, background .15s; }
+.switch input:checked ~ i { background: var(--switch-checked-track-color, var(--primary-color)); }
+.switch input:checked ~ b { transform: translateX(16px); background: var(--switch-checked-button-color, var(--primary-color)); }
+.switch input:focus-visible ~ b { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.more svg { transition: transform .15s; }
+.more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.details {
+  padding: 4px 16px 16px 16px; display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  background: color-mix(in srgb, var(--secondary-background-color) 55%, transparent);
+  border-left: 3px solid transparent;
+}
+[hidden] { display: none !important; }
+.details.changed { border-left-color: var(--primary-color); }
+.details h3 { margin: 12px 0 6px; font-size: 12px; font-weight: 500; color: var(--secondary-text-color); text-transform: none; }
+.details .pair { display: grid; grid-template-columns: 110px 1fr; gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+.details .triple { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+.details .note { color: var(--secondary-text-color); font-size: 12px; margin-top: 4px; }
+.check { display: flex; gap: 8px; align-items: center; cursor: pointer; margin-top: 12px; }
+.check input { width: 18px; height: 18px; accent-color: var(--primary-color); margin: 0; flex: none; }
+dialog {
+  border: 0; border-radius: var(--ha-dialog-border-radius, 16px); padding: 0; width: min(520px, calc(100vw - 32px));
+  background: var(--card-background-color); color: var(--primary-text-color);
+  box-shadow: 0 10px 40px rgba(0,0,0,.4);
+}
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin: 0; padding: 20px 24px 8px; font-size: 20px; font-weight: 400; }
+dialog .body { padding: 4px 24px 8px; line-height: 1.5; max-height: 60vh; overflow-y: auto; }
+dialog ul { margin: 8px 0; padding-left: 20px; }
+dialog .problems { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 13px; }
+dialog .note { color: var(--secondary-text-color); font-size: 12px; margin: 2px 0 0 26px; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; }
+:host([narrow]) nav { width: 100%; border-right: 0; }
+:host([narrow]) main.module nav, :host([narrow]) main.list section { display: none; }
+:host([narrow]) header .file { display: none; }
+:host([narrow]) nav li.selected { border-left-color: transparent; background: none; }
+:host([narrow]) header h1 { flex: 1; }
+:host([narrow]) section { padding: 8px 8px 48px; }
+:host([narrow]) .columns { display: none; }
+:host([narrow]) .grid.row {
+  grid-template-columns: 1fr 60px 40px; gap: 8px 12px;
+  grid-template-areas: "what enabled more" "name name name" "as state state";
+}
+:host([narrow]) .row .what { grid-area: what; }
+:host([narrow]) .row .name { grid-area: name; }
+:host([narrow]) .row .as { grid-area: as; }
+:host([narrow]) .row .state { grid-area: state; }
+:host([narrow]) .row .switch { grid-area: enabled; }
+:host([narrow]) .row .more { grid-area: more; }
+`;
+
+class EpsnetEditorPanel extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._entries = null;
+    this._entryId = null;
+    this._data = null;
+    this._edits = new Map();
+    this._selected = null;
+    this._open = new Set();
+    this._filter = "";
+    this._view = "list";
+    this._busy = false;
+    this._loadError = null;
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first) {
+      this._renderShell();
+      this._loadEntries();
+    } else {
+      this._updateStates();
+    }
+  }
+
+  set narrow(value) {
+    this._narrow = Boolean(value);
+    this.toggleAttribute("narrow", this._narrow);
+    if (this._hass) this._renderHeader();
+  }
+
+  set panel(_value) {}
+  set route(_value) {}
+
+  // -- texts ---------------------------------------------------------------
+
+  _t(key, values = {}) {
+    const language = (this._hass?.language || "en").split("-")[0];
+    let text = (TEXTS[language] || TEXTS.en)[key] ?? TEXTS.en[key] ?? key;
+    for (const [name, value] of Object.entries(values)) text = text.replace(`{${name}}`, value);
+    return text;
+  }
+
+  // -- data ----------------------------------------------------------------
+
+  async _loadEntries() {
+    try {
+      this._entries = await this._hass.callWS({ type: "epsnet/editor/entries" });
+    } catch (err) {
+      this._entries = [];
+      this._loadError = err.message || String(err);
+    }
+    const loaded = this._entries.filter((entry) => entry.loaded);
+    this._entryId = (loaded[0] || this._entries[0])?.entry_id ?? null;
+    this._renderHeader();
+    if (this._entryId) await this._load();
+    else this._renderBody();
+  }
+
+  async _load() {
+    this._loadError = null;
+    try {
+      this._data = await this._hass.callWS({
+        type: "epsnet/editor/load",
+        entry_id: this._entryId,
+        language: this._hass.language,
+      });
+    } catch (err) {
+      this._data = null;
+      this._loadError = err.code === "not_loaded" ? this._t("notLoaded") : err.message || String(err);
+    }
+    this._edits = DRAFTS.get(this._entryId) || new Map();
+    DRAFTS.set(this._entryId, this._edits);
+    // an edit that is what the file says by now is none
+    for (const key of [...this._edits.keys()]) {
+      const [module, channel, field] = JSON.parse(key);
+      const original = this._original(module, channel, field);
+      if (original === undefined || same(original, this._edits.get(key))) this._edits.delete(key);
+    }
+    const modules = this._data?.modules || [];
+    if (!modules.some((module) => module.id === this._selected)) {
+      this._selected = modules[0]?.id ?? null;
+    }
+    this._renderHeader();
+    this._renderBody();
+  }
+
+  _module(id) {
+    return this._data?.modules?.find((module) => module.id === id);
+  }
+
+  _channel(moduleId, key) {
+    return this._module(moduleId)?.channels.find((channel) => channel.key === key);
+  }
+
+  _original(moduleId, key, field) {
+    const target = key === null ? this._module(moduleId) : this._channel(moduleId, key);
+    if (!target || !(field in target)) return undefined;
+    return target[field];
+  }
+
+  _current(moduleId, key, field) {
+    const edit = editKey(moduleId, key, field);
+    return this._edits.has(edit) ? this._edits.get(edit) : this._original(moduleId, key, field);
+  }
+
+  _set(moduleId, key, field, value) {
+    const edit = editKey(moduleId, key, field);
+    if (same(value, this._original(moduleId, key, field))) this._edits.delete(edit);
+    else this._edits.set(edit, value);
+    this._markChanges();
+  }
+
+  _editList() {
+    return [...this._edits.entries()].map(([edit, value]) => {
+      const [module, key, field] = JSON.parse(edit);
+      return { module, key, field, value };
+    });
+  }
+
+  _editCount(moduleId, key) {
+    let count = 0;
+    for (const edit of this._edits.keys()) {
+      const [module, channel] = JSON.parse(edit);
+      if (module === moduleId && (key === undefined || channel === key)) count += 1;
+    }
+    return count;
+  }
+
+  // what an input or output is shown as when its own `as:` says nothing
+  _impliedAs(channel) {
+    return channel.as_default ?? (channel.role === "relay" ? "switch" : "plain");
+  }
+
+  _shownAs(moduleId, channel) {
+    return this._current(moduleId, channel.key, "as") ?? this._impliedAs(channel);
+  }
+
+  _isButton(moduleId, channel) {
+    return (
+      channel.role === "button" ||
+      (channel.role === "input" && this._current(moduleId, channel.key, "as") === "button")
+    );
+  }
+
+  // -- rendering -----------------------------------------------------------
+
+  _renderShell() {
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+      <header></header><div class="banners"></div><main class="list"></main>
+      <datalist id="bits"></datalist><datalist id="numbers"></datalist><dialog></dialog>`;
+    const root = this.shadowRoot;
+    root.querySelector("header").addEventListener("click", (event) => this._headerClick(event));
+    root.querySelector("header").addEventListener("change", (event) => {
+      if (event.target.matches("select.plc")) {
+        this._entryId = event.target.value;
+        this._selected = null;
+        this._load();
+      }
+    });
+    root.querySelector(".banners").addEventListener("click", (event) => {
+      if (event.target.closest("[data-action=reload]")) this._load();
+    });
+    const main = root.querySelector("main");
+    main.addEventListener("input", (event) => this._onInput(event));
+    main.addEventListener("change", (event) => this._onChange(event));
+    main.addEventListener("click", (event) => this._onClick(event));
+    this._renderHeader();
+  }
+
+  _renderHeader() {
+    const header = this.shadowRoot.querySelector("header");
+    if (!header) return;
+    const inModule = this._narrow && this._view === "module";
+    const entries = this._entries || [];
+    const count = this._edits.size;
+    const canEdit = Boolean(this._data?.modules);
+    const label = count
+      ? `${this._t("save")} (${count})`
+      : this._data?.unapplied && canEdit
+        ? this._t("applyFile")
+        : this._t("save");
+    header.innerHTML = `
+      ${
+        inModule
+          ? `<button class="icon-button" data-action="back" title="${esc(this._t("back"))}">${icon("back")}</button>`
+          : this._narrow
+            ? `<button class="icon-button" data-action="menu" title="${esc(this._t("menu"))}">${icon("menu")}</button>`
+            : ""
+      }
+      <h1>EPSNET</h1>
+      ${
+        entries.length > 1
+          ? `<select class="plc">${entries
+              .map(
+                (entry) =>
+                  `<option value="${esc(entry.entry_id)}" ${entry.entry_id === this._entryId ? "selected" : ""}>${esc(entry.title)}</option>`
+              )
+              .join("")}</select>`
+          : ""
+      }
+      <span class="file" title="${esc(this._data?.file || "")}">${esc(this._data?.file || "")}</span>
+      <button class="button" data-action="discard" ${count && !this._busy ? "" : "disabled"}>${esc(this._t("discard"))}</button>
+      <button class="button primary" data-action="save" ${
+        canEdit && !this._busy && (count || this._data?.unapplied) ? "" : "disabled"
+      }>${esc(label)}</button>`;
+  }
+
+  _renderBody() {
+    const root = this.shadowRoot;
+    const banners = root.querySelector(".banners");
+    const main = root.querySelector("main");
+    const data = this._data;
+    banners.innerHTML = "";
+    if (!this._entries?.length || this._loadError || !data || !data.file) {
+      const text = this._loadError || (!this._entries?.length ? this._t("noEntries") : this._t("noFile"));
+      main.innerHTML = `<div class="message">${esc(text)}</div>`;
+      return;
+    }
+    if (data.problems) {
+      banners.innerHTML = `<div class="banner error"><div class="text">${esc(this._t("fileErrors"))}
+        <ul>${data.problems
+          .slice(0, 12)
+          .map((problem) => `<li>${esc(this._t("line", { n: problem.line }))}: ${esc(problem.message)}</li>`)
+          .join("")}${data.problems.length > 12 ? `<li>… (+${data.problems.length - 12})</li>` : ""}</ul></div>
+        <button class="button" data-action="reload">${esc(this._t("reload"))}</button></div>`;
+      main.innerHTML = "";
+      return;
+    }
+    if (data.unapplied) {
+      banners.innerHTML = `<div class="banner"><div class="text">${esc(this._t("unapplied"))}</div></div>`;
+    }
+    root.querySelector("#bits").innerHTML = data.bits.map((name) => `<option value="${esc(name)}">`).join("");
+    root.querySelector("#numbers").innerHTML = data.numbers
+      .map((name) => `<option value="${esc(name)}">`)
+      .join("");
+    main.className = this._view;
+    main.innerHTML = `<nav>
+        <div class="search"><input class="field" type="search" data-role="search"
+          placeholder="${esc(this._t("search"))}" value="${esc(this._filter)}"></div>
+        <ul></ul>
+      </nav><section></section>`;
+    this._renderList();
+    this._renderModule();
+  }
+
+  _matches(module) {
+    const words = this._filter.trim().toLowerCase();
+    if (!words) return true;
+    const texts = [module.name, module.type, module.cib_address, module.id, module.program_name];
+    for (const channel of module.channels) texts.push(channel.name, channel.program_name);
+    return texts.some((text) => text && text.toLowerCase().includes(words));
+  }
+
+  _renderList() {
+    const list = this.shadowRoot.querySelector("nav ul");
+    if (!list) return;
+    const modules = this._data.modules.filter((module) => this._matches(module));
+    list.innerHTML = modules.length
+      ? modules
+          .map((module) => {
+            const name = this._current(module.id, null, "name");
+            const count = this._editCount(module.id);
+            const where = module.cib_address || module.position || "";
+            return `<li data-module="${esc(module.id)}" class="${module.id === this._selected ? "selected" : ""} ${
+              module.in_program ? "" : "absent"
+            }">
+              <span class="name">${esc(name)}</span>
+              <span class="sub">${esc(module.type)}${where ? " · " + esc(where) : ""}${
+                module.in_program ? "" : " · " + esc(this._t("notInProgram"))
+              }</span>
+              ${count ? `<span class="badge">${count}</span>` : ""}
+            </li>`;
+          })
+          .join("")
+      : `<div class="empty">${esc(this._t("nothingFound"))}</div>`;
+  }
+
+  _renderModule() {
+    const section = this.shadowRoot.querySelector("section");
+    if (!section) return;
+    const module = this._module(this._selected);
+    if (!module) {
+      section.innerHTML = "";
+      return;
+    }
+    const chips = [`<span class="chip">${esc(module.type)}</span>`];
+    if (module.cib_address) chips.push(`<span class="chip">CIB <code>${esc(module.cib_address)}</code></span>`);
+    if (module.position) chips.push(`<span class="chip"><code>${esc(module.position)}</code></span>`);
+    chips.push(`<span class="chip">id <code>${esc(module.id)}</code></span>`);
+    if (module.program_name) {
+      chips.push(`<span class="chip">${esc(this._t("programName"))} <code>${esc(module.program_name)}</code></span>`);
+    }
+    if (!module.in_program) chips.push(`<span class="chip warn">${esc(this._t("notInProgram"))}</span>`);
+    section.innerHTML = `
+      <div class="card head">
+        <label for="module-name">${esc(this._t("moduleName"))}</label>
+        <input id="module-name" class="field" data-field="name" data-module-name
+          value="${esc(this._current(module.id, null, "name"))}">
+        <div class="meta">${chips.join("")}</div>
+      </div>
+      <div class="card rows">
+        <div class="grid columns">
+          <span>${esc(this._t("colWhat"))}</span><span>${esc(this._t("colName"))}</span>
+          <span>${esc(this._t("colAs"))}</span><span>${esc(this._t("colValue"))}</span>
+          <span>${esc(this._t("colEnabled"))}</span><span></span>
+        </div>
+        ${[...module.channels]
+          .sort((a, b) => roleRank(a.role) - roleRank(b.role))
+          .map((channel) => this._rowHtml(module, channel))
+          .join("")}
+      </div>`;
+    section.scrollTop = 0;
+    this._markChanges();
+    this._updateStates();
+  }
+
+  _hasDetails(channel) {
+    return "inverted" in channel || "events" in channel || "control" in channel;
+  }
+
+  _rowHtml(module, channel) {
+    const id = module.id;
+    const key = channel.key;
+    const sub = [];
+    if (channel.program_name) sub.push(`<code>${esc(channel.program_name)}</code>`);
+    if (!channel.placed) sub.push(esc(this._t("notPlaced")));
+    let as = "<span></span>";
+    if (channel.as_choices) {
+      const options = [...channel.as_choices];
+      if (channel.role === "input" && !channel.as_default) options.unshift("plain");
+      const shown = this._shownAs(id, channel);
+      as = `<select class="field as" data-field="as" aria-label="${esc(this._t("colAs"))}">${options
+        .map(
+          (option) =>
+            `<option value="${option}" ${option === shown ? "selected" : ""}>${esc(this._t("as_" + option))}</option>`
+        )
+        .join("")}</select>`;
+    }
+    const enabled = this._current(id, key, "enabled") ?? channel.enabled_default;
+    const open = this._open.has(`${id}|${key}`);
+    return `<div class="grid row ${channel.placed ? "" : "absent"}" data-key="${esc(key)}">
+        <div class="what"><div class="label">${esc(channel.label)} <code class="key">${esc(key)}</code></div>
+          <div class="sub" title="${esc(channel.program_name || "")}">${sub.join(" · ")}</div></div>
+        <input class="field name" data-field="name" aria-label="${esc(this._t("colName"))}"
+          value="${esc(this._current(id, key, "name"))}">
+        ${as}
+        ${
+          channel.entity_id
+            ? `<button class="state" data-entity="${esc(channel.entity_id)}" title="${esc(this._t("showEntity"))}"></button>`
+            : "<span></span>"
+        }
+        <label class="switch" title="${esc(this._t("colEnabled"))}"><input type="checkbox" data-field="enabled"
+          aria-label="${esc(this._t("colEnabled"))}" ${enabled ? "checked" : ""}><i></i><b></b></label>
+        ${
+          this._hasDetails(channel)
+            ? `<button class="icon-button more" data-action="more" aria-expanded="${open}" title="${esc(this._t("more"))}">${icon("down")}</button>`
+            : "<span></span>"
+        }
+      </div>
+      ${this._hasDetails(channel) ? `<div class="details" data-details="${esc(key)}" ${open ? "" : "hidden"}>${open ? this._detailsHtml(module, channel) : ""}</div>` : ""}`;
+  }
+
+  _detailsHtml(module, channel) {
+    const id = module.id;
+    const key = channel.key;
+    const parts = [];
+    if ("inverted" in channel) {
+      parts.push(`<div><label class="check"><input type="checkbox" data-field="inverted" ${
+        this._current(id, key, "inverted") ? "checked" : ""
+      }><span>${esc(this._t("inverted"))}</span></label></div>`);
+    }
+    if ("events" in channel && this._isButton(id, channel)) {
+      const events = this._current(id, key, "events") || {};
+      const lines = EVENTS.map((event) => {
+        const how = events[event];
+        const mode = !how ? "" : how === "scan" ? "scan" : "counter";
+        const options = [["", "eventOff"]];
+        if (event !== "double") options.push(["scan", "eventScan"]);
+        options.push(["counter", "eventCounter"]);
+        return `<div class="triple"><span>${esc(this._t("event_" + event))}</span>
+          <select class="field" data-event="${event}">${options
+            .map(([value, text]) => `<option value="${value}" ${value === mode ? "selected" : ""}>${esc(this._t(text))}</option>`)
+            .join("")}</select>
+          ${
+            mode === "counter"
+              ? `<input class="field" list="numbers" data-counter="${event}" placeholder="${esc(this._t("counterVariable"))}" value="${esc(how.counter || "")}">`
+              : "<span></span>"
+          }</div>`;
+      });
+      const scanned = Object.values(events).includes("scan");
+      parts.push(`<div><h3>${esc(this._t("events"))}</h3>${lines.join("")}${
+        scanned ? `<div class="note">${esc(this._t("scanNote"))}</div>` : ""
+      }</div>`);
+    }
+    if ("control" in channel) {
+      const control = this._current(id, key, "control") || "";
+      const commands = this._current(id, key, "commands") || {};
+      parts.push(`<div><h3>${esc(this._t("control"))}</h3>
+        <select class="field" data-field="control">
+          <option value="">${esc(this._t("control_auto"))}</option>
+          ${channel.control_choices
+            .map((choice) => `<option value="${choice}" ${choice === control ? "selected" : ""}>${esc(this._t("control_" + choice))}</option>`)
+            .join("")}
+        </select></div>
+        <div><h3>${esc(this._t("commands"))}</h3>
+        ${channel.command_roles
+          .map(
+            (role) => `<div class="pair"><span>${esc(this._t("command_" + role))}</span>
+              <input class="field" list="${role === "level" ? "numbers" : "bits"}" data-command="${role}"
+                placeholder="${esc(this._t("variable"))}" value="${esc(commands[role] || "")}"></div>`
+          )
+          .join("")}</div>`);
+    }
+    return parts.join("");
+  }
+
+  _refreshDetails(module, channel) {
+    const details = this.shadowRoot.querySelector(`[data-details="${CSS.escape(channel.key)}"]`);
+    if (!details) return;
+    const open = this._open.has(`${module.id}|${channel.key}`);
+    details.hidden = !open;
+    details.innerHTML = open ? this._detailsHtml(module, channel) : "";
+  }
+
+  // what is changed: the Save button, the list's counters, the rows' marks
+  _markChanges() {
+    this._renderHeader();
+    this._renderList();
+    const section = this.shadowRoot.querySelector("section");
+    if (!section || !this._selected) return;
+    for (const row of section.querySelectorAll(".row")) {
+      const changed = this._editCount(this._selected, row.dataset.key) > 0;
+      row.classList.toggle("changed", changed);
+      section.querySelector(`[data-details="${CSS.escape(row.dataset.key)}"]`)?.classList.toggle("changed", changed);
+    }
+  }
+
+  _updateStates() {
+    const hass = this._hass;
+    for (const cell of this.shadowRoot.querySelectorAll(".state[data-entity]")) {
+      const state = hass.states[cell.dataset.entity];
+      let text = "–";
+      if (state) {
+        text = hass.formatEntityState
+          ? hass.formatEntityState(state)
+          : `${state.state} ${state.attributes.unit_of_measurement || ""}`.trim();
+      }
+      if (cell.textContent !== text) cell.textContent = text;
+      cell.classList.toggle("on", state?.state === "on");
+    }
+  }
+
+  // -- what the user does --------------------------------------------------
+
+  _rowOf(target) {
+    const holder = target.closest("[data-key], [data-details]");
+    if (!holder) return null;
+    const key = holder.dataset.key ?? holder.dataset.details;
+    const module = this._module(this._selected);
+    const channel = module && this._channel(module.id, key);
+    return channel ? { module, channel } : null;
+  }
+
+  _onInput(event) {
+    const target = event.target;
+    if (target.dataset.role === "search") {
+      this._filter = target.value;
+      this._renderList();
+      return;
+    }
+    if (target.dataset.field !== "name") return;
+    const value = target.value.trim();
+    target.classList.toggle("invalid", !value);
+    if (!value) return;
+    if (target.hasAttribute("data-module-name")) this._set(this._selected, null, "name", value);
+    else {
+      const row = this._rowOf(target);
+      if (row) this._set(row.module.id, row.channel.key, "name", value);
+    }
+  }
+
+  _onChange(event) {
+    const target = event.target;
+    if (target.dataset.field === "name") {
+      // a name left empty goes back to what it was
+      if (!target.value.trim()) {
+        const row = target.hasAttribute("data-module-name") ? null : this._rowOf(target);
+        target.value = this._current(this._selected, row ? row.channel.key : null, "name");
+        target.classList.remove("invalid");
+      }
+      return;
+    }
+    const row = this._rowOf(target);
+    if (!row) return;
+    const { module, channel } = row;
+    const id = module.id;
+    const key = channel.key;
+    if (target.dataset.field === "enabled") {
+      const original = this._original(id, key, "enabled");
+      const value = target.checked;
+      this._set(id, key, "enabled", original === null && value === channel.enabled_default ? null : value);
+    } else if (target.dataset.field === "as") {
+      const value = target.value;
+      this._set(id, key, "as", value === this._impliedAs(channel) ? null : value);
+      if (!this._isButton(id, channel) && "events" in channel) this._set(id, key, "events", {});
+      this._refreshDetails(module, channel);
+    } else if (target.dataset.field === "inverted") {
+      this._set(id, key, "inverted", target.checked);
+    } else if (target.dataset.field === "control") {
+      this._set(id, key, "control", target.value || null);
+    } else if (target.dataset.command) {
+      const commands = { ...(this._current(id, key, "commands") || {}) };
+      const value = target.value.trim();
+      if (value) commands[target.dataset.command] = value;
+      else delete commands[target.dataset.command];
+      const ordered = {};
+      for (const role of channel.command_roles) if (commands[role]) ordered[role] = commands[role];
+      this._set(id, key, "commands", ordered);
+    } else if (target.dataset.event || target.dataset.counter) {
+      const details = target.closest("[data-details]");
+      const events = {};
+      for (const event_ of EVENTS) {
+        const mode = details.querySelector(`[data-event="${event_}"]`)?.value;
+        if (mode === "scan") events[event_] = "scan";
+        else if (mode === "counter") {
+          events[event_] = { counter: details.querySelector(`[data-counter="${event_}"]`)?.value.trim() || "" };
+        }
+      }
+      // a counter without its variable yet is kept on the page, and refused at saving
+      this._set(id, key, "events", events);
+      if (target.dataset.event) this._refreshDetails(module, channel);
+    }
+  }
+
+  _onClick(event) {
+    const item = event.target.closest("nav li[data-module]");
+    if (item) {
+      this._selected = item.dataset.module;
+      this._view = "module";
+      this.shadowRoot.querySelector("main").className = this._view;
+      this._renderHeader();
+      this._renderList();
+      this._renderModule();
+      return;
+    }
+    const state = event.target.closest(".state[data-entity]");
+    if (state) {
+      this.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId: state.dataset.entity },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return;
+    }
+    const more = event.target.closest("[data-action=more]");
+    if (more) {
+      const row = this._rowOf(more);
+      const name = `${row.module.id}|${row.channel.key}`;
+      if (this._open.has(name)) this._open.delete(name);
+      else this._open.add(name);
+      more.setAttribute("aria-expanded", this._open.has(name));
+      this._refreshDetails(row.module, row.channel);
+    }
+  }
+
+  _headerClick(event) {
+    const action = event.target.closest("[data-action]")?.dataset.action;
+    if (action === "menu") {
+      this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+    } else if (action === "back") {
+      this._view = "list";
+      this.shadowRoot.querySelector("main").className = this._view;
+      this._renderHeader();
+    } else if (action === "discard") {
+      this._edits.clear();
+      this._renderHeader();
+      this._renderBody();
+    } else if (action === "save") {
+      this._save();
+    }
+  }
+
+  _toast(message) {
+    this.dispatchEvent(
+      new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true })
+    );
+  }
+
+  _dialog(title, body, actions) {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    dialog.innerHTML = `<h2>${esc(title)}</h2><div class="body">${body}</div>
+      <div class="actions">${actions
+        .map(
+          (action, index) =>
+            `<button class="button ${action.primary ? "primary" : ""}" data-index="${index}">${esc(action.text)}</button>`
+        )
+        .join("")}</div>`;
+    dialog.onclick = (event) => {
+      const index = event.target.closest("[data-index]")?.dataset.index;
+      if (index !== undefined) actions[Number(index)].run(dialog);
+    };
+    dialog.oncancel = (event) => {
+      if (this._busy) event.preventDefault();
+    };
+    if (!dialog.open) dialog.showModal();
+    return dialog;
+  }
+
+  _showProblems(problems) {
+    const lines = problems
+      .map(
+        (problem) =>
+          `<li>${problem.line ? esc(this._t("line", { n: problem.line })) + ": " : ""}${esc(problem.message)}</li>`
+      )
+      .join("");
+    this._dialog(this._t("cannotSave"), `<ul class="problems">${lines}</ul>`, [
+      { text: this._t("close"), primary: true, run: (dialog) => dialog.close() },
+    ]);
+  }
+
+  async _failed(err) {
+    this.shadowRoot.querySelector("dialog").close();
+    if (err.code === "file_changed") {
+      await this._load();
+      this._toast(this._t("fileChanged"));
+    } else {
+      this._toast(err.message || String(err));
+    }
+  }
+
+  async _save() {
+    const request = { entry_id: this._entryId, version: this._data.version, edits: this._editList() };
+    this._busy = true;
+    this._renderHeader();
+    let result;
+    try {
+      result = await this._hass.callWS({ type: "epsnet/editor/plan", ...request });
+    } catch (err) {
+      this._busy = false;
+      await this._failed(err);
+      this._renderHeader();
+      return;
+    }
+    this._busy = false;
+    this._renderHeader();
+    if (result.problems) {
+      this._showProblems(result.problems);
+      return;
+    }
+    const plan = result.plan;
+    if (!plan) {
+      // what is edited is what is applied already
+      this._edits.clear();
+      await this._load();
+      this._toast(this._t("nothingToChange"));
+      return;
+    }
+    const lines = [];
+    if (plan.added) lines.push(this._t("planAdded", { n: plan.added }));
+    if (plan.changed) lines.push(this._t("planChanged", { n: plan.changed, r: plan.renamed }));
+    if (plan.removed) lines.push(this._t("planRemoved", { n: plan.removed }));
+    if (plan.replaced) lines.push(this._t("planReplaced", { n: plan.replaced }));
+    if (plan.enabled) lines.push(this._t("planEnabled", { n: plan.enabled }));
+    if (plan.disabled) lines.push(this._t("planDisabled", { n: plan.disabled }));
+    if (plan.new_modules) lines.push(this._t("planNewModules", { n: plan.new_modules }));
+    if (plan.replaced_modules.length) {
+      lines.push(
+        this._t("planReplacedModules", {
+          list: plan.replaced_modules.map(([module, old, now]) => `${module} (${old} → ${now})`).join(", "),
+        })
+      );
+    }
+    const body = lines.length
+      ? `<div>${esc(this._t("dialogIntro"))}</div><ul>${lines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>`
+      : `<div>${esc(this._t("planFileOnly"))}</div>`;
+    const rename = plan.renamed
+      ? `<label class="check"><input type="checkbox" data-rename><span>${esc(this._t("renameIds"))}</span></label>
+         <div class="note">${esc(this._t("renameIdsNote"))}</div>`
+      : "";
+    this._dialog(this._t("dialogTitle"), body + rename, [
+      { text: this._t("cancel"), run: (dialog) => dialog.close() },
+      { text: this._t("apply"), primary: true, run: (dialog) => this._apply(dialog, request) },
+    ]);
+  }
+
+  async _apply(dialog, request) {
+    if (this._busy) return;
+    this._busy = true;
+    const rename = Boolean(dialog.querySelector("[data-rename]")?.checked);
+    for (const button of dialog.querySelectorAll("button")) button.disabled = true;
+    dialog.querySelector(".button.primary").textContent = this._t("applying");
+    this._renderHeader();
+    try {
+      const result = await this._hass.callWS({
+        type: "epsnet/editor/save",
+        ...request,
+        rename_entity_ids: rename,
+      });
+      this._busy = false;
+      if (result.problems) {
+        this._showProblems(result.problems);
+        this._renderHeader();
+        return;
+      }
+      dialog.close();
+      this._edits.clear();
+      await this._load();
+      this._toast(this._t("applied"));
+    } catch (err) {
+      this._busy = false;
+      await this._failed(err);
+      this._renderHeader();
+    }
+  }
+}
+
+if (!customElements.get("epsnet-editor-panel")) {
+  customElements.define("epsnet-editor-panel", EpsnetEditorPanel);
+}

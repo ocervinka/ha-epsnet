@@ -136,7 +136,8 @@ what they change (entities added, removed, replaced) and waits for your confirma
 At the first start the integration writes one file per PLC into Home Assistant's config folder:
 `epsnet/<name of the PLC>.yaml` (Configure shows the exact path). It lists every module the PLC
 program uses, every input and output of it, and the program's variables. It is yours to edit,
-with any editor (the *File editor* or *Studio Code Server* add-on, or over Samba or SSH).
+with any editor (the *File editor* or *Studio Code Server* add-on, or over Samba or SSH). Names and
+the most common settings can also be changed on a page in Home Assistant, see "The editor".
 
 **A changed file does nothing until you apply it.** **Configure → Apply the config file** reads
 the file and checks it as a whole:
@@ -289,6 +290,24 @@ For names and for `enabled` the last change wins, wherever you made it:
 The entity ID, area, labels, icon and what you set for display stay in Home Assistant only. So
 does everything set on the entity that writes a press of a button and on a button's events
 entity: they have no keys of their own in the file.
+
+### The editor
+
+The sidebar has an **EPSNET** page for administrators. It shows the modules of the file. For
+each input and output you can change its name, what it is shown as and whether its entity is
+enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
+how an output is switched and its command variables. Each row also shows the name its variable
+has in the PLC program and its value now; clicking the value opens the entity.
+
+**Save** shows what will change, as **Apply the config file** does, and after you confirm writes
+the changes into the file and applies it. Only the changed keys are written: your comments and
+the rest of the file stay as they are.
+
+- Changes you made in the file by hand and did not apply yet are applied along. The page says so
+  before you save.
+- A file with errors is shown with its errors. Nothing can be changed on the page until the file
+  is corrected.
+- Rules, the variable lists and a module's type and address are changed in the file only.
 
 ### Controlling outputs
 

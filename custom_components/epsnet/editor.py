@@ -1,0 +1,517 @@
+"""The editor: a page in Home Assistant that changes the config file.
+
+The page shows the modules of the file with their inputs and outputs and
+sends back what the user changed. Saving writes the changes into the file,
+whose other parts stay as they are, and applies the file as Configure does:
+first the plan of what changes, then, once the user confirms, the apply.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+import hashlib
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+
+from .config_edit import update_text
+from .config_file import (
+    AS_BY_ROLE,
+    COMMAND_ROLES,
+    CONTROLS,
+    EVENTS,
+    OUTPUT_ROLES,
+    ConfigFile,
+    ConfigFileError,
+    EventSource,
+    channels_by_key,
+    has_front_buttons,
+    load_config,
+)
+from .const import DOMAIN
+
+PANEL_URL_PATH = "epsnet"
+PANEL_ELEMENT = "epsnet-editor-panel"
+_STATIC_URL = "/epsnet_static/editor.js"
+_SET_UP = f"{DOMAIN}_editor"
+
+MODULE_FIELDS = ("name",)
+CHANNEL_FIELDS = ("name", "enabled", "as", "inverted", "events", "control", "commands")
+
+
+class EditError(ValueError):
+    """An edit the page sent cannot be made."""
+
+
+def text_version(text: str) -> str:
+    """Tells one text of the file from another: an edit is for the text it was made on."""
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+# -- the edits ---------------------------------------------------------------
+
+
+def _events(value: Any) -> dict[str, EventSource]:
+    if not isinstance(value, dict) or set(value) - set(EVENTS):
+        raise EditError("events: single, double and long are expected")
+    events = {}
+    for event in EVENTS:
+        how = value.get(event)
+        if how in (None, "", False):
+            continue
+        if how == "scan":
+            events[event] = EventSource("scan")
+        elif isinstance(how, dict) and isinstance(how.get("counter"), str) and how["counter"]:
+            events[event] = EventSource("counter", how["counter"])
+        else:
+            raise EditError(f"events: {event} is `scan` or a counter variable")
+    return events
+
+
+def _commands(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict) or set(value) - set(COMMAND_ROLES):
+        raise EditError("commands: on, off, toggle and level are expected")
+    return {
+        role: value[role].strip()
+        for role in COMMAND_ROLES
+        if isinstance(value.get(role), str) and value[role].strip()
+    }
+
+
+def _channel_value(field: str, value: Any) -> tuple[str, Any]:
+    """(the config's attribute, its value) for one edited key of an input or output."""
+    if field == "name":
+        if not isinstance(value, str) or not value.strip():
+            raise EditError("a name cannot be empty")
+        return "name", value.strip()
+    if field == "enabled":
+        if value is not None and not isinstance(value, bool):
+            raise EditError("enabled: true or false is expected")
+        return "enabled", value
+    if field == "as":
+        if value is not None and not isinstance(value, str):
+            raise EditError("as: a word is expected")
+        return "shown_as", value or None
+    if field == "inverted":
+        return "inverted", bool(value)
+    if field == "events":
+        return "events", _events(value)
+    if field == "control":
+        if value is not None and value not in CONTROLS:
+            raise EditError(f"control: one of {', '.join(CONTROLS)} is expected")
+        return "control", value or None
+    if field == "commands":
+        return "commands", _commands(value)
+    raise EditError(f"`{field}` cannot be changed here")
+
+
+def _with_commands(config: ConfigFile, target: str, commands: dict[str, str]) -> ConfigFile:
+    """The variable lists after an output's command variables changed.
+
+    A free variable the output now uses is attached to it, by hand; one it
+    no longer uses is free again.
+    """
+    wanted = set(commands.values())
+    released = [v for v in config.attached if v.used_by == target and v.name not in wanted]
+    attached = [v for v in config.attached if v not in released]
+    free = list(config.free)
+    for name in sorted(wanted):
+        found = next((v for v in free if v.name == name), None)
+        if found is not None:
+            free.remove(found)
+            attached.append(
+                replace(found, used_by=target, by="hand", entity_name=None, enabled=None)
+            )
+    free.extend(replace(v, used_by=None, by=None) for v in released)
+    free.sort(key=lambda v: (v.name.lower(), v.name))
+    return replace(config, attached=tuple(attached), free=tuple(free))
+
+
+def edit_config(config: ConfigFile, edits: list[dict[str, Any]]) -> ConfigFile:
+    """``config`` with the page's edits made.
+
+    Each edit is ``{"module": id, "key": input or output (None: the module),
+    "field": ..., "value": ...}``. What an edit makes pointless goes with it:
+    the events of an input that is no longer a button, ``control: commands``
+    of an output left without command variables.
+    """
+    for edit in edits:
+        module_id, key, field = edit.get("module"), edit.get("key"), edit.get("field")
+        module = next((m for m in config.modules if m.id == module_id), None)
+        if module is None:
+            raise EditError(f"the file has no module `{module_id}`")
+        if key is None:
+            if field not in MODULE_FIELDS:
+                raise EditError(f"`{field}` of a module cannot be changed here")
+            value = edit.get("value")
+            if not isinstance(value, str) or not value.strip():
+                raise EditError("a name cannot be empty")
+            changed = replace(module, name=value.strip())
+        else:
+            channel = module.channels.get(key)
+            if channel is None:
+                raise EditError(f"`{module_id}` has no `{key}` in the file")
+            attribute, value = _channel_value(field, edit.get("value"))
+            channel = replace(channel, **{attribute: value})
+            role = channels_by_key(module.info)[key].role
+            if role == "input" and channel.shown_as != "button" and channel.events:
+                channel = replace(channel, events={})
+            if channel.control == "commands" and not channel.commands:
+                channel = replace(channel, control=None)
+            changed = replace(module, channels={**module.channels, key: channel})
+            if field == "commands":
+                config = _with_commands(config, f"{module_id}/{key}", channel.commands)
+        config = replace(
+            config, modules=tuple(changed if m.id == module_id else m for m in config.modules)
+        )
+    return config
+
+
+def edited_text(text: str, edits: list[dict[str, Any]]) -> str:
+    """The file's ``text`` with the edits made, read and checked as a whole.
+
+    Raises ConfigFileError when the file, before or after, has errors.
+    """
+    if not edits:
+        load_config(text)
+        return text
+    changed = update_text(text, edit_config(load_config(text), edits))
+    load_config(changed)
+    return changed
+
+
+# -- what the page shows -----------------------------------------------------
+
+@callback
+def _entity_ids(hass: HomeAssistant, entry) -> dict[str, str]:
+    """The entity of each input, output and variable, by its key."""
+    prefix = f"{entry.entry_id}_"
+    return {
+        item.unique_id.removeprefix(prefix): item.entity_id
+        for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if item.unique_id.startswith(prefix)
+    }
+
+
+def editor_view(
+    text: str, layout, entity_ids: dict[str, str], language: str | None
+) -> dict[str, Any]:
+    """The modules of the file's ``text`` as the page shows them."""
+    from .file_catalog import _NUMBER_TYPES, _ROLES, place_modules
+    from .module_names import channel_name
+
+    config = load_config(text)
+    placed = {module.place: module for module in place_modules(layout)}
+    modules = []
+    for module in config.modules:
+        info = module.info
+        known = channels_by_key(info)
+        in_program = placed.get((module.type, module.cib_address or f"@{module.position}"))
+        channels = []
+        for key, channel in module.channels.items():
+            definition = known[key]
+            role = definition.role
+            choices = AS_BY_ROLE.get(role, ())
+            item: dict[str, Any] = {
+                "key": key,
+                "label": channel_name(definition, language),
+                "role": role,
+                "name": channel.name,
+                "program_name": channel.program_name,
+                "enabled": channel.enabled,
+                "enabled_default": definition.enabled_by_default and not _ROLES[role][3],
+                "placed": in_program is not None and key in in_program.channels,
+                "entity_id": entity_ids.get(f"{module.id}_{key}"),
+            }
+            if len(choices) > 1:
+                item["as"] = channel.shown_as
+                item["as_choices"] = list(choices)
+                # what it is without its own `as:`: by the rules, else plain
+                item["as_default"] = config.shown_as(replace(channel, shown_as=None), role)
+            if role == "input":
+                item["inverted"] = channel.inverted
+            if role in ("input", "button"):
+                item["events"] = {
+                    event: (
+                        "scan" if source.method == "scan" else {"counter": source.counter}
+                    )
+                    for event, source in channel.events.items()
+                }
+            if role in OUTPUT_ROLES:
+                item["control"] = channel.control
+                item["control_choices"] = [
+                    control
+                    for control in CONTROLS
+                    if control != "front_button" or has_front_buttons(info)
+                ]
+                item["commands"] = dict(channel.commands)
+                item["command_roles"] = [
+                    command
+                    for command in COMMAND_ROLES
+                    if command != "level" or role == "dimmer"
+                ]
+            channels.append(item)
+        modules.append(
+            {
+                "id": module.id,
+                "type": module.type,
+                "name": module.name,
+                "cib_address": module.cib_address,
+                "position": module.position,
+                "program_name": module.program_name,
+                "in_program": in_program is not None,
+                "channels": channels,
+            }
+        )
+    variables = config.variables
+    return {
+        "modules": modules,
+        # variables a command can be: a bit that can be written, a number for a level
+        "bits": sorted(
+            {v.name for v in variables if v.data_type == "BOOL" and v.access != "read_only"}
+        ),
+        "numbers": sorted({v.name for v in variables if v.data_type in _NUMBER_TYPES}),
+    }
+
+
+# -- the page's commands -----------------------------------------------------
+
+
+def _problems(err: ConfigFileError) -> list[dict[str, Any]]:
+    return [{"line": problem.line, "message": problem.message} for problem in err.problems]
+
+
+def _entry_and_runtime(hass: HomeAssistant, connection, msg):
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    runtime = hass.data.get(DOMAIN, {}).get(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or runtime is None:
+        connection.send_error(msg["id"], "not_loaded", "This PLC is not loaded")
+        return None
+    return entry, runtime
+
+
+@websocket_api.websocket_command({vol.Required("type"): "epsnet/editor/entries"})
+@websocket_api.require_admin
+@callback
+def _ws_entries(hass: HomeAssistant, connection, msg) -> None:
+    """The PLCs set up, and whether each has a config file."""
+    loaded = hass.data.get(DOMAIN, {})
+    connection.send_result(
+        msg["id"],
+        [
+            {
+                "entry_id": entry.entry_id,
+                "title": entry.title,
+                "loaded": entry.entry_id in loaded,
+                "file": (
+                    loaded[entry.entry_id].config_path if entry.entry_id in loaded else None
+                ),
+            }
+            for entry in hass.config_entries.async_entries(DOMAIN)
+        ],
+    )
+
+
+async def _async_file(hass: HomeAssistant, entry, runtime) -> tuple[str, str] | None:
+    """(the file's text, the text applied), with what Home Assistant changed written first."""
+    from .config_store import async_read_file, async_write_pending
+
+    if runtime.sync is not None:
+        await runtime.sync.async_settle()
+    await async_write_pending(hass, entry)
+    return await async_read_file(hass, entry)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "epsnet/editor/load",
+        vol.Required("entry_id"): str,
+        vol.Optional("language"): vol.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_load(hass: HomeAssistant, connection, msg) -> None:
+    """The file as the page shows it; its errors when it cannot be read."""
+    found = _entry_and_runtime(hass, connection, msg)
+    if found is None:
+        return
+    entry, runtime = found
+    read = await _async_file(hass, entry, runtime)
+    if read is None:
+        connection.send_result(msg["id"], {"file": None})
+        return
+    text, applied = read
+    result: dict[str, Any] = {
+        "file": runtime.config_path,
+        "version": text_version(text),
+        "unapplied": text != applied,
+    }
+    try:
+        result |= await hass.async_add_executor_job(
+            editor_view,
+            text,
+            runtime.catalog.runtime_inventory.program_layout,
+            _entity_ids(hass, entry),
+            msg.get("language"),
+        )
+    except ConfigFileError as err:
+        result["problems"] = _problems(err)
+    connection.send_result(msg["id"], result)
+
+
+_EDITS = {
+    vol.Required("entry_id"): str,
+    vol.Required("version"): str,
+    vol.Required("edits"): [
+        {
+            vol.Required("module"): str,
+            vol.Optional("key"): vol.Any(str, None),
+            vol.Required("field"): str,
+            vol.Optional("value"): object,
+        }
+    ],
+}
+
+
+async def _async_edited(hass: HomeAssistant, connection, msg, entry, runtime) -> str | None:
+    """The file's text with the page's edits; None when an error was sent."""
+    read = await _async_file(hass, entry, runtime)
+    if read is None:
+        connection.send_error(msg["id"], "no_file", "This PLC has no config file yet")
+        return None
+    if text_version(read[0]) != msg["version"]:
+        connection.send_error(
+            msg["id"], "file_changed", "The file was changed in the meantime"
+        )
+        return None
+    try:
+        return await hass.async_add_executor_job(edited_text, read[0], msg["edits"])
+    except EditError as err:
+        connection.send_result(msg["id"], {"problems": [{"line": 0, "message": str(err)}]})
+    except ConfigFileError as err:
+        connection.send_result(msg["id"], {"problems": _problems(err)})
+    return None
+
+
+@websocket_api.websocket_command({vol.Required("type"): "epsnet/editor/plan", **_EDITS})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_plan(hass: HomeAssistant, connection, msg) -> None:
+    """What saving the edits would change. Nothing is written."""
+    from .config_apply import async_plan
+
+    found = _entry_and_runtime(hass, connection, msg)
+    if found is None:
+        return
+    entry, runtime = found
+    text = await _async_edited(hass, connection, msg, entry, runtime)
+    if text is None:
+        return
+    try:
+        plan = await async_plan(hass, entry, runtime, text=text)
+    except ConfigFileError as err:
+        connection.send_result(msg["id"], {"problems": _problems(err)})
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            "plan": None
+            if plan is None
+            else {
+                **{name: len(getattr(plan, name)) for name in ("added", "changed", "removed", "replaced", "renamed")},
+                "enabled": len(plan.enable),
+                "disabled": len(plan.disable),
+                "new_modules": len(plan.new_modules),
+                "replaced_modules": [list(item) for item in plan.replaced_modules],
+            }
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "epsnet/editor/save",
+        **_EDITS,
+        vol.Optional("rename_entity_ids", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_save(hass: HomeAssistant, connection, msg) -> None:
+    """Write the edits into the file and apply it."""
+    from .config_apply import async_apply, async_plan
+    from .config_store import async_write_file
+
+    found = _entry_and_runtime(hass, connection, msg)
+    if found is None:
+        return
+    entry, runtime = found
+    text = await _async_edited(hass, connection, msg, entry, runtime)
+    if text is None:
+        return
+    try:
+        plan = await async_plan(hass, entry, runtime, text=text)
+    except ConfigFileError as err:
+        connection.send_result(msg["id"], {"problems": _problems(err)})
+        return
+    await async_write_file(hass, entry, text)
+    if plan is not None:
+        await async_apply(hass, entry, plan, rename_entity_ids=msg["rename_entity_ids"])
+    connection.send_result(msg["id"], {"applied": plan is not None})
+
+
+# -- the page itself ---------------------------------------------------------
+
+
+async def async_setup_editor(hass: HomeAssistant) -> None:
+    """Make the page and its commands available; once, for all PLCs."""
+    state = hass.data.setdefault(_SET_UP, {})
+    if not state.get("commands"):
+        state["commands"] = True
+        for command in (_ws_entries, _ws_load, _ws_plan, _ws_save):
+            websocket_api.async_register_command(hass, command)
+    # without Home Assistant's frontend there is no page to show (the tests)
+    if state.get("page") or "frontend" not in hass.config.components:
+        return
+    state["page"] = True
+    from homeassistant.components import panel_custom
+    from homeassistant.components.http import StaticPathConfig
+    from homeassistant.loader import async_get_integration
+
+    script = Path(__file__).parent / "frontend" / "editor.js"
+    if not state.get("script"):
+        state["script"] = True
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(_STATIC_URL, str(script), cache_headers=False)]
+        )
+    integration = await async_get_integration(hass, DOMAIN)
+    # a changed script gets another address, so no browser shows the old one
+    changed = await hass.async_add_executor_job(lambda: int(script.stat().st_mtime))
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_ELEMENT,
+        sidebar_title="EPSNET",
+        sidebar_icon="mdi:tune-variant",
+        module_url=f"{_STATIC_URL}?v={integration.version}-{changed}",
+        require_admin=True,
+        config={},
+    )
+
+
+@callback
+def async_remove_editor(hass: HomeAssistant) -> None:
+    """The last PLC is gone: the page leaves the sidebar."""
+    state = hass.data.get(_SET_UP, {})
+    if not state.get("page"):
+        return
+    from homeassistant.components import frontend
+
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    state["page"] = False
