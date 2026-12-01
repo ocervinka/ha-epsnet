@@ -18,7 +18,7 @@ from homeassistant.data_entry_flow import FlowResult
 import voluptuous as vol
 
 from .config_flow import NamesChange, ReimportSteps, apply_reimport
-from .const import CONF_MAP
+from .const import CONF_MAP, DOMAIN
 
 
 class NamesOutdatedRepairFlow(ReimportSteps, RepairsFlow):
@@ -100,6 +100,21 @@ class NamesOutdatedRepairFlow(ReimportSteps, RepairsFlow):
             entry = self._reimport_config_entry()
             if entry is None or self._result is None:
                 return self.async_abort(reason="entry_gone")
+            runtime = (self.hass.data.get(DOMAIN) or {}).get(entry.entry_id)
+            if user_input is None and runtime is not None:
+                # the names are read; say what they change before anything does
+                from .config_apply import async_plan_import
+
+                plan = await async_plan_import(self.hass, entry, runtime, self._result.entries)
+                if plan is not None and plan.changes_entities:
+                    return self.async_show_form(
+                        step_id="reimport_done",
+                        data_schema=vol.Schema({}),
+                        description_placeholders={
+                            **plan.counts(),
+                            "variables": str(self._result.address_count),
+                        },
+                    )
             self._change = apply_reimport(self.hass, entry, self._result, notify=False)
         if self._change.changed:
             return await self.async_step_done_changed()

@@ -452,6 +452,11 @@
             "title": "The names are unchanged",
             "description": "The new program has the same variables at the same places as before (variables: {variables}). Nothing had to change.",
             "submit": "Done"
+          },
+          "reimport_done": {
+            "title": "Use the variable names that were read",
+            "description": "{variables} variable names were read. Nothing has changed yet. Using them changes this:\n\n- entities added: {added}\n- entities changed: {changed} (of them with another name: {renamed})\n- entities removed: {removed}\n- entities replaced by one of another kind: {replaced} (their history starts again)\n- entities enabled: {enabled}, disabled: {disabled}\n\nRules that match no variable: {unused_rules}",
+            "submit": "Use these names"
           }
         },
         "progress": {

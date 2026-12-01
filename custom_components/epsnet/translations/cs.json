@@ -452,6 +452,11 @@
             "title": "Názvy se nezměnily",
             "description": "Nový program má stejné proměnné na stejných místech jako dosud (proměnných: {variables}). Nic se měnit nemuselo.",
             "submit": "Hotovo"
+          },
+          "reimport_done": {
+            "title": "Použít načtené názvy proměnných",
+            "description": "Načteno názvů proměnných: {variables}. Zatím se nic nezměnilo. Po jejich použití:\n\n- přibude entit: {added}\n- změní se entit: {changed} (z toho s jiným názvem: {renamed})\n- odebere se entit: {removed}\n- nahradí se entitou jiného typu: {replaced} (jejich historie začne znovu)\n- povolí se entit: {enabled}, zakáže se: {disabled}\n\nPravidla, která neodpovídají žádné proměnné: {unused_rules}",
+            "submit": "Použít tyto názvy"
           }
         },
         "progress": {

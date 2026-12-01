@@ -452,6 +452,11 @@
             "title": "Názvy sa nezmenili",
             "description": "Nový program má rovnaké premenné na rovnakých miestach ako doteraz (premenných: {variables}). Nič sa meniť nemuselo.",
             "submit": "Hotovo"
+          },
+          "reimport_done": {
+            "title": "Použiť načítané názvy premenných",
+            "description": "Načítaných názvov premenných: {variables}. Zatiaľ sa nič nezmenilo. Po ich použití:\n\n- pribudne entít: {added}\n- zmení sa entít: {changed} (z toho s iným názvom: {renamed})\n- odoberie sa entít: {removed}\n- nahradí sa entitou iného typu: {replaced} (ich história začne znovu)\n- povolí sa entít: {enabled}, zakáže sa: {disabled}\n\nPravidlá, ktoré nezodpovedajú žiadnej premennej: {unused_rules}",
+            "submit": "Použiť tieto názvy"
           }
         },
         "progress": {
