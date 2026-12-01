@@ -46,7 +46,6 @@ from .const import (
     CONF_MAP_FILE,
     CONF_NAME,
     CONF_PORT,
-    CONF_PROGRAM_FIRST,
     CONF_SCAN_INTERVAL,
     DEFAULT_FAST_SCAN_INTERVAL,
     DEFAULT_LOCAL_PORT,
@@ -183,39 +182,32 @@ async def _pump_progress(flow: ProgressSteps, manager, task: asyncio.Task) -> No
             LOGGER.debug("progress refresh skipped: %r", err)
 
 
-def _module_entities_of_the_map(result: SetupResult):
-    """The map's entities on modules: not the program's, not plain variables."""
-    return (
-        entity
-        for entity in result.catalog.entities
-        if not entity.from_program and not entity.variable
-    )
-
-
-def _map_gives_entities(result: SetupResult) -> bool:
-    """True when the map itself gave a module at least one entity (not only a name)."""
-    return any(True for _ in _module_entities_of_the_map(result))
-
-
 def _file_names_a_module(result: SetupResult) -> bool:
-    """True when at least one variable of the map belongs to a module.
+    """True when at least one variable of the map belongs to a module: it
+    lies at the address of an input or output the PLC program places.
 
-    It gave an entity, or its name to an input or output placed from the PLC
-    program. Those entities themselves exist with any file, so they do not show
-    that a file belongs to this PLC.
+    The modules' entities exist with any file, so they do not show that a
+    file belongs to this PLC.
     """
-    return _map_gives_entities(result) or result.catalog.channels_named_by_map > 0
+    return result.catalog.channels_named_by_map > 0
 
 
 def _map_can_switch(result: SetupResult) -> bool:
-    """True when the map has command variables: the program switches something.
+    """True when the map has command variables for at least one output: the
+    PLC program switches something on Home Assistant's word.
 
-    Not an output acted on itself (by its front button or a written value):
-    that needs no map.
+    Not an output that is written itself: that needs no map.
     """
     return any(
-        entity.platform in ("light", "switch") and not entity.direct_output
-        for entity in _module_entities_of_the_map(result)
+        entity.platform in ("light", "switch")
+        and not entity.variable
+        and (
+            entity.on_command_name
+            or entity.off_command_name
+            or entity.toggle_command_name
+            or entity.set_value_name
+        )
+        for entity in result.catalog.entities
     )
 
 
@@ -680,24 +672,11 @@ class EpsnetConfigFlow(ProgressSteps, config_entries.ConfigFlow, domain=DOMAIN):
             CONF_FAST_SCAN_INTERVAL: NEW_ENTRY_FAST_SCAN_INTERVAL,
             CONF_MAP: freeze_setup(result),
         }
-        if not _map_gives_entities(result):
-            # All entities are the program's (keyed by hardware): no map, or one
-            # that only names them. They stay when a later map says more.
-            data[CONF_PROGRAM_FIRST] = True
-
         placeholders = {
             "modules": str(_module_count(result)),
             "variables": str(result.address_count),
             # inputs and outputs called by a map variable's name
-            "named": str(
-                sum(
-                    entity.platform in ("binary_sensor", "sensor")
-                    or entity.press_name is not None
-                    or entity.direct_output
-                    for entity in _module_entities_of_the_map(result)
-                )
-                + result.catalog.channels_named_by_map
-            ),
+            "named": str(result.catalog.channels_named_by_map),
         }
         if not _file_names_a_module(result):
             description = "read_only"
@@ -966,9 +945,7 @@ class ReimportSteps(ProgressSteps):
         catalog = getattr(runtime, "catalog", None)
         if catalog is None or not (entry.data.get(CONF_MAP) or {}).get("entries"):
             return False  # no file in use (or not running): nothing was chosen
-        return catalog.channels_named_by_map == 0 and not any(
-            not entity.from_program and not entity.variable for entity in catalog.entities
-        )
+        return catalog.channels_named_by_map == 0
 
     def _resolve_reimport_client(self) -> tuple[EpsnetUdpClient, bool]:
         """Return (client, owns_it). Reuse the LIVE runtime client so its lock

@@ -126,7 +126,8 @@ async def test_discover_flow_sets_up_entry_and_entities(hass: HomeAssistant) -> 
         assert entry.title == result["title"] == "CP201MK (127.0.0.1)"
         assert (entry.data["port"], entry.data["local_port"]) == (61682, 61681)
         assert (entry.data["scan_interval"], entry.data["fast_scan_interval"]) == (500, 100)
-        assert result["description"] == "with_names"
+        # without the program's layout no variable can be tied to a module
+        assert result["description"] == "read_only_spare"
         assert result["description_placeholders"]["variables"] == str(len(SYNTH_ENTRIES))
 
         # this PLC's program layout is not read, so its modules are not known:
@@ -484,7 +485,7 @@ async def test_unsupported_modules_are_reported_not_created(
     ):
         result = await _run_discover_flow(hass)
         # not a question during setup: a line on the success screen + Repairs
-        assert result["description"] == "with_names_unsupported"
+        assert result["description"] == "read_only_spare_unsupported"
         assert result["description_placeholders"]["unsupported_codes"] == "0x0d99"
         assert result["description_placeholders"]["unsupported_count"] == "1"
         await hass.async_block_till_done()
@@ -600,7 +601,6 @@ async def test_no_map_can_continue_with_the_modules_only(hass: HomeAssistant) ->
 
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         assert entry.data["map"]["entries"] == []
-        assert entry.data["program_entities_first"] is True
         assert entry.state is ConfigEntryState.LOADED
 
         from custom_components.epsnet.diagnostics import async_get_config_entry_diagnostics

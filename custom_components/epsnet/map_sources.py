@@ -18,7 +18,8 @@ import logging
 import zlib
 
 from . import program_watch
-from .catalog import EntityCatalog, build_catalog
+from .file_catalog import build_file_catalog, first_config
+from .models import EntityCatalog
 from .epsnet_udp import EpsnetError, EpsnetUdpClient, PlcBusyError
 from .models import PubEntry
 from .pubfile import PubFileParseError, load_pub_entries
@@ -171,13 +172,11 @@ async def run_setup(
         entries, source, ident = await _resolve_addresses(
             client, user_pub_path=user_pub_path
         )
-    catalog = build_catalog(entries, inventory)
-    if entries and not catalog.devices_by_key:
-        LOGGER.warning(
-            "Resolved .pub (source=%s) did not match any live device; "
-            "continuing with runtime-only inventory",
-            source,
-        )
+    # what a config file written from this would give (the names of its
+    # modules do not matter here, so no language)
+    catalog = build_file_catalog(
+        first_config(inventory.program_layout, tuple(entries), None), inventory
+    )
     return SetupResult(
         catalog=catalog,
         source=source,
