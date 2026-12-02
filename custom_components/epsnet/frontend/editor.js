@@ -18,6 +18,8 @@ const TEXTS = {
     mId: "ID in the config file",
     mProgram: "Name in the PLC program",
     colWhat: "Input / output",
+    dirInput: "input",
+    dirOutput: "output",
     colName: "Name",
     colAs: "Shown as",
     colValue: "Value",
@@ -133,6 +135,8 @@ const TEXTS = {
     mId: "ID v konfiguračním souboru",
     mProgram: "Název v programu PLC",
     colWhat: "Vstup / výstup",
+    dirInput: "vstup",
+    dirOutput: "výstup",
     colName: "Název",
     colAs: "Zobrazit jako",
     colValue: "Hodnota",
@@ -248,6 +252,8 @@ const TEXTS = {
     mId: "ID v konfiguračnom súbore",
     mProgram: "Názov v programe PLC",
     colWhat: "Vstup / výstup",
+    dirInput: "vstup",
+    dirOutput: "výstup",
     colName: "Názov",
     colAs: "Zobraziť ako",
     colValue: "Hodnota",
@@ -964,7 +970,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const enabled = this._current(id, key, "enabled") ?? channel.enabled_default;
     const open = this._open.has(`${id}|${key}`);
     return `<div class="grid row ${channel.placed ? "" : "absent"}" data-key="${esc(key)}">
-        <div class="what"><div class="label">${esc(channel.label)} <span class="key">${esc(key)}</span></div>
+        <div class="what"><div class="label">${esc(channel.label)} <span class="key">${esc(this._t("control" in channel ? "dirOutput" : "dirInput"))} · ${esc(key)}</span></div>
           <div class="sub" title="${esc(channel.program_name || "")}">${sub.join(" · ")}</div></div>
         <input class="field name" data-field="name" aria-label="${esc(this._t("colName"))}"
           value="${esc(this._current(id, key, "name"))}">
