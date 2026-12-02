@@ -33,7 +33,15 @@ from .config_file import (
     has_front_buttons,
     load_config,
 )
-from .const import CONF_HOST, CONF_PORT, DOMAIN
+from .catalog import unsupported_module_summary
+from .const import (
+    CONF_FAST_SCAN_INTERVAL,
+    CONF_HOST,
+    CONF_MAP,
+    CONF_PORT,
+    CONF_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 PANEL_URL_PATH = "epsnet"
 PANEL_ELEMENT = "epsnet-editor-panel"
@@ -278,8 +286,38 @@ def editor_view(
         "numbers": sorted({v.name for v in variables if v.data_type in _NUMBER_TYPES}),
         # what the file holds besides the modules: it is edited in the file only
         "rules": len(config.rules),
-        "variables": len(config.own) + len(config.free),
+        "variables": _variable_rows(config, entity_ids),
     }
+
+
+def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[str, Any]]:
+    """The file's variables as the page lists them, each with the list it is in."""
+    from .catalog import PROGRAM_VARIABLE_KEY_PREFIX
+
+    rows = []
+    for which in ("inputs_outputs", "attached", "free", "own"):
+        for variable in getattr(config, which):
+            # on a module: the entity of its input or output; else the variable's own
+            key = (
+                variable.used_by.replace("/", "_", 1)
+                if variable.used_by is not None
+                else PROGRAM_VARIABLE_KEY_PREFIX + variable.name
+            )
+            rows.append(
+                {
+                    "name": variable.name,
+                    "list": which,
+                    "register": variable.register,
+                    "address": variable.address_text,
+                    "type": variable.data_type,
+                    "access": variable.access,
+                    "used_by": variable.used_by,
+                    "by": variable.by,
+                    # a command variable has no value of its own to show
+                    "entity_id": None if which == "attached" else entity_ids.get(key),
+                }
+            )
+    return rows
 
 
 # -- the page's commands -----------------------------------------------------
@@ -325,9 +363,25 @@ def _overview(hass: HomeAssistant, entry, runtime) -> dict[str, Any]:
     """The PLC and its entities in a few numbers, for the page's overview."""
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     disabled = sum(1 for item in entities if item.disabled_by is not None)
+    blob = entry.data.get(CONF_MAP)
+    if not runtime.pub_enrichment_active:
+        names = "none"
+    elif isinstance(blob, dict):
+        names = str(blob.get("source") or "plc")
+    else:
+        names = "file"
+    unsupported, codes = unsupported_module_summary(runtime.catalog)
+    identity = runtime.catalog.runtime_inventory.controller_identity or ""
     return {
         "plc": {
             "title": entry.title,
+            "type": identity.split(" ", 1)[0],
+            # where the variable names come from: the PLC, an uploaded file, or nowhere
+            "names": names,
+            "scan_interval": entry.data.get(CONF_SCAN_INTERVAL),
+            "fast_scan_interval": entry.data.get(CONF_FAST_SCAN_INTERVAL),
+            "unsupported": unsupported,
+            "unsupported_codes": codes,
             "host": entry.data.get(CONF_HOST),
             "port": entry.data.get(CONF_PORT),
             "connected": bool(getattr(runtime.coordinator, "last_update_success", False)),

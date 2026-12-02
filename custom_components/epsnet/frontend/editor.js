@@ -103,6 +103,37 @@ const TEXTS = {
     menu: "Menu",
     overview: "Overview",
     tabModules: "Modules",
+    tabVariables: "Variables",
+    ovType: "Type",
+    ovNames: "Variable names",
+    ovNames_plc: "from the .pub file stored in the PLC",
+    ovNames_file: "from an uploaded .pub file",
+    ovNames_none: "none: no .pub file is loaded",
+    ovSpeed: "Update speed",
+    ovSpeedValue: "pause between full reads {n} ms",
+    ovSpeedFast: "buttons and motion sensors every {m} ms",
+    ovUnsupported: "Modules not supported yet",
+    ovUnsupportedValue: "{n} (type codes {codes})",
+    ovVariablesCount:
+      "{n}: on inputs and outputs {io}, command variables {cmd}, other {free}, added by hand {own}",
+    vSearch: "Search by name or address",
+    vAll: "All",
+    vList_inputs_outputs: "On inputs and outputs",
+    vList_attached: "Command variables",
+    vList_free: "Other",
+    vList_own: "Added by hand",
+    vReg_X: "X inputs",
+    vReg_Y: "Y outputs",
+    vReg_R: "R memory",
+    vReg_S: "S system",
+    colVar: "Variable",
+    colAddress: "Address",
+    colType: "Type",
+    colUsedBy: "Belongs to",
+    vAccess_read_only: "read only",
+    vAccess_write_only: "write only",
+    vByHand: "attached by hand",
+    vShown: "Showing {n} of {m}. Narrow it with the search or a filter.",
     ovPlc: "PLC",
     ovConnected: "connected",
     ovNotConnected: "not connected",
@@ -114,9 +145,9 @@ const TEXTS = {
     ovFileApplied: "What the file says is applied.",
     ovFileUnapplied: "The file has changes that are not applied yet.",
     ovRules: "Rules",
-    ovVariables: "Program variables",
+    ovVariables: "Variables",
     ovFileOnly:
-      "Rules and program variables are changed in the file only, with any editor. Apply the file afterwards.",
+      "Rules and variables are changed in the file only, with any editor. Apply the file afterwards.",
     ovMore: "More under Configure",
     ovMoreText:
       "Naming modules, inputs and outputs by the PLC program, loading variable names, the update speed and the diagnostics download are under Configure on the page of the integration.",
@@ -219,6 +250,37 @@ const TEXTS = {
     menu: "Nabídka",
     overview: "Přehled",
     tabModules: "Moduly",
+    tabVariables: "Proměnné",
+    ovType: "Typ",
+    ovNames: "Názvy proměnných",
+    ovNames_plc: "ze souboru .pub uloženého v PLC",
+    ovNames_file: "z nahraného souboru .pub",
+    ovNames_none: "žádné: soubor .pub není načtený",
+    ovSpeed: "Rychlost aktualizace",
+    ovSpeedValue: "pauza po přečtení všech hodnot {n} ms",
+    ovSpeedFast: "tlačítka a pohybová čidla každých {m} ms",
+    ovUnsupported: "Zatím nepodporované moduly",
+    ovUnsupportedValue: "{n} (kódy typů {codes})",
+    ovVariablesCount:
+      "{n}: na vstupech a výstupech {io}, povelových {cmd}, ostatních {free}, přidaných ručně {own}",
+    vSearch: "Hledat podle názvu nebo adresy",
+    vAll: "Vše",
+    vList_inputs_outputs: "Na vstupech a výstupech",
+    vList_attached: "Povelové",
+    vList_free: "Ostatní",
+    vList_own: "Přidané ručně",
+    vReg_X: "X vstupy",
+    vReg_Y: "Y výstupy",
+    vReg_R: "R paměť",
+    vReg_S: "S systém",
+    colVar: "Proměnná",
+    colAddress: "Adresa",
+    colType: "Typ",
+    colUsedBy: "Patří k",
+    vAccess_read_only: "jen ke čtení",
+    vAccess_write_only: "jen k zápisu",
+    vByHand: "připojeno ručně",
+    vShown: "Zobrazeno {n} z {m}. Zužte výběr hledáním nebo filtrem.",
     ovPlc: "PLC",
     ovConnected: "připojeno",
     ovNotConnected: "nepřipojeno",
@@ -230,9 +292,9 @@ const TEXTS = {
     ovFileApplied: "To, co je v souboru, je použité.",
     ovFileUnapplied: "V souboru jsou změny, které ještě nejsou použité.",
     ovRules: "Pravidla",
-    ovVariables: "Proměnné programu",
+    ovVariables: "Proměnné",
     ovFileOnly:
-      "Pravidla a proměnné programu se mění jen v souboru, libovolným editorem. Soubor pak použijte.",
+      "Pravidla a proměnné se mění jen v souboru, libovolným editorem. Soubor pak použijte.",
     ovMore: "Další možnosti v nabídce Nastavit",
     ovMoreText:
       "Pojmenování modulů, vstupů a výstupů podle programu PLC, načtení názvů proměnných, rychlost aktualizace a stažení diagnostiky najdete v nabídce Nastavit na stránce integrace.",
@@ -335,6 +397,37 @@ const TEXTS = {
     menu: "Ponuka",
     overview: "Prehľad",
     tabModules: "Moduly",
+    tabVariables: "Premenné",
+    ovType: "Typ",
+    ovNames: "Názvy premenných",
+    ovNames_plc: "zo súboru .pub uloženého v PLC",
+    ovNames_file: "z nahraného súboru .pub",
+    ovNames_none: "žiadne: súbor .pub nie je načítaný",
+    ovSpeed: "Rýchlosť aktualizácie",
+    ovSpeedValue: "pauza po prečítaní všetkých hodnôt {n} ms",
+    ovSpeedFast: "tlačidlá a pohybové snímače každých {m} ms",
+    ovUnsupported: "Zatiaľ nepodporované moduly",
+    ovUnsupportedValue: "{n} (kódy typov {codes})",
+    ovVariablesCount:
+      "{n}: na vstupoch a výstupoch {io}, povelových {cmd}, ostatných {free}, pridaných ručne {own}",
+    vSearch: "Hľadať podľa názvu alebo adresy",
+    vAll: "Všetko",
+    vList_inputs_outputs: "Na vstupoch a výstupoch",
+    vList_attached: "Povelové",
+    vList_free: "Ostatné",
+    vList_own: "Pridané ručne",
+    vReg_X: "X vstupy",
+    vReg_Y: "Y výstupy",
+    vReg_R: "R pamäť",
+    vReg_S: "S systém",
+    colVar: "Premenná",
+    colAddress: "Adresa",
+    colType: "Typ",
+    colUsedBy: "Patrí k",
+    vAccess_read_only: "len na čítanie",
+    vAccess_write_only: "len na zápis",
+    vByHand: "pripojené ručne",
+    vShown: "Zobrazených {n} z {m}. Zúžte výber hľadaním alebo filtrom.",
     ovPlc: "PLC",
     ovConnected: "pripojené",
     ovNotConnected: "nepripojené",
@@ -346,9 +439,9 @@ const TEXTS = {
     ovFileApplied: "To, čo je v súbore, je použité.",
     ovFileUnapplied: "V súbore sú zmeny, ktoré ešte nie sú použité.",
     ovRules: "Pravidlá",
-    ovVariables: "Premenné programu",
+    ovVariables: "Premenné",
     ovFileOnly:
-      "Pravidlá a premenné programu sa menia len v súbore, ľubovoľným editorom. Súbor potom použite.",
+      "Pravidlá a premenné sa menia len v súbore, ľubovoľným editorom. Súbor potom použite.",
     ovMore: "Ďalšie možnosti v ponuke Konfigurovať",
     ovMoreText:
       "Pomenovanie modulov, vstupov a výstupov podľa programu PLC, načítanie názvov premenných, rýchlosť aktualizácie a stiahnutie diagnostiky nájdete v ponuke Konfigurovať na stránke integrácie.",
@@ -464,13 +557,39 @@ nav li.absent .name { color: var(--secondary-text-color); }
   font-size: 12px; font-weight: 500; display: grid; place-items: center;
 }
 .tabs {
-  flex: none; display: flex; padding: 0 8px; background: var(--card-background-color);
+  flex: none; display: flex; padding: 0 8px; background: var(--card-background-color); overflow-x: auto;
   border-bottom: 1px solid var(--divider-color);
 }
 .tabs button {
   border: 0; background: transparent; cursor: pointer; padding: 13px 18px 11px; font-weight: 500;
-  color: var(--secondary-text-color); border-bottom: 2px solid transparent;
+  color: var(--secondary-text-color); border-bottom: 2px solid transparent; white-space: nowrap;
 }
+.card.vars { max-width: 1100px; }
+.vars .tools { padding: 12px 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--divider-color); }
+.vars .tools .field { max-width: 420px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick {
+  border: 1px solid var(--divider-color); border-radius: 16px; background: transparent; cursor: pointer;
+  padding: 5px 12px; white-space: nowrap;
+}
+.pick span { color: var(--secondary-text-color); margin-left: 4px; font-size: 12px; }
+.pick:hover { border-color: var(--secondary-text-color); }
+.pick.on { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 16%, transparent); }
+.vgrid { display: grid; grid-template-columns: minmax(180px, 2fr) 110px 110px minmax(140px, 1.4fr) minmax(70px, 110px); gap: 0 12px; align-items: center; }
+.vrow { padding: 7px 16px; border-top: 1px solid var(--divider-color); }
+.columns + .vrows > .vrow:first-child { border-top: 0; }
+.vrow .sub { color: var(--secondary-text-color); font-size: 12px; }
+.vowner { min-width: 0; display: grid; }
+.vaddr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.link { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: var(--primary-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link:hover { text-decoration: underline; }
+.vrows .empty { padding: 16px; color: var(--secondary-text-color); }
+:host([narrow]) .vgrid.vrow { grid-template-columns: 1fr auto; gap: 2px 12px; grid-template-areas: "name value" "addr type" "owner owner"; }
+:host([narrow]) .vrow .vname { grid-area: name; }
+:host([narrow]) .vrow .state { grid-area: value; }
+:host([narrow]) .vrow .vaddr { grid-area: addr; color: var(--secondary-text-color); font-size: 12px; }
+:host([narrow]) .vrow .vtype { grid-area: type; color: var(--secondary-text-color); font-size: 12px; text-align: right; }
+:host([narrow]) .vrow .vowner { grid-area: owner; }
 .tabs button:hover { color: var(--primary-text-color); }
 .tabs button.on { color: var(--primary-color); border-bottom-color: var(--primary-color); }
 .card.overview { padding: 16px; max-width: 760px; line-height: 1.5; }
@@ -595,6 +714,7 @@ class EpsnetEditorPanel extends HTMLElement {
     this._filter = "";
     this._view = "list";
     this._tab = "overview";
+    this._varFilter = { words: "", list: "", register: "" };
     this._busy = false;
     this._loadError = null;
   }
@@ -813,6 +933,7 @@ class EpsnetEditorPanel extends HTMLElement {
     tabs.innerHTML = [
       ["overview", this._t("overview")],
       ["modules", `${this._t("tabModules")} (${modules.length})`],
+      ["variables", `${this._t("tabVariables")} (${this._data.variables.length})`],
     ]
       .map(
         ([tab, label]) =>
@@ -854,6 +975,12 @@ class EpsnetEditorPanel extends HTMLElement {
     if (this._tab === "overview") {
       main.className = "overview";
       main.innerHTML = `<section>${this._overviewHtml()}</section>`;
+      return;
+    }
+    if (this._tab === "variables") {
+      main.className = "variables";
+      main.innerHTML = `<section>${this._variablesHtml()}</section>`;
+      this._renderVariables();
       return;
     }
     main.className = this._view;
@@ -946,6 +1073,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const absent = data.modules.filter((module) => !module.in_program).length;
     const address = plc.host ? `${plc.host}${plc.port ? ":" + plc.port : ""}` : "";
     const line = (label, value) => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
+    const count = (list) => data.variables.filter((variable) => variable.list === list).length;
     return `
       <div class="card overview">
         <h2>${esc(plc.title || "EPSNET")}</h2>
@@ -956,10 +1084,27 @@ class EpsnetEditorPanel extends HTMLElement {
               this._t(plc.connected ? "ovConnected" : "ovNotConnected")
             )}</span>`
           )}
+          ${plc.type ? line(this._t("ovType"), esc(plc.type)) : ""}
+          ${line(this._t("ovNames"), esc(this._t("ovNames_" + (plc.names || "none"))))}
+          ${line(
+            this._t("ovSpeed"),
+            esc(
+              this._t("ovSpeedValue", { n: plc.scan_interval ?? "?" }) +
+                (plc.fast_scan_interval ? ", " + this._t("ovSpeedFast", { m: plc.fast_scan_interval }) : "")
+            )
+          )}
           ${line(
             this._t("ovModules"),
             esc(absent ? this._t("ovModulesAbsent", { n: data.modules.length, m: absent }) : data.modules.length)
           )}
+          ${
+            plc.unsupported
+              ? line(
+                  this._t("ovUnsupported"),
+                  esc(this._t("ovUnsupportedValue", { n: plc.unsupported, codes: plc.unsupported_codes }))
+                )
+              : ""
+          }
           ${line(
             this._t("ovEntities"),
             esc(this._t("ovEntitiesCount", { n: entities.enabled ?? 0, m: entities.disabled ?? 0 }))
@@ -972,7 +1117,18 @@ class EpsnetEditorPanel extends HTMLElement {
         <p>${esc(this._t(data.unapplied ? "ovFileUnapplied" : "ovFileApplied"))}</p>
         <dl>
           ${line(this._t("ovRules"), esc(data.rules ?? 0))}
-          ${line(this._t("ovVariables"), esc(data.variables ?? 0))}
+          ${line(
+            this._t("ovVariables"),
+            esc(
+              this._t("ovVariablesCount", {
+                n: data.variables.length,
+                io: count("inputs_outputs"),
+                cmd: count("attached"),
+                free: count("free"),
+                own: count("own"),
+              })
+            )
+          )}
         </dl>
         <p class="note">${esc(this._t("ovFileOnly"))}</p>
       </div>
@@ -981,6 +1137,91 @@ class EpsnetEditorPanel extends HTMLElement {
         <p>${esc(this._t("ovMoreText"))}</p>
         <p><button class="button primary" data-action="integration">${esc(this._t("ovOpen"))}</button></p>
       </div>`;
+  }
+
+  // -- the variables: a list to look things up in, nothing is changed here --
+
+  _variablesHtml() {
+    const variables = this._data.variables;
+    const filter = this._varFilter;
+    const chips = (kind, values, label) =>
+      `<div class="chips">${[""]
+        .concat(values)
+        .map((value) => {
+          const n = value ? variables.filter((variable) => variable[kind] === value).length : variables.length;
+          if (value && !n) return "";
+          return `<button class="pick ${filter[kind] === value ? "on" : ""}" data-pick="${kind}" data-value="${value}">${esc(
+            value ? label(value) : this._t("vAll")
+          )} <span>${n}</span></button>`;
+        })
+        .join("")}</div>`;
+    const registers = ["X", "Y", "R", "S"].filter((register) =>
+      variables.some((variable) => variable.register === register)
+    );
+    return `<div class="card vars">
+        <div class="tools">
+          <input class="field" type="search" data-role="var-search" placeholder="${esc(this._t("vSearch"))}"
+            value="${esc(filter.words)}">
+          ${chips("list", ["inputs_outputs", "attached", "free", "own"], (value) => this._t("vList_" + value))}
+          ${chips("register", registers, (value) => this._t("vReg_" + value))}
+        </div>
+        <div class="vgrid columns">
+          <span>${esc(this._t("colVar"))}</span><span>${esc(this._t("colAddress"))}</span>
+          <span>${esc(this._t("colType"))}</span><span>${esc(this._t("colUsedBy"))}</span>
+          <span>${esc(this._t("colValue"))}</span>
+        </div>
+        <div class="vrows"></div>
+      </div>`;
+  }
+
+  _renderVariables() {
+    const holder = this.shadowRoot.querySelector(".vrows");
+    if (!holder) return;
+    const { words, list, register } = this._varFilter;
+    const wanted = words.trim().toLowerCase();
+    const found = this._data.variables.filter(
+      (variable) =>
+        (!list || variable.list === list) &&
+        (!register || variable.register === register) &&
+        (!wanted ||
+          variable.name.toLowerCase().includes(wanted) ||
+          variable.address.toLowerCase().replace(" ", "").includes(wanted.replace(" ", "")))
+    );
+    const most = 300;
+    holder.innerHTML = found.length
+      ? found
+          .slice(0, most)
+          .map((variable) => {
+            let owner = "";
+            if (variable.used_by) {
+              const [moduleId, key] = variable.used_by.split("/");
+              const module = this._module(moduleId);
+              const channel = module?.channels.find((item) => item.key === key);
+              owner = `<button class="link" data-goto="${esc(moduleId)}">${esc(module?.name ?? moduleId)}</button>
+                <span class="sub">${esc(channel?.label ?? key)}${
+                  variable.by === "hand" ? " · " + esc(this._t("vByHand")) : ""
+                }</span>`;
+            }
+            const access =
+              variable.access === "read_write" ? "" : ` <span class="sub">${esc(this._t("vAccess_" + variable.access))}</span>`;
+            return `<div class="vgrid vrow">
+              <div class="vname">${plcName(variable.name)}</div>
+              <div class="vaddr">${esc(variable.address)}</div>
+              <div class="vtype">${esc(variable.type)}${access}</div>
+              <div class="vowner">${owner}</div>
+              ${
+                variable.entity_id
+                  ? `<button class="state" data-entity="${esc(variable.entity_id)}" title="${esc(this._t("showEntity"))}"></button>`
+                  : "<span></span>"
+              }
+            </div>`;
+          })
+          .join("") +
+        (found.length > most
+          ? `<div class="empty">${esc(this._t("vShown", { n: most, m: found.length }))}</div>`
+          : "")
+      : `<div class="empty">${esc(this._t("nothingFound"))}</div>`;
+    this._updateStates();
   }
 
   _hasDetails(channel) {
@@ -1137,6 +1378,11 @@ class EpsnetEditorPanel extends HTMLElement {
       this._renderList();
       return;
     }
+    if (target.dataset.role === "var-search") {
+      this._varFilter.words = target.value;
+      this._renderVariables();
+      return;
+    }
     if (target.dataset.field !== "name") return;
     const value = target.value.trim();
     target.classList.toggle("invalid", !value);
@@ -1205,6 +1451,24 @@ class EpsnetEditorPanel extends HTMLElement {
     if (event.target.closest("[data-action=integration]")) {
       history.pushState(null, "", "/config/integrations/integration/epsnet");
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    const pick = event.target.closest("[data-pick]");
+    if (pick) {
+      this._varFilter[pick.dataset.pick] = pick.dataset.value;
+      for (const other of this.shadowRoot.querySelectorAll(`[data-pick=${pick.dataset.pick}]`)) {
+        other.classList.toggle("on", other === pick);
+      }
+      this._renderVariables();
+      return;
+    }
+    const goto = event.target.closest("[data-goto]");
+    if (goto && this._module(goto.dataset.goto)) {
+      this._tab = "modules";
+      this._selected = goto.dataset.goto;
+      this._view = "module";
+      this._renderHeader();
+      this._renderBody();
       return;
     }
     const item = event.target.closest("nav li[data-module]");

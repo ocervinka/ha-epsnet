@@ -198,6 +198,13 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     button = wall["channels"][0]
     # a wall button is a button and nothing else; it can have events
     assert "as_choices" not in button and button["events"] == {}
+    # the variables: each with its list, and the entity of the output it sits on
+    lamp_variable = next(row for row in view["variables"] if row["name"] == "BalconyLamp")
+    assert lamp_variable == {
+        "name": "BalconyLamp", "list": "inputs_outputs", "register": "Y", "address": "Y 1.0",
+        "type": "BOOL", "access": "read_only", "used_by": "sa2-012m-1/re1", "by": None,
+        "entity_id": "light.lamp",
+    }
     temperature = next(c for c in wall["channels"] if c["key"] == "temperature")
     assert "events" not in temperature and "inverted" not in temperature
     led = next(c for c in wall["channels"] if c["key"] == "green1")
@@ -235,7 +242,13 @@ async def test_the_page_loads_plans_and_saves(hass: HomeAssistant, hass_ws_clien
         assert isinstance(plc["connected"], bool)
         counted = loaded["entities"]
         assert counted["enabled"] > 0 and counted["disabled"] >= 0
-        assert loaded["rules"] > 0 and loaded["variables"] >= 0
+        assert loaded["rules"] > 0
+        assert {"type", "names", "scan_interval", "unsupported"} <= set(plc)
+        # the variables of the file, each with its list and, where it has one, its entity
+        variables = {row["name"]: row for row in loaded["variables"]}
+        assert {row["list"] for row in variables.values()} <= {
+            "inputs_outputs", "attached", "free", "own",
+        }
 
         edits = [
             _edit("sa2-012m-1", "re2", "name", "Pump"),

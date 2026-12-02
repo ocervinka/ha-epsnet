@@ -286,9 +286,12 @@ vlastní klíče nemají.
 
 ### Editor
 
-V postranním panelu je stránka **EPSNET**, kterou vidí jen správci. Má dvě záložky. **Přehled** ukazuje
-PLC a jestli je připojené, kolik má modulů a entit, kde je konfigurační soubor a co obsahuje.
-**Moduly** jsou seznam modulů ze souboru.
+V postranním panelu je stránka **EPSNET**, kterou vidí jen správci. Má tři záložky. **Přehled** ukazuje
+PLC, jeho typ a jestli je připojené, odkud jsou názvy proměnných, kolik má modulů a entit, kde je
+konfigurační soubor a co obsahuje. **Proměnné** jsou seznam proměnných ze souboru k nahlédnutí:
+hledáte podle názvu nebo adresy, filtrujete podle seznamu, ve kterém proměnná je, a podle
+registru, a vidíte modul, ke kterému patří, a její hodnotu; nic se tam nemění. **Moduly** jsou
+seznam modulů ze souboru.
 U každého vstupu a výstupu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
 šipka na konci řádku otevře zbytek: `inverted`, události stisků tlačítka, způsob ovládání
 výstupu a jeho povelové proměnné. V řádku je i název, který má proměnná v programu PLC,
