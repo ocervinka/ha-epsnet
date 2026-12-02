@@ -12,7 +12,11 @@ const TEXTS = {
     moduleName: "Module name",
     notInProgram: "not in the PLC program",
     notPlaced: "not used by the PLC program",
-    programName: "in the PLC program",
+    mType: "Type",
+    mCib: "Address on the CIB bus",
+    mPosition: "Position in the PLC",
+    mId: "ID in the config file",
+    mProgram: "Name in the PLC program",
     colWhat: "Input / output",
     colName: "Name",
     colAs: "Shown as",
@@ -123,7 +127,11 @@ const TEXTS = {
     moduleName: "Název modulu",
     notInProgram: "není v programu PLC",
     notPlaced: "program PLC ho nepoužívá",
-    programName: "v programu PLC",
+    mType: "Typ",
+    mCib: "Adresa na sběrnici CIB",
+    mPosition: "Pozice v PLC",
+    mId: "ID v konfiguračním souboru",
+    mProgram: "Název v programu PLC",
     colWhat: "Vstup / výstup",
     colName: "Název",
     colAs: "Zobrazit jako",
@@ -234,7 +242,11 @@ const TEXTS = {
     moduleName: "Názov modulu",
     notInProgram: "nie je v programe PLC",
     notPlaced: "program PLC ho nepoužíva",
-    programName: "v programe PLC",
+    mType: "Typ",
+    mCib: "Adresa na zbernici CIB",
+    mPosition: "Pozícia v PLC",
+    mId: "ID v konfiguračnom súbore",
+    mProgram: "Názov v programe PLC",
     colWhat: "Vstup / výstup",
     colName: "Názov",
     colAs: "Zobraziť ako",
@@ -363,6 +375,8 @@ const esc = (value) =>
   );
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+// a name from the PLC program, in the one look such names have; it may break after "_"
+const plcName = (name) => `<code class="plc">${esc(name).replace(/_/g, "_<wbr>")}</code>`;
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const editKey = (module, key, field) => JSON.stringify([module, key ?? null, field]);
 
@@ -469,10 +483,19 @@ section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
 .head { padding: 16px; display: grid; gap: 8px; }
 .head label { font-size: 12px; color: var(--secondary-text-color); }
 .head .field { font-size: 18px; max-width: 520px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; font-size: 13px; }
+.facts dt { color: var(--secondary-text-color); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px 8px; color: var(--secondary-text-color); font-size: 13px; }
 .chip { padding: 2px 9px; border-radius: 10px; background: var(--secondary-background-color); white-space: nowrap; }
 .chip.warn { background: color-mix(in srgb, var(--warning-color, #ffa600) 28%, transparent); color: var(--primary-text-color); }
-.chip code, .what code { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; }
+/* a name from the PLC program looks the same wherever it stands */
+code.plc, .details input[list] { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; }
+code.plc {
+  padding: 1px 5px; border-radius: 4px; color: var(--primary-text-color);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
 .grid { display: grid; grid-template-columns: minmax(200px, 1.2fr) minmax(170px, 1.3fr) 140px minmax(70px, 100px) 60px 40px; gap: 0 12px; align-items: center; }
 .columns { padding: 8px 16px; font-size: 12px; color: var(--secondary-text-color); border-bottom: 1px solid var(--divider-color); }
 .columns span:nth-child(5) { text-align: center; }
@@ -482,9 +505,9 @@ section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
 .row.absent > * { opacity: .5; }
 .row.absent:focus-within > * { opacity: 1; }
 .what { min-width: 0; }
-.what .key { color: var(--secondary-text-color); margin-left: 4px; }
+.what .key { color: var(--secondary-text-color); margin-left: 4px; font-size: 12px; }
 .what .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.what .sub { color: var(--secondary-text-color); font-size: 12px; overflow-wrap: anywhere; line-height: 1.25; }
+.what .sub { color: var(--secondary-text-color); font-size: 12px; overflow-wrap: anywhere; line-height: 1.5; margin-top: 2px; }
 .state {
   border: 0; background: transparent; padding: 4px 0; text-align: left; cursor: pointer; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary-text-color);
@@ -838,20 +861,22 @@ class EpsnetEditorPanel extends HTMLElement {
       section.scrollTop = 0;
       return;
     }
-    const chips = [`<span class="chip">${esc(module.type)}</span>`];
-    if (module.cib_address) chips.push(`<span class="chip">CIB <code>${esc(module.cib_address)}</code></span>`);
-    if (module.position) chips.push(`<span class="chip"><code>${esc(module.position)}</code></span>`);
-    chips.push(`<span class="chip">id <code>${esc(module.id)}</code></span>`);
-    if (module.program_name) {
-      chips.push(`<span class="chip">${esc(this._t("programName"))} <code>${esc(module.program_name)}</code></span>`);
-    }
-    if (!module.in_program) chips.push(`<span class="chip warn">${esc(this._t("notInProgram"))}</span>`);
+    const fact = (label, value, fromProgram = false) =>
+      `<dt>${esc(this._t(label))}</dt><dd>${
+        fromProgram ? plcName(value) : esc(value)
+      }</dd>`;
+    const facts = [fact("mType", module.type)];
+    if (module.cib_address) facts.push(fact("mCib", module.cib_address));
+    if (module.position) facts.push(fact("mPosition", module.position));
+    facts.push(fact("mId", module.id));
+    if (module.program_name) facts.push(fact("mProgram", module.program_name, true));
+    const warn = module.in_program ? "" : `<div class="meta"><span class="chip warn">${esc(this._t("notInProgram"))}</span></div>`;
     section.innerHTML = `
       <div class="card head">
         <label for="module-name">${esc(this._t("moduleName"))}</label>
         <input id="module-name" class="field" data-field="name" data-module-name
           value="${esc(this._current(module.id, null, "name"))}">
-        <div class="meta">${chips.join("")}</div>
+        <dl class="facts">${facts.join("")}</dl>${warn}
       </div>
       <div class="card rows">
         <div class="grid columns">
@@ -922,7 +947,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const id = module.id;
     const key = channel.key;
     const sub = [];
-    if (channel.program_name) sub.push(`<code>${esc(channel.program_name)}</code>`);
+    if (channel.program_name) sub.push(plcName(channel.program_name));
     if (!channel.placed) sub.push(esc(this._t("notPlaced")));
     let as = "<span></span>";
     if (channel.as_choices) {
@@ -939,7 +964,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const enabled = this._current(id, key, "enabled") ?? channel.enabled_default;
     const open = this._open.has(`${id}|${key}`);
     return `<div class="grid row ${channel.placed ? "" : "absent"}" data-key="${esc(key)}">
-        <div class="what"><div class="label">${esc(channel.label)} <code class="key">${esc(key)}</code></div>
+        <div class="what"><div class="label">${esc(channel.label)} <span class="key">${esc(key)}</span></div>
           <div class="sub" title="${esc(channel.program_name || "")}">${sub.join(" · ")}</div></div>
         <input class="field name" data-field="name" aria-label="${esc(this._t("colName"))}"
           value="${esc(this._current(id, key, "name"))}">
