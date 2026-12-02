@@ -300,7 +300,9 @@ entity: they have no keys of their own in the file.
 
 ### The editor
 
-The sidebar has an **EPSNET** page for administrators. It shows the modules of the file. For
+The sidebar has an **EPSNET** page for administrators. It opens with an overview: the PLC
+and whether it is connected, how many modules and entities it has, where the config file is and
+what it holds. Beside it is the list of the modules of the file. For
 each input and output you can change its name, what it is shown as and whether its entity is
 enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
 how an output is switched and its command variables. Each row also shows the name its variable

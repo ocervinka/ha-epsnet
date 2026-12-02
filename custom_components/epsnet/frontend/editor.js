@@ -95,6 +95,27 @@ const TEXTS = {
     showEntity: "Show the entity",
     back: "Back to the modules",
     menu: "Menu",
+    overview: "Overview",
+    ovIntro:
+      "This page edits the config file of the PLC: what Home Assistant shows of its modules, inputs and outputs. Pick a module in the list to change it.",
+    ovPlc: "PLC",
+    ovConnected: "connected",
+    ovNotConnected: "not connected",
+    ovModules: "Modules",
+    ovModulesAbsent: "{n}, of them not in the PLC program: {m}",
+    ovEntities: "Entities",
+    ovEntitiesCount: "{n} enabled, {m} disabled",
+    ovFile: "Config file",
+    ovFileApplied: "What the file says is applied.",
+    ovFileUnapplied: "The file has changes that are not applied yet.",
+    ovRules: "Rules",
+    ovVariables: "Program variables",
+    ovFileOnly:
+      "Rules and program variables are not on this page. Change them in the file with any editor, then apply the file.",
+    ovMore: "More under Configure",
+    ovMoreText:
+      "Naming modules, inputs and outputs by the PLC program, loading variable names, the update speed and the diagnostics download are under Configure on the page of the integration.",
+    ovOpen: "Open the integration",
   },
   cs: {
     search: "Hledat podle názvu, typu nebo adresy",
@@ -185,6 +206,27 @@ const TEXTS = {
     showEntity: "Zobrazit entitu",
     back: "Zpět na moduly",
     menu: "Nabídka",
+    overview: "Přehled",
+    ovIntro:
+      "Na této stránce upravujete konfigurační soubor PLC: co Home Assistant zobrazuje z jeho modulů, vstupů a výstupů. Modul, který chcete změnit, vyberte v seznamu.",
+    ovPlc: "PLC",
+    ovConnected: "připojeno",
+    ovNotConnected: "nepřipojeno",
+    ovModules: "Moduly",
+    ovModulesAbsent: "{n}, z toho nejsou v programu PLC: {m}",
+    ovEntities: "Entity",
+    ovEntitiesCount: "povolených {n}, zakázaných {m}",
+    ovFile: "Konfigurační soubor",
+    ovFileApplied: "To, co je v souboru, je použité.",
+    ovFileUnapplied: "V souboru jsou změny, které ještě nejsou použité.",
+    ovRules: "Pravidla",
+    ovVariables: "Proměnné programu",
+    ovFileOnly:
+      "Pravidla a proměnné programu na této stránce nejsou. Změňte je v souboru libovolným editorem a soubor pak použijte.",
+    ovMore: "Další možnosti v nabídce Nastavit",
+    ovMoreText:
+      "Pojmenování modulů, vstupů a výstupů podle programu PLC, načtení názvů proměnných, rychlost aktualizace a stažení diagnostiky najdete v nabídce Nastavit na stránce integrace.",
+    ovOpen: "Otevřít integraci",
   },
   sk: {
     search: "Hľadať podľa názvu, typu alebo adresy",
@@ -275,6 +317,27 @@ const TEXTS = {
     showEntity: "Zobraziť entitu",
     back: "Späť na moduly",
     menu: "Ponuka",
+    overview: "Prehľad",
+    ovIntro:
+      "Na tejto stránke upravujete konfiguračný súbor PLC: čo Home Assistant zobrazuje z jeho modulov, vstupov a výstupov. Modul, ktorý chcete zmeniť, vyberte v zozname.",
+    ovPlc: "PLC",
+    ovConnected: "pripojené",
+    ovNotConnected: "nepripojené",
+    ovModules: "Moduly",
+    ovModulesAbsent: "{n}, z toho nie sú v programe PLC: {m}",
+    ovEntities: "Entity",
+    ovEntitiesCount: "povolených {n}, zakázaných {m}",
+    ovFile: "Konfiguračný súbor",
+    ovFileApplied: "To, čo je v súbore, je použité.",
+    ovFileUnapplied: "V súbore sú zmeny, ktoré ešte nie sú použité.",
+    ovRules: "Pravidlá",
+    ovVariables: "Premenné programu",
+    ovFileOnly:
+      "Pravidlá a premenné programu na tejto stránke nie sú. Zmeňte ich v súbore ľubovoľným editorom a súbor potom použite.",
+    ovMore: "Ďalšie možnosti v ponuke Konfigurovať",
+    ovMoreText:
+      "Pomenovanie modulov, vstupov a výstupov podľa programu PLC, načítanie názvov premenných, rýchlosť aktualizácie a stiahnutie diagnostiky nájdete v ponuke Konfigurovať na stránke integrácie.",
+    ovOpen: "Otvoriť integráciu",
   },
 };
 
@@ -383,6 +446,19 @@ nav li.absent .name { color: var(--secondary-text-color); }
   border-radius: 11px; background: var(--primary-color); color: var(--text-primary-color, #fff);
   font-size: 12px; font-weight: 500; display: grid; place-items: center;
 }
+nav li.overview { border-bottom: 1px solid var(--divider-color); padding: 12px 16px; }
+.card.overview { padding: 16px; max-width: 760px; line-height: 1.5; }
+.card.overview h2 { margin: 0 0 8px; font-size: 18px; font-weight: 400; }
+.card.overview p { margin: 0 0 10px; }
+.card.overview p:last-child { margin-bottom: 0; }
+.card.overview dl:last-child { margin-bottom: 0; }
+.card.overview code { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 13px; overflow-wrap: anywhere; }
+.card.overview dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 10px; }
+.card.overview dt { color: var(--secondary-text-color); }
+.card.overview dd { margin: 0; }
+.card.overview .note { color: var(--secondary-text-color); font-size: 13px; }
+.card.overview .ok { color: var(--success-color, #43a047); }
+.card.overview .bad { color: var(--error-color, #db4437); }
 nav .empty { padding: 16px; color: var(--secondary-text-color); }
 section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
 .card {
@@ -554,7 +630,7 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     const modules = this._data?.modules || [];
     if (!modules.some((module) => module.id === this._selected)) {
-      this._selected = modules[0]?.id ?? null;
+      this._selected = null; // the overview
     }
     this._renderHeader();
     this._renderBody();
@@ -731,8 +807,10 @@ class EpsnetEditorPanel extends HTMLElement {
     const list = this.shadowRoot.querySelector("nav ul");
     if (!list) return;
     const modules = this._data.modules.filter((module) => this._matches(module));
+    const overview = `<li data-overview class="overview ${this._selected === null ? "selected" : ""}">
+        <span class="name">${esc(this._t("overview"))}</span></li>`;
     list.innerHTML = modules.length
-      ? modules
+      ? overview + modules
           .map((module) => {
             const name = this._current(module.id, null, "name");
             const count = this._editCount(module.id);
@@ -756,7 +834,8 @@ class EpsnetEditorPanel extends HTMLElement {
     if (!section) return;
     const module = this._module(this._selected);
     if (!module) {
-      section.innerHTML = "";
+      section.innerHTML = this._overviewHtml();
+      section.scrollTop = 0;
       return;
     }
     const chips = [`<span class="chip">${esc(module.type)}</span>`];
@@ -788,6 +867,51 @@ class EpsnetEditorPanel extends HTMLElement {
     section.scrollTop = 0;
     this._markChanges();
     this._updateStates();
+  }
+
+  _overviewHtml() {
+    const data = this._data;
+    const plc = data.plc || {};
+    const entities = data.entities || {};
+    const absent = data.modules.filter((module) => !module.in_program).length;
+    const address = plc.host ? `${plc.host}${plc.port ? ":" + plc.port : ""}` : "";
+    const line = (label, value) => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
+    return `
+      <div class="card overview">
+        <h2>${esc(plc.title || "EPSNET")}</h2>
+        <p>${esc(this._t("ovIntro"))}</p>
+        <dl>
+          ${line(
+            this._t("ovPlc"),
+            `${address ? `<code>${esc(address)}</code> · ` : ""}<span class="${plc.connected ? "ok" : "bad"}">${esc(
+              this._t(plc.connected ? "ovConnected" : "ovNotConnected")
+            )}</span>`
+          )}
+          ${line(
+            this._t("ovModules"),
+            esc(absent ? this._t("ovModulesAbsent", { n: data.modules.length, m: absent }) : data.modules.length)
+          )}
+          ${line(
+            this._t("ovEntities"),
+            esc(this._t("ovEntitiesCount", { n: entities.enabled ?? 0, m: entities.disabled ?? 0 }))
+          )}
+        </dl>
+      </div>
+      <div class="card overview">
+        <h2>${esc(this._t("ovFile"))}</h2>
+        <p><code>${esc(data.file)}</code></p>
+        <p>${esc(this._t(data.unapplied ? "ovFileUnapplied" : "ovFileApplied"))}</p>
+        <dl>
+          ${line(this._t("ovRules"), esc(data.rules ?? 0))}
+          ${line(this._t("ovVariables"), esc(data.variables ?? 0))}
+        </dl>
+        <p class="note">${esc(this._t("ovFileOnly"))}</p>
+      </div>
+      <div class="card overview">
+        <h2>${esc(this._t("ovMore"))}</h2>
+        <p>${esc(this._t("ovMoreText"))}</p>
+        <p><button class="button primary" data-action="integration">${esc(this._t("ovOpen"))}</button></p>
+      </div>`;
   }
 
   _hasDetails(channel) {
@@ -1009,9 +1133,14 @@ class EpsnetEditorPanel extends HTMLElement {
   }
 
   _onClick(event) {
-    const item = event.target.closest("nav li[data-module]");
+    if (event.target.closest("[data-action=integration]")) {
+      history.pushState(null, "", "/config/integrations/integration/epsnet");
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    const item = event.target.closest("nav li[data-module], nav li[data-overview]");
     if (item) {
-      this._selected = item.dataset.module;
+      this._selected = item.dataset.module ?? null;
       this._view = "module";
       this.shadowRoot.querySelector("main").className = this._view;
       this._renderHeader();

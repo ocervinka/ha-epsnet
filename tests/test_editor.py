@@ -229,6 +229,13 @@ async def test_the_page_loads_plans_and_saves(hass: HomeAssistant, hass_ws_clien
             if c["key"] == "re2"
         )
         assert relay["entity_id"] == "switch.sa2_012m_2b3c_relay_2"
+        # the overview: the PLC, its entities, and what only the file holds
+        plc = loaded["plc"]
+        assert plc["title"] == entry.title and plc["host"] == entry.data["host"]
+        assert isinstance(plc["connected"], bool)
+        counted = loaded["entities"]
+        assert counted["enabled"] > 0 and counted["disabled"] >= 0
+        assert loaded["rules"] > 0 and loaded["variables"] >= 0
 
         edits = [
             _edit("sa2-012m-1", "re2", "name", "Pump"),

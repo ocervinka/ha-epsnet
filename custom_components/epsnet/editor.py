@@ -33,7 +33,7 @@ from .config_file import (
     has_front_buttons,
     load_config,
 )
-from .const import DOMAIN
+from .const import CONF_HOST, CONF_PORT, DOMAIN
 
 PANEL_URL_PATH = "epsnet"
 PANEL_ELEMENT = "epsnet-editor-panel"
@@ -276,6 +276,9 @@ def editor_view(
             {v.name for v in variables if v.data_type == "BOOL" and v.access != "read_only"}
         ),
         "numbers": sorted({v.name for v in variables if v.data_type in _NUMBER_TYPES}),
+        # what the file holds besides the modules: it is edited in the file only
+        "rules": len(config.rules),
+        "variables": len(config.own) + len(config.free),
     }
 
 
@@ -317,6 +320,22 @@ def _ws_entries(hass: HomeAssistant, connection, msg) -> None:
     )
 
 
+@callback
+def _overview(hass: HomeAssistant, entry, runtime) -> dict[str, Any]:
+    """The PLC and its entities in a few numbers, for the page's overview."""
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    disabled = sum(1 for item in entities if item.disabled_by is not None)
+    return {
+        "plc": {
+            "title": entry.title,
+            "host": entry.data.get(CONF_HOST),
+            "port": entry.data.get(CONF_PORT),
+            "connected": bool(getattr(runtime.coordinator, "last_update_success", False)),
+        },
+        "entities": {"enabled": len(entities) - disabled, "disabled": disabled},
+    }
+
+
 async def _async_file(hass: HomeAssistant, entry, runtime) -> tuple[str, str] | None:
     """(the file's text, the text applied), with what Home Assistant changed written first."""
     from .config_store import async_read_file, async_write_pending
@@ -351,6 +370,7 @@ async def _ws_load(hass: HomeAssistant, connection, msg) -> None:
         "file": runtime.config_path,
         "version": text_version(text),
         "unapplied": text != applied,
+        **_overview(hass, entry, runtime),
     }
     try:
         result |= await hass.async_add_executor_job(
