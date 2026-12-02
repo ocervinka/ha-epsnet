@@ -102,8 +102,7 @@ const TEXTS = {
     back: "Back to the modules",
     menu: "Menu",
     overview: "Overview",
-    ovIntro:
-      "This page edits the config file of the PLC: what Home Assistant shows of its modules, inputs and outputs. Pick a module in the list to change it.",
+    tabModules: "Modules",
     ovPlc: "PLC",
     ovConnected: "connected",
     ovNotConnected: "not connected",
@@ -117,7 +116,7 @@ const TEXTS = {
     ovRules: "Rules",
     ovVariables: "Program variables",
     ovFileOnly:
-      "Rules and program variables are not on this page. Change them in the file with any editor, then apply the file.",
+      "Rules and program variables are changed in the file only, with any editor. Apply the file afterwards.",
     ovMore: "More under Configure",
     ovMoreText:
       "Naming modules, inputs and outputs by the PLC program, loading variable names, the update speed and the diagnostics download are under Configure on the page of the integration.",
@@ -219,8 +218,7 @@ const TEXTS = {
     back: "Zpět na moduly",
     menu: "Nabídka",
     overview: "Přehled",
-    ovIntro:
-      "Na této stránce upravujete konfigurační soubor PLC: co Home Assistant zobrazuje z jeho modulů, vstupů a výstupů. Modul, který chcete změnit, vyberte v seznamu.",
+    tabModules: "Moduly",
     ovPlc: "PLC",
     ovConnected: "připojeno",
     ovNotConnected: "nepřipojeno",
@@ -234,7 +232,7 @@ const TEXTS = {
     ovRules: "Pravidla",
     ovVariables: "Proměnné programu",
     ovFileOnly:
-      "Pravidla a proměnné programu na této stránce nejsou. Změňte je v souboru libovolným editorem a soubor pak použijte.",
+      "Pravidla a proměnné programu se mění jen v souboru, libovolným editorem. Soubor pak použijte.",
     ovMore: "Další možnosti v nabídce Nastavit",
     ovMoreText:
       "Pojmenování modulů, vstupů a výstupů podle programu PLC, načtení názvů proměnných, rychlost aktualizace a stažení diagnostiky najdete v nabídce Nastavit na stránce integrace.",
@@ -336,8 +334,7 @@ const TEXTS = {
     back: "Späť na moduly",
     menu: "Ponuka",
     overview: "Prehľad",
-    ovIntro:
-      "Na tejto stránke upravujete konfiguračný súbor PLC: čo Home Assistant zobrazuje z jeho modulov, vstupov a výstupov. Modul, ktorý chcete zmeniť, vyberte v zozname.",
+    tabModules: "Moduly",
     ovPlc: "PLC",
     ovConnected: "pripojené",
     ovNotConnected: "nepripojené",
@@ -351,7 +348,7 @@ const TEXTS = {
     ovRules: "Pravidlá",
     ovVariables: "Premenné programu",
     ovFileOnly:
-      "Pravidlá a premenné programu na tejto stránke nie sú. Zmeňte ich v súbore ľubovoľným editorom a súbor potom použite.",
+      "Pravidlá a premenné programu sa menia len v súbore, ľubovoľným editorom. Súbor potom použite.",
     ovMore: "Ďalšie možnosti v ponuke Konfigurovať",
     ovMoreText:
       "Pomenovanie modulov, vstupov a výstupov podľa programu PLC, načítanie názvov premenných, rýchlosť aktualizácie a stiahnutie diagnostiky nájdete v ponuke Konfigurovať na stránke integrácie.",
@@ -466,7 +463,16 @@ nav li.absent .name { color: var(--secondary-text-color); }
   border-radius: 11px; background: var(--primary-color); color: var(--text-primary-color, #fff);
   font-size: 12px; font-weight: 500; display: grid; place-items: center;
 }
-nav li.overview { border-bottom: 1px solid var(--divider-color); padding: 12px 16px; }
+.tabs {
+  flex: none; display: flex; padding: 0 8px; background: var(--card-background-color);
+  border-bottom: 1px solid var(--divider-color);
+}
+.tabs button {
+  border: 0; background: transparent; cursor: pointer; padding: 13px 18px 11px; font-weight: 500;
+  color: var(--secondary-text-color); border-bottom: 2px solid transparent;
+}
+.tabs button:hover { color: var(--primary-text-color); }
+.tabs button.on { color: var(--primary-color); border-bottom-color: var(--primary-color); }
 .card.overview { padding: 16px; max-width: 760px; line-height: 1.5; }
 .card.overview h2 { margin: 0 0 8px; font-size: 18px; font-weight: 400; }
 .card.overview p { margin: 0 0 10px; }
@@ -588,6 +594,7 @@ class EpsnetEditorPanel extends HTMLElement {
     this._open = new Set();
     this._filter = "";
     this._view = "list";
+    this._tab = "overview";
     this._busy = false;
     this._loadError = null;
   }
@@ -659,7 +666,7 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     const modules = this._data?.modules || [];
     if (!modules.some((module) => module.id === this._selected)) {
-      this._selected = null; // the overview
+      this._selected = modules[0]?.id ?? null;
     }
     this._renderHeader();
     this._renderBody();
@@ -727,7 +734,7 @@ class EpsnetEditorPanel extends HTMLElement {
 
   _renderShell() {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-      <header></header><div class="banners"></div><main class="list"></main>
+      <header></header><div class="banners"></div><div class="tabs" hidden></div><main class="list"></main>
       <datalist id="bits"></datalist><datalist id="numbers"></datalist><dialog></dialog>`;
     const root = this.shadowRoot;
     root.querySelector("header").addEventListener("click", (event) => this._headerClick(event));
@@ -741,6 +748,14 @@ class EpsnetEditorPanel extends HTMLElement {
     root.querySelector(".banners").addEventListener("click", (event) => {
       if (event.target.closest("[data-action=reload]")) this._load();
     });
+    root.querySelector(".tabs").addEventListener("click", (event) => {
+      const tab = event.target.closest("[data-tab]")?.dataset.tab;
+      if (!tab || tab === this._tab) return;
+      this._tab = tab;
+      this._view = "list";
+      this._renderHeader();
+      this._renderBody();
+    });
     const main = root.querySelector("main");
     main.addEventListener("input", (event) => this._onInput(event));
     main.addEventListener("change", (event) => this._onChange(event));
@@ -751,7 +766,7 @@ class EpsnetEditorPanel extends HTMLElement {
   _renderHeader() {
     const header = this.shadowRoot.querySelector("header");
     if (!header) return;
-    const inModule = this._narrow && this._view === "module";
+    const inModule = this._narrow && this._tab === "modules" && this._view === "module";
     const entries = this._entries || [];
     const count = this._edits.size;
     const canEdit = Boolean(this._data?.modules);
@@ -784,6 +799,28 @@ class EpsnetEditorPanel extends HTMLElement {
       <button class="button primary" data-action="save" ${
         canEdit && !this._busy && (count || this._data?.unapplied) ? "" : "disabled"
       }>${esc(label)}</button>`;
+    this._renderTabs();
+  }
+
+  // the tabs: the overview, and the modules; out of the way inside a module on a narrow screen
+  _renderTabs() {
+    const tabs = this.shadowRoot.querySelector(".tabs");
+    if (!tabs) return;
+    const modules = this._data?.problems ? null : this._data?.modules;
+    const inModule = this._narrow && this._tab === "modules" && this._view === "module";
+    tabs.hidden = !modules || Boolean(this._loadError) || inModule;
+    if (tabs.hidden) return;
+    tabs.innerHTML = [
+      ["overview", this._t("overview")],
+      ["modules", `${this._t("tabModules")} (${modules.length})`],
+    ]
+      .map(
+        ([tab, label]) =>
+          `<button data-tab="${tab}" class="${tab === this._tab ? "on" : ""}" role="tab" aria-selected="${
+            tab === this._tab
+          }">${esc(label)}</button>`
+      )
+      .join("");
   }
 
   _renderBody() {
@@ -814,6 +851,11 @@ class EpsnetEditorPanel extends HTMLElement {
     root.querySelector("#numbers").innerHTML = data.numbers
       .map((name) => `<option value="${esc(name)}">`)
       .join("");
+    if (this._tab === "overview") {
+      main.className = "overview";
+      main.innerHTML = `<section>${this._overviewHtml()}</section>`;
+      return;
+    }
     main.className = this._view;
     main.innerHTML = `<nav>
         <div class="search"><input class="field" type="search" data-role="search"
@@ -836,10 +878,8 @@ class EpsnetEditorPanel extends HTMLElement {
     const list = this.shadowRoot.querySelector("nav ul");
     if (!list) return;
     const modules = this._data.modules.filter((module) => this._matches(module));
-    const overview = `<li data-overview class="overview ${this._selected === null ? "selected" : ""}">
-        <span class="name">${esc(this._t("overview"))}</span></li>`;
     list.innerHTML = modules.length
-      ? overview + modules
+      ? modules
           .map((module) => {
             const name = this._current(module.id, null, "name");
             const count = this._editCount(module.id);
@@ -860,11 +900,10 @@ class EpsnetEditorPanel extends HTMLElement {
 
   _renderModule() {
     const section = this.shadowRoot.querySelector("section");
-    if (!section) return;
+    if (!section || this._tab !== "modules") return;
     const module = this._module(this._selected);
     if (!module) {
-      section.innerHTML = this._overviewHtml();
-      section.scrollTop = 0;
+      section.innerHTML = "";
       return;
     }
     const fact = (label, value, fromProgram = false) =>
@@ -910,7 +949,6 @@ class EpsnetEditorPanel extends HTMLElement {
     return `
       <div class="card overview">
         <h2>${esc(plc.title || "EPSNET")}</h2>
-        <p>${esc(this._t("ovIntro"))}</p>
         <dl>
           ${line(
             this._t("ovPlc"),
@@ -1169,9 +1207,9 @@ class EpsnetEditorPanel extends HTMLElement {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       return;
     }
-    const item = event.target.closest("nav li[data-module], nav li[data-overview]");
+    const item = event.target.closest("nav li[data-module]");
     if (item) {
-      this._selected = item.dataset.module ?? null;
+      this._selected = item.dataset.module;
       this._view = "module";
       this.shadowRoot.querySelector("main").className = this._view;
       this._renderHeader();
