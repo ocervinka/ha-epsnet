@@ -6,10 +6,10 @@ Vlastní integrace (custom integration) pro Home Assistant, která komunikuje s 
 iNELS přímo protokolem EPSNET přes UDP, bez brány PLCComS.
 
 Projekt není nijak spojen se společností Teco a.s. ani jí podporován; Tecomat, Foxtrot a iNELS
-jsou její ochranné známky. Podpora EPSNET vznikla kvůli interoperabilitě a je vyzkoušená na jedné
-instalaci (centrální jednotka iNELS 2 CU2-01M, tedy hardware Foxtrot první generace, s moduly
-uvedenými níže, Home Assistant 2026.2 a novější). Jiné centrální jednotky Foxtrot zatím vyzkoušené
-nejsou. Zkušenosti z jiných instalací jsou vítané: otevřete integraci, zvolte **Nastavit →
+jsou její ochranné známky. Podpora EPSNET vznikla kvůli interoperabilitě. Běží na dvou
+instalacích s centrálními jednotkami Foxtrot první generace (Home Assistant 2026.2 a novější);
+co bylo kde vyzkoušené, najdete v části [Podporované moduly a centrální
+jednotky](#podporované-moduly-a-centrální-jednotky). Zkušenosti z jiných instalací jsou vítané: otevřete integraci, zvolte **Nastavit →
 Stáhnout diagnostiku** a soubor přiložte k hlášení (issue). Vaše vlastní názvy proměnných jsou
 v něm skryté, pokud to nezměníte.
 
@@ -37,13 +37,23 @@ v upozornění v **Opravách**, takže víte, co chybí.
 - binární vstupy čte zvlášť a častěji (např. každých 100 ms), aby zachytila i krátký stisk tlačítka
 - diagnostika a senzory s dobou čtení
 
-Podporované moduly: `SA2-04M`, `SA2-012M`, `DA2-22M`, `WSB2-20`, `WSB2-40`, `IM2-40B`,
-`IM2-140M`, `C-IT-0200I`, `C-RC-0011R` (teplota, vlhkost, externí teplota, tlačítka) a `C-IR-0303M`
-(3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy). C-RC-0011R je
-vyzkoušený na jedné instalaci, C-IR-0303M je doplněný podle popisu modulu a zatím nevyzkoušený.
-Tlačítko 1 až Tlačítko 5 ovladače C-RC-0011R jsou tlačítka pod displejem, počítáno zleva; co
-které dělá, určuje program PLC. Externí teplota ovladače C-RC-0011R je zpočátku zakázaná:
-povolte ji tam, kde je připojené externí čidlo.
+## Podporované moduly a centrální jednotky
+
+| Centrální jednotka | Vyzkoušeno |
+| --- | --- |
+| iNELS 2 CU2-01M (firmware 7.2) | ano, instalace, na které integrace vzniká |
+| Foxtrot CP-1049 | ano, druhá instalace |
+| Jiné jednotky Foxtrot první generace | ne; měly by fungovat |
+| Foxtrot 2 (CP-20xx) | ne |
+
+| Modul | Vyzkoušeno | Poznámka |
+| --- | --- | --- |
+| `SA2-04M`, `SA2-012M`, `DA2-22M` | ano | |
+| `WSB2-20`, `WSB2-40` | ano | |
+| `IM2-40B`, `IM2-140M` | ano | |
+| `C-IT-0200I` | ano | |
+| `C-RC-0011R` | ano: teplota, vlhkost, tlačítka | Tlačítko 1 až Tlačítko 5 jsou tlačítka pod displejem, počítáno zleva; co které dělá, určuje program PLC. Externí teplota (nevyzkoušená) je zpočátku zakázaná: povolte ji tam, kde je připojené externí čidlo. |
+| `C-IR-0303M` | entity se vytvoří, hodnoty neověřené | 3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy, podle popisu modulu |
 
 ## Instalace
 

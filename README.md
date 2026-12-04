@@ -6,9 +6,9 @@ Home Assistant custom integration for Tecomat Foxtrot / iNELS PLCs, talking to t
 directly over EPSNET UDP — no PLCComS gateway needed.
 
 Not affiliated with or endorsed by Teco a.s.; Tecomat, Foxtrot and iNELS are their trademarks.
-The EPSNET support here was written for interoperability and is tested on one installation
-(an iNELS 2 CU2-01M central unit — first-generation Foxtrot hardware — with the modules listed below,
-Home Assistant 2026.2 and later). Other Foxtrot central units are untested.
+The EPSNET support here was written for interoperability. It runs on two installations with
+first-generation Foxtrot central units (Home Assistant 2026.2 and later); what was tried where is
+listed under [Supported modules and central units](#supported-modules-and-central-units).
 Reports from other setups are welcome: open the integration, choose **Configure → Download
 diagnostics** and attach the file to an issue. Your own variable names are hidden in it unless you
 choose otherwise.
@@ -38,24 +38,23 @@ Modules the integration doesn't know yet are not created as devices; they are li
 - grouped/block polling by default, with automatic fallback to one-by-one reads on grouped-read errors
 - a diagnostics download plus poll timing sensors
 
-## Supported modules
+## Supported modules and central units
 
-The integration currently knows the data layout of:
+| Central unit | Tried |
+| --- | --- |
+| iNELS 2 CU2-01M (firmware 7.2) | yes, the installation the integration is developed on |
+| Foxtrot CP-1049 | yes, a second installation |
+| Other first-generation Foxtrot units | not tried; expected to work |
+| Foxtrot 2 (CP-20xx) | not tried |
 
-- `SA2-04M`
-- `SA2-012M`
-- `DA2-22M`
-- `WSB2-20`
-- `WSB2-40`
-- `IM2-40B`
-- `IM2-140M`
-- `C-IT-0200I`
-- `C-RC-0011R` (temperature, humidity, external temperature, buttons; tried on one installation).
-  Button 1 to Button 5 are the buttons under the display, counted from the left; what each one
-  does is up to the PLC program. The external temperature starts disabled: enable it where an
-  external sensor is connected.
-- `C-IR-0303M` (3 inputs, 3 analog inputs shown as temperatures, 3 relay outputs; laid out from
-  its device description, not yet tested on a real installation)
+| Module | Tried | Notes |
+| --- | --- | --- |
+| `SA2-04M`, `SA2-012M`, `DA2-22M` | yes | |
+| `WSB2-20`, `WSB2-40` | yes | |
+| `IM2-40B`, `IM2-140M` | yes | |
+| `C-IT-0200I` | yes | |
+| `C-RC-0011R` | yes: temperature, humidity, buttons | Button 1 to Button 5 are the buttons under the display, counted from the left; what each one does is up to the PLC program. The external temperature (not tried) starts disabled: enable it where an external sensor is connected. |
+| `C-IR-0303M` | its entities appear; values not checked | 3 inputs, 3 analog inputs shown as temperatures, 3 relay outputs, laid out from its device description |
 
 ## Installation
 
