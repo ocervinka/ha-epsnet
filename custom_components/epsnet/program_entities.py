@@ -122,6 +122,8 @@ def _entry_for(channel, item: ProgramItem) -> tuple[str, str, int, int | None, M
     """(storage, data_type, address, bit, transform) of one channel."""
     if channel.bit is not None:
         return "B", "BOOL", item.address + channel.bit // 8, channel.bit % 8, MathFormula.NONE
+    if channel.code is not None:
+        return "B", "USINT", item.address, None, MathFormula(f"code_{channel.code}")
     if item.value_type == "REAL":
         return "F", "REAL", item.address, None, MathFormula.NONE
     if item.value_type == "WORD":

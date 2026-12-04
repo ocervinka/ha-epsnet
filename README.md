@@ -50,9 +50,10 @@ The integration currently knows the data layout of:
 - `IM2-40B`
 - `IM2-140M`
 - `C-IT-0200I`
-- `C-RC-0011R` (temperature, humidity, external temperature, buttons; laid out from its device
-  description, not yet tested on a real installation). The external temperature starts disabled:
-  enable it where an external sensor is connected.
+- `C-RC-0011R` (temperature, humidity, external temperature, buttons; tried on one installation).
+  Button 1 to Button 5 are the buttons under the display, counted from the left; what each one
+  does is up to the PLC program. The external temperature starts disabled: enable it where an
+  external sensor is connected.
 - `C-IR-0303M` (3 inputs, 3 analog inputs shown as temperatures, 3 relay outputs; laid out from
   its device description, not yet tested on a real installation)
 
@@ -353,7 +354,7 @@ under the output's `commands:` yourself; what you wrote by hand is never replace
 
 **Wall buttons.** Every button of a wall switch has, next to its sensor, a button entity ("Button
 1 up press"). Pressing it in Home Assistant writes a short press into the input, and your program
-does what it does on the real button. The room controller C-RC-0011R has no such entities yet.
+does what it does on the real button. The room controller C-RC-0011R has none: what a written press does there depends on the program.
 
 Measured on a CU2-01M central unit (firmware 7.2), on the SA2-012M, SA2-04M and DA2-22M modules:
 a written output stays where the program leaves the output alone (a relay, an LED, a dimmer

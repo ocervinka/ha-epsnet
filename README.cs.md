@@ -39,9 +39,11 @@ v upozornění v **Opravách**, takže víte, co chybí.
 
 Podporované moduly: `SA2-04M`, `SA2-012M`, `DA2-22M`, `WSB2-20`, `WSB2-40`, `IM2-40B`,
 `IM2-140M`, `C-IT-0200I`, `C-RC-0011R` (teplota, vlhkost, externí teplota, tlačítka) a `C-IR-0303M`
-(3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy). Poslední dva jsou
-doplněné podle popisu modulu a zatím nevyzkoušené na skutečné instalaci. Externí teplota
-ovladače C-RC-0011R je zpočátku zakázaná: povolte ji tam, kde je připojené externí čidlo.
+(3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy). C-RC-0011R je
+vyzkoušený na jedné instalaci, C-IR-0303M je doplněný podle popisu modulu a zatím nevyzkoušený.
+Tlačítko 1 až Tlačítko 5 ovladače C-RC-0011R jsou tlačítka pod displejem, počítáno zleva; co
+které dělá, určuje program PLC. Externí teplota ovladače C-RC-0011R je zpočátku zakázaná:
+povolte ji tam, kde je připojené externí čidlo.
 
 ## Instalace
 
@@ -338,8 +340,8 @@ pod `commands:` sami; co jste napsali ručně, integrace nikdy nepřepíše.
 
 **Tlačítka nástěnných ovladačů.** Každé tlačítko má vedle svého senzoru i entitu tlačítka
 („Tlačítko 1 nahoru stisk“). Když ji v Home Assistantu stisknete, zapíše se do vstupu krátký
-stisk a program udělá totéž, co při stisku skutečného tlačítka. Pokojový ovladač C-RC-0011R tyto
-entity zatím nemá.
+stisk a program udělá totéž, co při stisku skutečného tlačítka. Pokojový ovladač C-RC-0011R je nemá:
+co tam zapsaný stisk udělá, záleží na programu.
 
 Změřeno na centrální jednotce CU2-01M (firmware 7.2), na modulech SA2-012M, SA2-04M a DA2-22M:
 zapsaná hodnota ve výstupu zůstane tam, kde ho program sám nenastavuje (relé, LED, úroveň

@@ -16,7 +16,7 @@ from .client import EpsnetClient
 from .epsnet_udp import EpsnetError
 from typing import TYPE_CHECKING
 
-from .models import EntityCatalog, MathFormula, ScalarValue
+from .models import EntityCatalog, MathFormula, ScalarValue, apply_formula
 
 if TYPE_CHECKING:  # PubEntry is only used in annotations (keeps the test stubs happy)
     from .models import PubEntry
@@ -421,13 +421,7 @@ class EpsnetDataCoordinator(
         )
 
     def _apply_formula(self, value: ScalarValue, formula: MathFormula) -> ScalarValue:
-        if formula == MathFormula.NONE or not isinstance(value, (int, float)):
-            return value
-        if formula == MathFormula.DIV_10: return value / 10.0
-        if formula == MathFormula.DIV_100: return value / 100.0
-        if formula == MathFormula.MUL_10: return value * 10
-        if formula == MathFormula.MUL_100: return value * 100
-        return value
+        return apply_formula(value, formula)
 
     async def _async_update_data(self) -> dict[str, ScalarValue]:
         self._poll_sequence += 1

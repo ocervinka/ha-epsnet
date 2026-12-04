@@ -131,6 +131,7 @@ def _load_coordinator_module(monkeypatch: pytest.MonkeyPatch):
             return ()
 
     models.MathFormula = MathFormula
+    models.apply_formula = lambda value, formula: value
     models.EntityCatalog = EntityCatalog
     models.ScalarValue = bool | float | int | str
     monkeypatch.setitem(sys.modules, f"{package_name}.models", models)

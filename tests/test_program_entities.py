@@ -483,6 +483,34 @@ def test_room_controller_variants(conv_in, raw_in, expected):
         key: key != "external_temperature" for key in expected}
 
 
+def test_room_controller_buttons_are_read_as_the_number_of_the_button_held():
+    from custom_components.epsnet.models import apply_formula
+
+    program = _master(
+        lines=((DEVICE, 3377, 0x5A5A, 11, 24),),
+        conv_in=bytes([0x01, 0x95, 0x01, 0x95, 1, 1, 1, 1, 1]),
+        conv_out=bytes([0x02] * 4 + [0x01] * 16),
+    )
+    catalog = _catalog(_inventory(_layout(program), [CRC]))
+    buttons = {
+        k.removeprefix("c-rc-0011r-1_"): e for k, e in _by_key(catalog).items()
+        if "_button" in k and e.platform == "binary_sensor"
+    }
+    # all five read the module's first input byte
+    places = {(catalog.entries_by_name[e.state_name].register,
+               catalog.entries_by_name[e.state_name].address,
+               catalog.entries_by_name[e.state_name].bit,
+               catalog.entries_by_name[e.state_name].data_type) for e in buttons.values()}
+    assert places == {("X", 0, None, "USINT")}
+    # what a real controller sent while its buttons were pressed one by one, from the left:
+    # the button's number, and bit 4 while a button is held
+    held = {0x00: None, 0x11: "button1", 0x12: "button2", 0x13: "button3",
+            0x14: "button4", 0x15: "button5"}
+    for raw, pressed in held.items():
+        on = {key for key, e in buttons.items() if apply_formula(raw, e.transform_read)}
+        assert on == ({pressed} if pressed else set()), hex(raw)
+
+
 def test_diagnostics_list_bits_two_map_variables_share():
     from custom_components.epsnet.diagnostics import map_shared_addresses
 

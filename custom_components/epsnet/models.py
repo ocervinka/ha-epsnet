@@ -197,6 +197,31 @@ class MathFormula(StrEnum):
     DIV_100 = "div_100"
     MUL_10 = "mul_10"
     MUL_100 = "mul_100"
+    # True while the byte's lowest three bits hold this number: a module that
+    # sends which of its buttons is held as a number, not one bit per button
+    CODE_1 = "code_1"
+    CODE_2 = "code_2"
+    CODE_3 = "code_3"
+    CODE_4 = "code_4"
+    CODE_5 = "code_5"
+
+    @property
+    def code(self) -> int | None:
+        """The number a ``CODE_*`` formula looks for; None for the others."""
+        return int(self.value[5:]) if self.value.startswith("code_") else None
+
+
+def apply_formula(value, formula: MathFormula):
+    """``value`` as read, transformed by ``formula``."""
+    if formula == MathFormula.NONE or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    if formula.code is not None:
+        return int(value) & 0x07 == formula.code
+    if formula == MathFormula.DIV_10: return value / 10.0
+    if formula == MathFormula.DIV_100: return value / 100.0
+    if formula == MathFormula.MUL_10: return value * 10
+    if formula == MathFormula.MUL_100: return value * 100
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +241,9 @@ class ModuleChannel:
     bit: int | None = None
     raw_scale: MathFormula = MathFormula.NONE
     enabled_by_default: bool = True
+    # On while the item's byte holds this number (``MathFormula.CODE_*``):
+    # buttons the module reports as a number, not one bit each
+    code: int | None = None
     # In the config file: the channel's key under ``channels:`` (short, after
     # the label printed on the module; never changed once released), and what
     # its default name is made of (``module_names``). Derived from the label
