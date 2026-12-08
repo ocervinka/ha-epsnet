@@ -15,7 +15,7 @@ from custom_components.epsnet.config_file import dump_config, load_config
 from custom_components.epsnet.const import DOMAIN
 from custom_components.epsnet.file_catalog import first_config
 from custom_components.epsnet.pubfile import parse_pub_text
-from tests.test_config_file import _house, _set_up
+from tests.test_config_file import COMMANDS, _house, _set_up, as_version_1
 from tests.test_integration import (
     PROGRAM_VARIABLES,
     _config_text,
@@ -88,8 +88,8 @@ def test_a_change_touches_its_key_and_nothing_else():
 def test_a_variable_the_user_listed_keeps_its_place_and_comments():
     config = first_config(_house().program_layout, (), "en")
     text = dump_config(config).replace(
-        "  own: []\n",
-        "  own:\n"
+        "  custom: []\n",
+        "  custom:\n"
         "    # counted by the flow meter\n"
         "    - var: Litres\n"
         "      address: R 500\n"
@@ -344,8 +344,8 @@ async def test_the_diagnostics_carry_the_config_without_the_users_own_words(
         assert [(m.id, m.type, m.cib_address, list(m.channels)) for m in hidden.modules] == [
             (m.id, m.type, m.cib_address, list(m.channels)) for m in applied.modules
         ]
-        assert [(v.address_text, v.data_type, v.used_by) for v in hidden.variables] == [
-            (v.address_text, v.data_type, v.used_by) for v in applied.variables
+        assert [(v.address_text, v.data_type, v.channel) for v in hidden.variables] == [
+            (v.address_text, v.data_type, v.channel) for v in applied.variables
         ]
         assert hidden.rules[0].properties == applied.rules[0].properties
 
@@ -356,10 +356,68 @@ async def test_the_diagnostics_carry_the_config_without_the_users_own_words(
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
         good = await _config_text(hass, entry)
         await hass.async_add_executor_job(
-            path.write_text, good.replace("version: 1\n", "version: 7\n"), "utf-8"
+            path.write_text, good.replace("version: 2\n", "version: 7\n"), "utf-8"
         )
         part = (await async_get_config_entry_diagnostics(hass, entry))["config_file"]
         assert part["applied"] == good.split("\n")
         assert not part["file_is_what_is_applied"]
         assert len(part["file_problems"]) == 1 and "version" in part["file_problems"][0]
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_version_1_file_becomes_version_2_at_the_start(hass: HomeAssistant) -> None:
+    from custom_components.epsnet.config_store import _store
+
+    # a PLC that stores its variable names: the file has every renamed word
+    with _patch_plc_with_a_program_layout(COMMANDS):
+        entry = await _set_up(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        applied_text = await _config_text(hass, entry)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+        store = _store(hass, entry)
+        applied = await store.async_load()
+        old_applied = as_version_1(applied_text)
+        for word in ("\nversion: 1\n", "\n  free:", "\n  attach:", "      used_by: ", "      by: pattern",
+                     "    program_name: HALL\n", "        program_name: state_HALL_light_stairs\n"):
+            assert word in old_applied, word
+        await store.async_save({**applied, "text": old_applied})
+        # the file has a comment and an edit that is not applied yet
+        on_disk = old_applied.replace(
+            "      re3:\n        name: Relay 3\n", "      re3:\n        # mine\n        name: Fan\n"
+        )
+        await hass.async_add_executor_job(path.write_text, on_disk, "utf-8")
+
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        text = await hass.async_add_executor_job(path.read_text, "utf-8")
+        assert "\nversion: 2\n" in text and "\n  other:" in text
+        for word in ("free:", "attach:", "used_by:", " by:", "program_name:"):
+            assert word not in text, word
+        assert "      re3:\n        # mine\n        name: Fan\n" in text
+        stored = (await store.async_load())["text"]
+        assert stored == applied_text
+        # the edit is still waiting to be applied, nothing else differs
+        assert text == applied_text.replace(
+            "      re3:\n        name: Relay 3\n", "      re3:\n        # mine\n        name: Fan\n"
+        )
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_version_1_file_put_back_is_applied_as_version_2(hass: HomeAssistant) -> None:
+    from custom_components.epsnet.config_store import _store
+    from tests.test_integration import _change_config
+
+    with _patch_plc_with_a_program_layout(COMMANDS):
+        entry = await _set_up(hass)
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        applied_text = await _config_text(hass, entry)
+        # a file from before the update, put in place while the integration runs
+        await hass.async_add_executor_job(path.write_text, as_version_1(applied_text), "utf-8")
+        await _change_config(hass, entry, "        name: Relay 3\n", "        name: Fan\n")
+        text = await _config_text(hass, entry)
+        assert text == applied_text.replace("        name: Relay 3\n", "        name: Fan\n")
+        assert (await _store(hass, entry).async_load())["text"] == text
+        assert hass.states.get("switch.sa2_012m_2b3c_relay_3").name == "SA2-012M 2B3C Fan"
+        await hass.config_entries.async_unload(entry.entry_id)
+

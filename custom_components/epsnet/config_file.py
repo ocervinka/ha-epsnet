@@ -18,7 +18,90 @@ import yaml
 from .models import ModuleChannel, RuntimeModelInfo, byte_size_for_data_type
 from .runtime_registry import RUNTIME_MODEL_INFOS_BY_CODE
 
-VERSION = 1
+VERSION = 2
+
+# The variable lists under ``variables:``, in the order the file has them.
+LIST_KEYS = ("custom", "io", "linked", "other")
+
+# What version 1 of the file called things; ``migrate_text`` renames them.
+_VERSION_1_RE = re.compile(r"^version\s*:\s*1\s*(#.*)?$", re.MULTILINE)
+_VERSION_1_LISTS = {"own": "custom", "inputs_outputs": "io", "attached": "linked", "free": "other"}
+_VERSION_1_VARIABLES_KEYS = {**_VERSION_1_LISTS, "attach": "find_commands"}
+_VERSION_1_VARIABLE_KEYS = {"used_by": "channel", "by": "linked_by"}
+
+# the parser written in C where PyYAML has it: a file of a whole house is
+# several thousand lines, and the Python one takes most of a second for it
+_BaseLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _keys(node: yaml.Node | None) -> list[tuple[str, yaml.Node, yaml.Node]]:
+    """(key, its node, its value's node) for every plain key of a mapping."""
+    if not isinstance(node, yaml.MappingNode):
+        return []
+    return [(key.value, key, value) for key, value in node.value if isinstance(key, yaml.ScalarNode)]
+
+
+def _items(node: yaml.Node | None) -> list[yaml.Node]:
+    return node.value if isinstance(node, yaml.SequenceNode) else []
+
+
+def migrate_text(text: str) -> str:
+    """A version 1 file as version 2: the same text with the renamed words.
+
+    Version 2 renamed the lists under ``variables:`` (``own``,
+    ``inputs_outputs``, ``attached``, ``free``) and ``attach`` there, a
+    variable's ``used_by`` and ``by``, the ``program_name`` of a module and of
+    an input or output, and a rule's ``access: never_write``. Only those
+    words change: comments and everything else stay, and every line keeps its
+    number. Any other text, and one that is not YAML, is returned as it is.
+    """
+    if _VERSION_1_RE.search(text) is None:
+        return text
+    try:
+        root = yaml.compose(text, Loader=_BaseLoader)
+    except yaml.YAMLError:
+        return text  # the reader says what is wrong with it
+    top = {name: value for name, _, value in _keys(root)}
+    version = top.get("version")
+    if not isinstance(version, yaml.ScalarNode) or version.value != "1":
+        return text
+    changes: list[tuple[yaml.Node, str, str]] = [(version, "1", "2")]  # (node, its text, the new one)
+
+    def rename(node: yaml.Node | None, names: dict[str, str]) -> None:
+        changes.extend((key, name, names[name]) for name, key, _ in _keys(node) if name in names)
+
+    for module in _items(top.get("modules")):
+        rename(module, {"program_name": "var_prefix"})
+        channels = {name: value for name, _, value in _keys(module)}.get("channels")
+        for _, _, channel in _keys(channels):
+            rename(channel, {"program_name": "var"})
+    variables = top.get("variables")
+    rename(variables, _VERSION_1_VARIABLES_KEYS)
+    for name, _, items in _keys(variables):
+        for item in _items(items):
+            if name == "rules":
+                changes.extend(
+                    (value, "never_write", "read_only")
+                    for key, _, value in _keys(item)
+                    if key == "access"
+                    and isinstance(value, yaml.ScalarNode)
+                    and value.value == "never_write"
+                )
+            elif name in _VERSION_1_LISTS or name in LIST_KEYS:
+                rename(item, _VERSION_1_VARIABLE_KEYS)
+    lines = text.split("\n")
+    # from the end of a line, so that what is before on it keeps its column
+    changes.sort(key=lambda c: (c[0].start_mark.line, c[0].start_mark.column), reverse=True)
+    for node, old, new in changes:
+        start, end = node.start_mark, node.end_mark
+        if start.line != end.line or start.line >= len(lines):
+            continue
+        line = lines[start.line]
+        written = line[start.column : end.column]
+        if old in written:  # else it stays, and the reader names the line
+            lines[start.line] = line[: start.column] + written.replace(old, new, 1) + line[end.column :]
+    return "\n".join(lines)
+
 
 MODEL_INFOS_BY_TYPE: dict[str, RuntimeModelInfo] = {
     info.model: info for info in RUNTIME_MODEL_INFOS_BY_CODE.values()
@@ -41,14 +124,14 @@ OUTPUT_ROLES = frozenset({"relay", "dimmer", "led"})
 CONTROLS = ("commands", "direct", "front_button", "never")
 COMMAND_ROLES = ("on", "off", "toggle", "level")
 EVENTS = ("single", "double", "long")
-ATTACHED_BY = ("pattern", "hand")
+LINKED_BY = ("pattern", "hand")
 ACCESS = ("read_write", "read_only", "write_only")
 
 _ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _CIB_RE = re.compile(r"^[0-9A-Fa-f]{4}$")
 _POSITION_RE = re.compile(r"^\d+/\d+/\d+$")
 _ADDRESS_RE = re.compile(r"^([XYRS])\s*(\d+)(?:\.([0-7]))?$")
-_USED_BY_RE = re.compile(r"^([^/\s]+)/([^/\s]+)$")
+_CHANNEL_RE = re.compile(r"^([^/\s]+)/([^/\s]+)$")
 _RULE_WORD_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}|\*")
 
 
@@ -85,7 +168,7 @@ class ChannelConfig:
 
     key: str
     name: str
-    program_name: str | None = None
+    var: str | None = None  # the variable the PLC program has at it
     enabled: bool | None = None  # None: the module type's default
     shown_as: str | None = None  # the file's ``as:``
     inverted: bool = False
@@ -102,7 +185,7 @@ class ModuleConfig:
     name: str
     cib_address: str | None = None
     position: str | None = None
-    program_name: str | None = None
+    var_prefix: str | None = None  # what the names of its variables start with
     channels: dict[str, ChannelConfig] = field(default_factory=dict)
 
     @property
@@ -120,8 +203,8 @@ class VariableConfig:
     bit: int | None
     data_type: str
     access: str = "read_write"
-    used_by: str | None = None  # "<module id>/<channel key>"
-    by: str | None = None  # how it got attached: "pattern" or "hand"
+    channel: str | None = None  # the input or output it is of: "<module id>/<its key>"
+    linked_by: str | None = None  # how it got linked: "pattern" or "hand"
     entity_name: str | None = None  # the name shown: the file's ``name:``
     enabled: bool | None = None
 
@@ -152,7 +235,7 @@ class Rule:
 
 
 @dataclass(frozen=True, slots=True)
-class AttachPattern:
+class CommandPattern:
     """Names of the command variables of an output called ``{name}``."""
 
     roles: dict[str, str]
@@ -163,25 +246,26 @@ class ConfigFile:
     modules: tuple[ModuleConfig, ...] = ()
     text_encoding: str = "auto"
     strip: tuple[str, ...] = ()
-    patterns: tuple[AttachPattern, ...] = ()
-    own: tuple[VariableConfig, ...] = ()
+    patterns: tuple[CommandPattern, ...] = ()
+    # the variable lists, named like their keys in the file
+    custom: tuple[VariableConfig, ...] = ()  # described by the user, never rewritten
     rules: tuple[Rule, ...] = ()
-    inputs_outputs: tuple[VariableConfig, ...] = ()
-    attached: tuple[VariableConfig, ...] = ()
-    free: tuple[VariableConfig, ...] = ()
+    io: tuple[VariableConfig, ...] = ()  # a module's input or output
+    linked: tuple[VariableConfig, ...] = ()  # an output's commands, a button's counters
+    other: tuple[VariableConfig, ...] = ()  # the rest, offered as disabled entities
 
     @property
     def variables(self) -> tuple[VariableConfig, ...]:
-        return self.own + self.inputs_outputs + self.attached + self.free
+        return self.custom + self.io + self.linked + self.other
 
     def shown_as(self, channel: ChannelConfig, role: str) -> str | None:
         """What an input or output is shown as: its own ``as:``, else the
         ``as:`` a rule gives the variable at its address, where that fits it."""
         if channel.shown_as is not None:
             return channel.shown_as
-        if channel.program_name is None:
+        if channel.var is None:
             return None
-        wanted = self.rule_properties(channel.program_name).get("as")
+        wanted = self.rule_properties(channel.var).get("as")
         return wanted if wanted in AS_BY_ROLE.get(role, ()) else None
 
     def rule_properties(self, name: str) -> dict[str, object]:
@@ -209,7 +293,7 @@ DEFAULT_RULES = tuple(
 # output's own variable, without its "state_" prefix.
 DEFAULT_STRIP = ("state_",)
 DEFAULT_PATTERNS = (
-    AttachPattern(
+    CommandPattern(
         {"on": "{name}_ON", "off": "{name}_OFF", "toggle": "{name}_TRIG", "level": "{name}"}
     ),
 )
@@ -266,11 +350,6 @@ class _Seq(list):
         super().__init__()
         self.lines: list[int] = []
         self.raw: list[str | None] = []
-
-
-# the parser written in C where PyYAML has it: a file of a whole house is
-# several thousand lines, and the Python one takes most of a second for it
-_BaseLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 class _Loader(_BaseLoader):
@@ -385,8 +464,11 @@ class _Reader:
 
 
 def load_config(text: str) -> ConfigFile:
-    """Read and check a whole file. Raises ConfigFileError with every problem."""
-    loader = _Loader(text)
+    """Read and check a whole file. Raises ConfigFileError with every problem.
+
+    A version 1 file is read as the version 2 it becomes (``migrate_text``).
+    """
+    loader = _Loader(migrate_text(text))
     try:
         root = loader.get_single_data()
     except yaml.YAMLError as err:
@@ -400,7 +482,7 @@ def load_config(text: str) -> ConfigFile:
     reader = _Reader()
     reader.problems.extend(loader.problems)
     if not isinstance(root, _Map):
-        raise ConfigFileError([Problem(1, "the file must start with `version: 1`")])
+        raise ConfigFileError([Problem(1, f"the file must start with `version: {VERSION}`")])
     reader.keys(root, ("version", "settings", "modules", "variables"))
     if root.get("version") != VERSION:
         reader.problem(
@@ -423,10 +505,10 @@ def load_config(text: str) -> ConfigFile:
                 )
 
     variables = reader.mapping(root, "variables") or _Map()
-    reader.keys(variables, ("attach", "own", "rules", "inputs_outputs", "attached", "free"))
+    reader.keys(variables, ("find_commands", "custom", "rules", "io", "linked", "other"))
     lists = {
         key: _read_variables(reader, reader.sequence(variables, key), key)
-        for key in ("own", "inputs_outputs", "attached", "free")
+        for key in LIST_KEYS
     }
     names: dict[str, int] = {}
     for key, items in lists.items():
@@ -438,7 +520,7 @@ def load_config(text: str) -> ConfigFile:
             else:
                 names[variable.name] = line
 
-    strip, patterns = _read_attach(reader, reader.mapping(variables, "attach"))
+    strip, patterns = _read_find_commands(reader, reader.mapping(variables, "find_commands"))
     rules = _read_rules(reader, reader.sequence(variables, "rules"))
     modules = _read_modules(reader, reader.sequence(root, "modules"), names)
 
@@ -447,9 +529,9 @@ def load_config(text: str) -> ConfigFile:
     }
     for key, items in lists.items():
         for variable, line in items:
-            if variable.used_by is not None and variable.used_by not in channels:
+            if variable.channel is not None and variable.channel not in channels:
                 reader.problem(
-                    line, f"`used_by: {variable.used_by}` is not an input or output in this file"
+                    line, f"`channel: {variable.channel}` is not an input or output in this file"
                 )
 
     if reader.problems:
@@ -459,20 +541,20 @@ def load_config(text: str) -> ConfigFile:
         text_encoding=encoding,
         strip=strip,
         patterns=patterns,
-        own=tuple(v for v, _ in lists["own"]),
+        custom=tuple(v for v, _ in lists["custom"]),
         rules=rules,
-        inputs_outputs=tuple(v for v, _ in lists["inputs_outputs"]),
-        attached=tuple(v for v, _ in lists["attached"]),
-        free=tuple(v for v, _ in lists["free"]),
+        io=tuple(v for v, _ in lists["io"]),
+        linked=tuple(v for v, _ in lists["linked"]),
+        other=tuple(v for v, _ in lists["other"]),
     )
 
 
 def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[VariableConfig, int]]:
     allowed = {
-        "own": ("var", "address", "type", "access", "name", "enabled"),
-        "inputs_outputs": ("var", "address", "type", "access", "used_by", "name", "enabled"),
-        "attached": ("var", "address", "type", "access", "used_by", "by"),
-        "free": ("var", "address", "type", "access", "name", "enabled"),
+        "custom": ("var", "address", "type", "access", "name", "enabled"),
+        "io": ("var", "address", "type", "access", "channel", "name", "enabled"),
+        "linked": ("var", "address", "type", "access", "channel", "linked_by"),
+        "other": ("var", "address", "type", "access", "name", "enabled"),
     }[which]
     out: list[tuple[VariableConfig, int]] = []
     for item, line in zip(items, items.lines):
@@ -485,10 +567,10 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
         address = reader.text(item, "address", required=True)
         data_type = reader.text(item, "type", required=True)
         access = reader.choice(item, "access", ACCESS) or "read_write"
-        used_by = reader.text(item, "used_by", required=which == "attached")
-        by = reader.choice(item, "by", ATTACHED_BY)
-        if which == "attached" and "by" not in item:
-            reader.problem(line, "`by:` is missing (pattern or hand)")
+        channel = reader.text(item, "channel", required=which == "linked")
+        linked_by = reader.choice(item, "linked_by", LINKED_BY)
+        if which == "linked" and "linked_by" not in item:
+            reader.problem(line, "`linked_by:` is missing (pattern or hand)")
         entity_name = reader.text(item, "name")
         enabled = reader.boolean(item, "enabled")
         register, number, bit = "", 0, None
@@ -516,8 +598,8 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
                         if data_type == "BOOL"
                         else f"a {data_type} has no bit in its address",
                     )
-        if used_by is not None and _USED_BY_RE.match(used_by) is None:
-            reader.problem(item.lines["used_by"], "`used_by:` is `<module id>/<input or output>`")
+        if channel is not None and _CHANNEL_RE.match(channel) is None:
+            reader.problem(item.lines["channel"], "`channel:` is `<module id>/<input or output>`")
         if len(reader.problems) == before:
             out.append(
                 (
@@ -528,8 +610,8 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
                         bit=bit,
                         data_type=data_type,
                         access=access,
-                        used_by=used_by,
-                        by=by,
+                        channel=channel,
+                        linked_by=linked_by,
                         entity_name=entity_name,
                         enabled=enabled,
                     ),
@@ -539,11 +621,13 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
     return out
 
 
-def _read_attach(reader: _Reader, attach: _Map | None) -> tuple[tuple[str, ...], tuple[AttachPattern, ...]]:
-    if attach is None:
+def _read_find_commands(
+    reader: _Reader, group: _Map | None
+) -> tuple[tuple[str, ...], tuple[CommandPattern, ...]]:
+    if group is None:
         return (), ()
-    reader.keys(attach, ("strip", "patterns"))
-    strip_items = reader.sequence(attach, "strip")
+    reader.keys(group, ("strip", "patterns"))
+    strip_items = reader.sequence(group, "strip")
     strip = []
     for raw, line in zip(strip_items.raw, strip_items.lines):
         if raw:
@@ -551,7 +635,7 @@ def _read_attach(reader: _Reader, attach: _Map | None) -> tuple[tuple[str, ...],
         else:
             reader.problem(line, "a prefix to strip must be a text")
     patterns = []
-    items = reader.sequence(attach, "patterns")
+    items = reader.sequence(group, "patterns")
     for item, line in zip(items, items.lines):
         if not isinstance(item, _Map) or not item:
             reader.problem(line, "a pattern names command variables, e.g. `on: \"{name}_ON\"`")
@@ -565,7 +649,7 @@ def _read_attach(reader: _Reader, attach: _Map | None) -> tuple[tuple[str, ...],
             if "{name}" not in value:
                 reader.problem(item.lines[role], "a pattern must contain `{name}`")
             roles[role] = value
-        patterns.append(AttachPattern(roles))
+        patterns.append(CommandPattern(roles))
     return tuple(strip), tuple(patterns)
 
 
@@ -589,7 +673,7 @@ def _read_rules(reader: _Reader, items: _Seq) -> tuple[Rule, ...]:
         match = reader.text(item, "match", required=True)
         found: dict[str, object] = {
             "as": reader.choice(item, "as", AS_IN_RULES),
-            "access": reader.choice(item, "access", ("never_write",)),
+            "access": reader.choice(item, "access", ("read_only",)),
             "unit": reader.text(item, "unit"),
             "scale": _number(reader, item, "scale"),
             "min": _number(reader, item, "min"),
@@ -654,14 +738,14 @@ def _read_modules(reader: _Reader, items: _Seq, variables: dict[str, int]) -> li
             reader.problem(line, "a module starts with `id:`")
             continue
         reader.keys(
-            item, ("id", "type", "cib_address", "position", "name", "program_name", "channels")
+            item, ("id", "type", "cib_address", "position", "name", "var_prefix", "channels")
         )
         module_id = reader.text(item, "id", required=True)
         module_type = reader.text(item, "type", required=True)
         name = reader.text(item, "name", required=True)
         cib_address = reader.text(item, "cib_address")
         position = reader.text(item, "position")
-        program_name = reader.text(item, "program_name")
+        var_prefix = reader.text(item, "var_prefix")
         if module_id is not None:
             if _ID_RE.match(module_id) is None:
                 reader.problem(
@@ -721,7 +805,7 @@ def _read_modules(reader: _Reader, items: _Seq, variables: dict[str, int]) -> li
                     name=name,
                     cib_address=cib_address,
                     position=position,
-                    program_name=program_name,
+                    var_prefix=var_prefix,
                     channels=channels,
                 )
             )
@@ -738,11 +822,11 @@ def _read_channel(
 ) -> ChannelConfig | None:
     reader.keys(
         item,
-        ("name", "program_name", "enabled", "as", "inverted", "events", "control",
+        ("name", "var", "enabled", "as", "inverted", "events", "control",
          "commands", "variables"),
     )
     name = reader.text(item, "name", required=True)
-    program_name = reader.text(item, "program_name")
+    var = reader.text(item, "var")
     enabled = reader.boolean(item, "enabled")
     role = channel.role if channel is not None else None
 
@@ -825,7 +909,7 @@ def _read_channel(
     return ChannelConfig(
         key=key,
         name=name,
-        program_name=program_name,
+        var=var,
         enabled=enabled,
         shown_as=shown_as,
         inverted=inverted,
@@ -866,10 +950,10 @@ def _variable_lines(variable: VariableConfig) -> list[str]:
     ]
     if variable.access != "read_write":
         lines.append(f"      access: {variable.access}")
-    if variable.used_by is not None:
-        lines.append(f"      used_by: {_scalar(variable.used_by)}")
-    if variable.by is not None:
-        lines.append(f"      by: {variable.by}")
+    if variable.channel is not None:
+        lines.append(f"      channel: {_scalar(variable.channel)}")
+    if variable.linked_by is not None:
+        lines.append(f"      linked_by: {variable.linked_by}")
     if variable.entity_name is not None:
         lines.append(f"      name: {_scalar(variable.entity_name)}")
     if variable.enabled is not None:
@@ -888,13 +972,13 @@ def _variable_list(key: str, variables: tuple[VariableConfig, ...]) -> list[str]
 
 def _lists_text(config: ConfigFile) -> str:
     lines = [_LISTS_COMMENT]
-    lines.extend(_variable_list("inputs_outputs", config.inputs_outputs))
-    lines.extend(_variable_list("attached", config.attached))
-    lines.extend(_variable_list("free", config.free))
+    lines.extend(_variable_list("io", config.io))
+    lines.extend(_variable_list("linked", config.linked))
+    lines.extend(_variable_list("other", config.other))
     return "\n".join(lines) + "\n"
 
 
-_LIST_KEY_RE = re.compile(r"^  (inputs_outputs|attached|free):")
+_LIST_KEY_RE = re.compile(r"^  (io|linked|other):")
 
 
 def replace_variable_lists(text: str, config: ConfigFile) -> str:
@@ -904,7 +988,7 @@ def replace_variable_lists(text: str, config: ConfigFile) -> str:
     needs the lists together at the end, where the integration writes them;
     a file arranged otherwise is written anew as a whole.
     """
-    lines = text.split("\n")
+    lines = migrate_text(text).split("\n")
     start = next((i for i, line in enumerate(lines) if _LIST_KEY_RE.match(line)), None)
     if start is not None:
         try:
@@ -912,7 +996,7 @@ def replace_variable_lists(text: str, config: ConfigFile) -> str:
         except yaml.YAMLError:
             tail = None
         keys = tail.get("variables") if isinstance(tail, dict) and len(tail) == 1 else None
-        if isinstance(keys, dict) and set(keys) <= {"inputs_outputs", "attached", "free"}:
+        if isinstance(keys, dict) and set(keys) <= {"io", "linked", "other"}:
             while start and (
                 not lines[start - 1].strip() or lines[start - 1].strip() == _LISTS_COMMENT.strip()
             ):
@@ -931,8 +1015,8 @@ def module_lines(module: ModuleConfig) -> list[str]:
     if module.position is not None:
         lines.append(f"    position: {_scalar(module.position)}")
     lines.append(f"    name: {_scalar(module.name)}")
-    if module.program_name is not None:
-        lines.append(f"    program_name: {_scalar(module.program_name)}")
+    if module.var_prefix is not None:
+        lines.append(f"    var_prefix: {_scalar(module.var_prefix)}")
     if not module.channels:
         lines.append("    channels: {}")
         return lines
@@ -940,8 +1024,8 @@ def module_lines(module: ModuleConfig) -> list[str]:
     for key, channel in module.channels.items():
         lines.append(f"      {key}:")
         lines.append(f"        name: {_scalar(channel.name)}")
-        if channel.program_name is not None:
-            lines.append(f"        program_name: {_scalar(channel.program_name)}")
+        if channel.var is not None:
+            lines.append(f"        var: {_scalar(channel.var)}")
         if channel.enabled is not None:
             lines.append(f"        enabled: {_scalar(channel.enabled)}")
         if channel.shown_as is not None:
@@ -979,7 +1063,7 @@ def dump_config(config: ConfigFile) -> str:
         lines.append("modules:")
     for module in config.modules:
         lines.extend(module_lines(module))
-    lines += ["", "variables:", "  attach:"]
+    lines += ["", "variables:", "  find_commands:"]
     if config.strip:
         lines.append("    strip:")
         lines.extend(f"      - {_scalar(prefix)}" for prefix in config.strip)
@@ -994,7 +1078,7 @@ def dump_config(config: ConfigFile) -> str:
                 first = False
     else:
         lines.append("    patterns: []")
-    lines.extend(_variable_list("own", config.own))
+    lines.extend(_variable_list("custom", config.custom))
     if config.rules:
         lines.append("  rules:")
         for rule in config.rules:

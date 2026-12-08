@@ -13,7 +13,7 @@ import logging
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .config_file import DEFAULT_RULES, ConfigFile, load_config
+from .config_file import DEFAULT_RULES, ConfigFile, load_config, migrate_text
 from .config_edit import update_text
 from .config_store import (
     async_read_file,
@@ -104,7 +104,12 @@ def _unused_rules(config: ConfigFile) -> int:
 
 
 def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyPlan:
-    """What applying ``text`` changes. Raises ConfigFileError when it has errors."""
+    """What applying ``text`` changes. Raises ConfigFileError when it has errors.
+
+    A version 1 text is applied as the version 2 it becomes: that is what the
+    plan holds, and what is then written into the file.
+    """
+    text = migrate_text(text)
     config = load_config(text)
     plan = ApplyPlan(text=text, config=config, unused_rules=_unused_rules(config))
     new = build_file_catalog(config, running.runtime_inventory)

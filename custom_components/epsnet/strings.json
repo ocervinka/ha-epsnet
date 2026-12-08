@@ -138,7 +138,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
-          "names": "By the names in the PLC program, or by model and channel. Shows the changes first.",
+          "names": "By their variables in the PLC program, or by model and channel. Shows the changes first.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -158,7 +158,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
-          "names": "By the names in the PLC program, or by model and channel. Shows the changes first.",
+          "names": "By their variables in the PLC program, or by model and channel. Shows the changes first.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -178,7 +178,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
-          "names": "By the names in the PLC program, or by model and channel. Shows the changes first.",
+          "names": "By their variables in the PLC program, or by model and channel. Shows the changes first.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -198,7 +198,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "After you changed the file. Shows its errors, or what it will change, before anything happens.",
-          "names": "By the names in the PLC program, or by model and channel. Shows the changes first.",
+          "names": "By their variables in the PLC program, or by model and channel. Shows the changes first.",
           "reimport_plc": "After the PLC program was changed. Entities keep their IDs.",
           "reimport_file": "When the PLC stores no names, or an old version.",
           "speed": "How often values are read from the PLC.",
@@ -285,16 +285,16 @@
       "names": {
         "title": "Name modules, inputs and outputs",
         "menu_options": {
-          "names_from_program": "Name modules, inputs and outputs from the .pub file",
+          "names_from_program": "Name modules, inputs and outputs by their variables",
           "names_generic": "Name modules, inputs and outputs by model and channel"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Each module, input and output gets the name the PLC program uses for it, without the part that is its module's name: `GARAGE_light` of the module `GARAGE` is `light`. Those without a name in the file keep theirs.",
+          "names_from_program": "Each input and output gets the name of its variable in the PLC program, without the part that is its module's name: `GARAGE_light` of the module `GARAGE` is `light`. A module gets what the names of its variables start with. Those without a variable keep their names.",
           "names_generic": "Each module is named by its model and address, for example \"SA2-04M 2B3C\". Each input and output gets a generic name such as \"Relay 1\" or \"Input 2\"."
         }
       },
       "names_from_program": {
-        "title": "Name modules, inputs and outputs from the .pub file",
+        "title": "Name modules, inputs and outputs by their variables",
         "description": "{count} names will change. {typed} of them are names you typed; they will be replaced.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Also rename the entity IDs of the entities whose names changed"

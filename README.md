@@ -151,7 +151,7 @@ the file and checks it as a whole:
   state are carried over, its history starts again.
 
 ```yaml
-version: 1
+version: 2
 settings:
   text_encoding: auto
 
@@ -160,10 +160,11 @@ modules:
     type: SA2-012M
     cib_address: 2B3C         # the module's address on the bus
     name: Garage relays       # the device's name in Home Assistant
+    var_prefix: GARAGE        # what the names of its variables start with (information)
     channels:
       re1:
         name: Garage light
-        program_name: state_GARAGE_light   # the variable at this output (information)
+        var: state_GARAGE_light   # the variable at this output (information)
         as: light
         control: commands
         commands:
@@ -188,7 +189,7 @@ modules:
         name: Temperature
 
 variables:
-  attach:
+  find_commands:
     strip:
       - state_
     patterns:
@@ -196,7 +197,7 @@ variables:
         off: '{name}_OFF'
         toggle: '{name}_TRIG'
         level: '{name}'
-  own: []
+  custom: []
   rules:
     - match: '*light*'
       as: light
@@ -204,24 +205,24 @@ variables:
       unit: '°C'
       scale: 0.1
   # Rewritten by the integration (`name:` and `enabled:` are yours):
-  inputs_outputs:
+  io:
     - var: state_GARAGE_light
       address: Y 1.0
       type: BOOL
       access: read_only
-      used_by: sa2-012m-1/re1
-  attached:
+      channel: sa2-012m-1/re1
+  linked:
     - var: GARAGE_light_ON
       address: R 100.0
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
+      channel: sa2-012m-1/re1
+      linked_by: pattern
     - var: GARAGE_light_OFF
       address: R 100.1
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
-  free:
+      channel: sa2-012m-1/re1
+      linked_by: pattern
+  other:
     - var: PartyMode
       address: R 300.2
       type: BOOL
@@ -235,7 +236,9 @@ A module is found on the PLC by its type and `cib_address`. Its `id` (type and a
 of the identity of its entities, so a module that is replaced by another of the same type keeps
 its entities: applying the file offers the new address. A module the PLC gets later is added to
 the file by the next apply, and a Repairs notice tells you about it. To have no entities of a
-module, give it `channels: {}`; a module deleted from the file is added again.
+module, give it `channels: {}`; a module deleted from the file is added again. `var_prefix` is
+what the names of the module's variables start with in the PLC program; the integration writes
+it, and it changes nothing by itself.
 
 Each input and output has a key given by the module type: `re1` (relay), `sw1` (front button of a
 relay or dimmer module), `in1` (input), `out1` (dimmer output), `up1` / `down1` and `green1` /
@@ -250,7 +253,7 @@ the name the line has. The editor shows these lines greyed.
 | Key | Meaning |
 | --- | --- |
 | `name` | the entity's name. Home Assistant shows the module's name in front of it |
-| `program_name` | the variable the program has at this input or output; written by the integration, changes nothing by itself |
+| `var` | the variable the PLC program has at this input or output; written by the integration, changes nothing by itself |
 | `enabled` | `false`: the entity is disabled; `true`: enabled. Without the key the module type decides (status flags and a room controller's external temperature start disabled) |
 | `as` | what it is. A relay: `switch`, `light` or `outlet` (a socket). An input: `button`, `motion`, `door`, `window`, `contact`, `garage_door`, `occupancy`, `smoke`, `moisture`. Without the key the rules decide (below), else a relay is a switch and an input a plain on/off sensor |
 | `inverted` | `true` for an input that is on when its contact is open |
@@ -267,10 +270,11 @@ up". Names change only when you change them:
 - in the file (and apply it);
 - in Home Assistant's dialog of the entity or the device (see "The file follows Home Assistant");
 - with **Configure → Name modules, inputs and outputs**, for all modules or for one:
-  - *from the .pub file*: each gets the name the PLC program uses for it. An input or output
-    drops what its module is called, because Home Assistant shows the module's name before it:
-    `GARAGE_light` of the module `GARAGE` is `light`. Those the program does not name keep
-    theirs;
+  - *by their variables*: each input and output gets the name of its variable in the PLC
+    program (`var:`), a module what the names of its variables start with (`var_prefix:`). An
+    input or output drops what its module is called, because Home Assistant shows the module's
+    name before it: `GARAGE_light` of the module `GARAGE` is `light`. Those without a variable
+    keep theirs;
   - *by model and channel*: the generic names again.
 
   Both show a "before → after" list and say how many of the replaced names you had typed.
@@ -308,8 +312,8 @@ variable is in and by its register, and see the module it belongs to and its val
 changed there. **Modules** lists the modules of the file. For
 each input and output you can change its name, what it is shown as and whether its entity is
 enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
-how an output is switched and its command variables. Each row also shows the name its variable
-has in the PLC program and its value now; clicking the value opens the entity.
+how an output is switched and its command variables. Each row also shows its variable in the
+PLC program and its value now; clicking the value opens the entity.
 
 **Save** shows what will change, as **Apply the config file** does, and after you confirm writes
 the changes into the file and applies it. Only the changed keys are written: your comments and
@@ -348,7 +352,7 @@ of the file look for:
 
 An output gets `control: commands` when the program has `_ON` and `_OFF`, or `_TRIG`, or the
 level. Programs made in FoxTool publish these for every output. With other names in your program,
-change the patterns under `variables: attach:` and load the names again, or write the variables
+change the patterns under `variables: find_commands:` and load the names again, or write the variables
 under the output's `commands:` yourself; what you wrote by hand is never replaced.
 
 **Wall buttons.** Every button of a wall switch has, next to its sensor, a button entity ("Button
@@ -391,15 +395,17 @@ The program's variables are in four lists under `variables:`. The integration wr
 them anew whenever the names are loaded; only `name:` and `enabled:` in them are yours and are
 kept:
 
-- `inputs_outputs`: variables that are an input or output of a module (`used_by:` says which);
-  they have no entity of their own;
-- `attached`: command variables an output uses; no entity of their own;
-- `free`: all the others. Each is offered as an entity that is **disabled** until you enable it,
+- `io`: variables that are an input or output of a module (`channel:` says which); they have no
+  entity of their own;
+- `linked`: variables an input or output uses besides its own: an output's command variables and
+  the counter of a button's presses (`channel:` says which, `linked_by:` whether a pattern found
+  it or it was set by hand); no entity of their own;
+- `other`: all the others. Each is offered as an entity that is **disabled** until you enable it,
   because nothing tells a command from a status flag and a program can publish hundreds. Disabled
   entities are not read from the PLC. One you never enabled goes away when the program stops
   publishing its variable.
 
-`own` is for variables you describe yourself (`var`, `address` such as `R 2040` or `Y 0.3`,
+`custom` is for variables you describe yourself (`var`, `address` such as `R 2040` or `Y 0.3`,
 `type`); the integration never rewrites it.
 
 | Variable | Entity |
@@ -421,7 +427,7 @@ it.
 | Property | Meaning |
 | --- | --- |
 | `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: what the relay or the input with this variable is (its own `as:` comes first). `duration` / `time_of_day` for a `TIME` |
-| `access: never_write` | the entity only shows the value |
+| `access: read_only` | the entity only shows the value |
 | `unit` | the unit shown |
 | `scale` | the value in the PLC times this is the value shown (`0.1` for tenths of a degree) |
 | `precision` | decimal places, 0 to 6 |
@@ -445,9 +451,9 @@ valid UTF-8, otherwise in the Central European code page (Windows-1250); `text_e
 ### The variable map
 
 The map is the program's `.pub` file: the list of published variables with their names and
-addresses in the PLC. From it come the three variable lists, the `program_name` of each input
-and output (the variable lying at its address, whatever it is called) and the command variables.
-It never changes a `name:`.
+addresses in the PLC. From it come the three variable lists, the `var` of each input and output
+(the variable lying at its address, whatever it is called), the `var_prefix` of each module and
+the command variables. It never changes a `name:`.
 
 - **FoxTool** stores the `.pub` in the PLC when it loads the program, so setup finds it there.
 - **Mosaic** writes it to the project folder on your PC, and only with *Project manager → Sw →
@@ -472,6 +478,24 @@ a variable's name. At the first start of 0.8 the entities of the modules are the
 again, **with new entity IDs and without their history**, and the old ones are removed.
 Automations, dashboards and scripts that use them must be pointed at the new entities. The
 entities of the program's other variables keep their IDs and history.
+
+### Updating from 0.8
+
+The config file is now `version: 2`. A file written by 0.8 (`version: 1`) is updated by itself
+when the integration starts. Only the renamed words change; comments and edits not applied yet
+stay, and no entity changes:
+
+| Version 1 | Version 2 |
+| --- | --- |
+| `own`, `inputs_outputs`, `attached`, `free` | `custom`, `io`, `linked`, `other` |
+| `attach` | `find_commands` |
+| `used_by`, `by` of a variable | `channel`, `linked_by` |
+| `program_name` of a module | `var_prefix` |
+| `program_name` of an input or output | `var` |
+| `access: never_write` in a rule | `access: read_only` |
+
+The counter a button's press event uses moves from `other` to `linked`. Version 0.8 cannot read
+a version 2 file: going back to it needs a Home Assistant backup from before the update.
 
 ## Languages
 

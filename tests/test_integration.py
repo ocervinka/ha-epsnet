@@ -997,9 +997,9 @@ async def test_setup_with_a_file_of_free_names_names_the_inputs_and_outputs(
         text = await _config_text(hass, entry)
         assert (
             "    - var: KitchenDoorButton\n      address: X 4.0\n      type: BOOL\n"
-            "      access: read_only\n      used_by: wsb2-40-1/up1\n"
+            "      access: read_only\n      channel: wsb2-40-1/up1\n"
         ) in text
-        assert "  free:\n    - var: HeatingSetpoint\n      address: R 200\n" in text
+        assert "  other:\n    - var: HeatingSetpoint\n      address: R 200\n" in text
         # the variable in the program's memory is offered, disabled, on the PLC's device
         setpoint = registry.async_get("number.cpu_heatingsetpoint")
         assert setpoint.unique_id == f"{entry.entry_id}_var:HeatingSetpoint"
@@ -1059,7 +1059,7 @@ async def test_a_file_of_free_names_can_be_loaded_later(hass: HomeAssistant, tmp
         }
         # names are the user's: loading the program's names changes none
         assert after[up1][1] == "Button 1 up"
-        assert "used_by: wsb2-40-1/up1" in await _config_text(hass, entry)
+        assert "channel: wsb2-40-1/up1" in await _config_text(hass, entry)
         await hass.config_entries.async_unload(entry.entry_id)
 
 

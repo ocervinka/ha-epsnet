@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from pathlib import Path
+import re
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -22,12 +23,14 @@ from custom_components.epsnet.config_file import (
     channels_by_key,
     dump_config,
     load_config,
+    migrate_text,
     replace_variable_lists,
 )
 from custom_components.epsnet.const import DOMAIN
 from custom_components.epsnet.file_catalog import (
     build_file_catalog,
     first_config,
+    link_used,
     with_variable_lists,
 )
 from custom_components.epsnet.module_names import channel_name
@@ -53,7 +56,7 @@ from tests.test_program_entities import (
 from tests.test_program_layout import DEVICE, MASTER, _master
 
 EXAMPLE = """\
-version: 1
+version: 2
 settings:
   text_encoding: auto
 modules:
@@ -61,11 +64,11 @@ modules:
     type: SA2-012M
     cib_address: 2B3C
     name: Garage relays
-    program_name: GARAGE
+    var_prefix: GARAGE
     channels:
       re1:
         name: Garage light
-        program_name: garage_light
+        var: garage_light
         as: light
         control: commands
         commands:
@@ -95,13 +98,13 @@ modules:
         as: door
         inverted: true
 variables:
-  attach:
+  find_commands:
     strip: ["state_"]
     patterns:
       - on: "{name}_ON"
         off: "{name}_OFF"
         toggle: "{name}_TRIG"
-  own:
+  custom:
     - var: HALL_1_DOUBLE
       address: R 2040
       type: UINT
@@ -111,24 +114,24 @@ variables:
     - match: "*_setpoint"
       unit: "°C"
     - match: boiler_setpoint
-      access: never_write
-  inputs_outputs:
+      access: read_only
+  io:
     - var: state_garage_light
       address: Y 1.0
       type: BOOL
-      used_by: sa2-012m-1/re1
-  attached:
+      channel: sa2-012m-1/re1
+  linked:
     - var: garage_light_ON
       address: R 100.0
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
+      channel: sa2-012m-1/re1
+      linked_by: pattern
     - var: garage_light_OFF
       address: R 100.1
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
-  free:
+      channel: sa2-012m-1/re1
+      linked_by: pattern
+  other:
     - var: boiler_setpoint
       address: R 120
       type: REAL
@@ -162,7 +165,7 @@ def test_a_file_is_read_and_written_back_the_same():
     button = config.modules[1].channels["up1"]
     assert button.events["single"].method == "scan"
     assert button.events["double"].counter == "HALL_1_DOUBLE"
-    assert config.free[0].address_text == "R 120"
+    assert config.other[0].address_text == "R 120"
     assert load_config(dump_config(config)) == config
 
 
@@ -183,7 +186,11 @@ def test_every_problem_is_reported_with_its_line():
         .replace("type: TIME", "type: TIME\n      bogus: 1")
         .replace("address: R 120", "address: R 120.1")
         .replace("    name: Dimmer\n", "")
-        .replace("used_by: sa2-012m-1/re1\n      by: pattern", "used_by: sa2-012m-1/re99\n      by: pattern", 1)
+        .replace(
+            "channel: sa2-012m-1/re1\n      linked_by: pattern",
+            "channel: sa2-012m-1/re99\n      linked_by: pattern",
+            1,
+        )
     )
     lines = bad.split("\n")
     found = _problems(bad)
@@ -201,7 +208,7 @@ def test_every_problem_is_reported_with_its_line():
 
 def test_what_is_not_a_config_file_is_refused():
     assert _problems("modules: [")[0][0] >= 1
-    assert "`version: 1` is expected" in _problems("version: 2\nmodules: []\n")[0][1]
+    assert "`version: 2` is expected" in _problems("version: 3\nmodules: []\n")[0][1]
     assert "must start with" in _problems("- a list\n")[0][1]
     unknown = EXAMPLE.replace("type: WSB2-40", "type: WSB9-99")
     assert "is not a module type this integration supports" in _problems(unknown)[0][1]
@@ -221,7 +228,7 @@ def test_rules_match_whole_names_and_the_last_one_sets():
     assert Rule("a.b[1]~x").matches("a.b[1]~x") == {}
     assert Rule("a.b[1]~x").matches("aXb[1]~x") is None
     assert config.rule_properties("TC1_TIME_start") == {"as": "time_of_day"}
-    assert config.rule_properties("boiler_setpoint") == {"unit": "°C", "access": "never_write"}
+    assert config.rule_properties("boiler_setpoint") == {"unit": "°C", "access": "read_only"}
     assert config.rule_properties("other") == {}
 
 
@@ -252,13 +259,13 @@ def test_the_first_file_lists_every_module_input_and_output():
     assert list(config.modules[0].channels) == [
         "up1", "down1", "up2", "down2", "temperature", "green1", "red1", "green2", "red2"]
     assert config.modules[1].channels["re12"].name == "Relay 12"
-    # what the map says is there too: by address at an input or output, or free
-    assert [(v.name, v.used_by) for v in config.inputs_outputs] == [
+    # what the map says is there too: by address at an input or output, or with the others
+    assert [(v.name, v.channel) for v in config.io] == [
         ("KitchenDoorButton", "wsb2-40-1/up1"),
         ("HallTemperature", "wsb2-40-1/temperature"),
         ("BalconyLamp", "sa2-012m-1/re1"),
     ]
-    assert [v.name for v in config.free] == ["HeatingSetpoint"]
+    assert [v.name for v in config.other] == ["HeatingSetpoint"]
     assert config.patterns[0].roles["on"] == "{name}_ON"
     assert load_config(dump_config(config)) == config
 
@@ -288,7 +295,7 @@ def test_modules_of_one_type_are_counted():
 def test_without_the_program_layout_only_the_variables_are_known():
     config = first_config(None, parse_pub_text(FREE_NAMES), "en")
     assert config.modules == ()
-    assert len(config.free) == 4
+    assert len(config.other) == 4
 
 
 # -- entities from the file ------------------------------------------------
@@ -400,19 +407,19 @@ def test_lists_are_made_again_and_the_users_part_stays_as_written():
     assert "    name: Garage  # the box by the door\n" in new_text
     again = load_config(new_text)
     assert again == updated
-    free = {v.name: v for v in again.free}
+    other = {v.name: v for v in again.other}
     # the new place, and what the file held about the entity
-    assert (free["HeatingSetpoint"].address, free["HeatingSetpoint"].entity_name,
-            free["HeatingSetpoint"].enabled) == (240, "Heating setpoint", True)
-    assert free["NewCounter"].access == "read_only"
-    assert {v.name: v.used_by for v in again.inputs_outputs}["BalconyLamp"] == "sa2-012m-1/re2"
+    assert (other["HeatingSetpoint"].address, other["HeatingSetpoint"].entity_name,
+            other["HeatingSetpoint"].enabled) == (240, "Heating setpoint", True)
+    assert other["NewCounter"].access == "read_only"
+    assert {v.name: v.channel for v in again.io}["BalconyLamp"] == "sa2-012m-1/re2"
 
     # lists not at the end: the whole file is written anew
-    rearranged = "version: 1\nvariables:\n  free: []\n  own: []\nmodules: []\n"
+    rearranged = "version: 2\nvariables:\n  other: []\n  custom: []\nmodules: []\n"
     assert replace_variable_lists(rearranged, updated) == dump_config(updated)
 
 
-def test_an_attached_variable_keeps_its_output_and_takes_the_new_place():
+def test_a_linked_variable_keeps_its_output_and_takes_the_new_place():
     layout = _house().program_layout
     config = load_config(EXAMPLE)
     pub = (
@@ -420,11 +427,11 @@ def test_an_attached_variable_keeps_its_output_and_takes_the_new_place():
         "state_garage_light Y B 1 .0 BOOL PUB_OUT\n"
     )
     updated = with_variable_lists(config, layout, parse_pub_text(pub))
-    attached = {v.name: v for v in updated.attached}
-    assert (attached["garage_light_ON"].address, attached["garage_light_ON"].by) == (
+    linked = {v.name: v for v in updated.linked}
+    assert (linked["garage_light_ON"].address, linked["garage_light_ON"].linked_by) == (
         500, "pattern")
     # the map no longer has it: the output still names it, so it stays as it was
-    assert attached["garage_light_OFF"].address == 100
+    assert linked["garage_light_OFF"].address == 100
     load_config(dump_config(updated))
 
 
@@ -683,7 +690,7 @@ async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
 
         text = await _config_text(hass, entry)
         assert "        name: Lamp  # not applied yet\n" in text
-        assert "      used_by: sa2-012m-1/re1\n" in text
+        assert "      channel: sa2-012m-1/re1\n" in text
         # the variables are in use; the edit still waits for the user
         # (the relay the program calls a lamp is a light now, by the file's rules)
         assert hass.states.get("light.sa2_012m_2b3c_relay_1").name == "SA2-012M 2B3C Relay 1"
@@ -693,7 +700,7 @@ async def test_loading_names_again_keeps_what_the_user_has_in_the_file(
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-# -- the import: program names and command variables -------------------------
+# -- the import: each input's and output's variable, command variables --------
 
 COMMANDS = """
 state_HALL_light_stairs Y B 1 .0 BOOL PUB_OUT
@@ -717,11 +724,11 @@ DIM_magnet_door X B 11 .1 BOOL PUB_OUT
 """
 
 
-def test_the_import_attaches_command_variables_by_the_exact_patterns():
+def test_the_import_links_command_variables_by_the_exact_patterns():
     config = first_config(_house().program_layout, parse_pub_text(COMMANDS), "en")
     relays = config.modules[1]
     stairs = relays.channels["re1"]
-    assert stairs.program_name == "state_HALL_light_stairs"
+    assert stairs.var == "state_HALL_light_stairs"
     # what it is shown as is left to the rules: the program calls it a light
     assert (stairs.shown_as, stairs.control) == (None, "commands")
     assert config.shown_as(stairs, "relay") == "light"
@@ -736,25 +743,24 @@ def test_the_import_attaches_command_variables_by_the_exact_patterns():
     assert (relays.channels["re3"].commands, relays.channels["re3"].control) == ({}, None)
     # a variable that cannot be written is no command
     assert relays.channels["re4"].commands == {}
-    # nothing in the program at this relay: written directly, no program name
-    assert (relays.channels["re5"].program_name, relays.channels["re5"].control) == (
-        None, None)
-    assert relays.program_name == "HALL"
+    # nothing in the program at this relay: written directly, no variable
+    assert (relays.channels["re5"].var, relays.channels["re5"].control) == (None, None)
+    assert relays.var_prefix == "HALL"
     # inputs the program calls a motion sensor and a magnetic contact
     inputs = config.modules[2].channels
     assert (config.shown_as(inputs["in1"], "input"), config.shown_as(inputs["in2"], "input")) == (
         "motion", "contact")
     # a rule's `as:` acts only where it fits: "light" makes no input a light
-    assert config.shown_as(replace(inputs["in1"], program_name="DIM_light_x"), "input") is None
+    assert config.shown_as(replace(inputs["in1"], var="DIM_light_x"), "input") is None
     # a dimmer output also takes its level: the variable of its own name
     table = config.modules[2].channels["out1"]
     assert table.commands == {
         "on": "DIM_light_table_ON", "off": "DIM_light_table_OFF", "level": "DIM_light_table"}
-    assert {v.name: (v.used_by, v.by) for v in config.attached}["DIM_light_table"] == (
+    assert {v.name: (v.channel, v.linked_by) for v in config.linked}["DIM_light_table"] == (
         "da2-22m-1/out1", "pattern")
-    # the relay's own copy of its state is no level: it stays a free variable
-    assert "HALL_light_stairs" in {v.name for v in config.free}
-    assert "HALL_light_stairs_ON" not in {v.name for v in config.free}
+    # the relay's own copy of its state is no level: it stays with the other variables
+    assert "HALL_light_stairs" in {v.name for v in config.other}
+    assert "HALL_light_stairs_ON" not in {v.name for v in config.other}
     assert load_config(dump_config(config)) == config
 
     specs = _specs(build_file_catalog(config, _house()))
@@ -795,29 +801,29 @@ def test_names_loaded_later_change_no_name_or_assignment_made_by_hand():
     assert load_config(new_text) == after
     assert (
         "      # the stairs, wired in 2019\n      re1:\n        name: Stairs\n"
-        "        program_name: state_HALL_light_stairs\n        commands:\n"
+        "        var: state_HALL_light_stairs\n        commands:\n"
         "          on: HALL_light_stairs_ON\n          off: HALL_light_stairs_OFF\n"
         "          toggle: HALL_light_stairs_TRIG\n        control: direct\n"
     ) in new_text
-    assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in new_text
+    assert "    name: SA2-012M 2B3C\n    var_prefix: HALL\n" in new_text
 
     # loaded once more: nothing to change, and commands set by hand stay
     by_hand = new_text.replace("          on: HALL_light_stairs_ON\n", "          on: HALL_fan_ON\n")
     by_hand = by_hand.replace(
         "    - var: HALL_fan_ON\n      address: R 103.0\n      type: BOOL\n", ""
     ).replace(
-        "  attached:\n",
-        "  attached:\n    - var: HALL_fan_ON\n      address: R 103.0\n      type: BOOL\n"
-        "      used_by: sa2-012m-1/re1\n      by: hand\n",
+        "  linked:\n",
+        "  linked:\n    - var: HALL_fan_ON\n      address: R 103.0\n      type: BOOL\n"
+        "      channel: sa2-012m-1/re1\n      linked_by: hand\n",
     )
     again = import_map(load_config(by_hand), layout, parse_pub_text(COMMANDS))
     assert again.modules[1].channels["re1"].commands["on"] == "HALL_fan_ON"
     assert update_text(by_hand, again) == by_hand
 
-    # names the program no longer has: the program names go
+    # names the program no longer has: the variables go
     cleared = import_map(after, layout, ())
-    assert cleared.modules[1].channels["re1"].program_name is None
-    assert "program_name" not in update_text(new_text, cleared).split("variables:")[0]
+    assert cleared.modules[1].channels["re1"].var is None
+    assert "var" not in update_text(new_text, cleared).split("variables:")[0]
 
 
 def test_a_layout_the_edits_cannot_follow_gives_the_file_written_anew():
@@ -981,13 +987,13 @@ async def test_the_two_naming_actions(hass: HomeAssistant) -> None:
         # what the program has no name for keeps its name (and its ID)
         assert registry.async_get("switch.hall_relay_5") is not None
         text = await _config_text(hass, entry)
-        assert "        name: pump\n        program_name: state_HALL_pump\n" in text
+        assert "        name: pump\n        var: state_HALL_pump\n" in text
 
         # and back to the generic names; the entity IDs stay this time
         result = await _name("names_generic", {"rename_entity_ids": False})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         assert registry.async_get("light.hall_light_stairs").original_name == "Relay 1"
-        assert "    name: SA2-012M 2B3C\n    program_name: HALL\n" in await _config_text(hass, entry)
+        assert "    name: SA2-012M 2B3C\n    var_prefix: HALL\n" in await _config_text(hass, entry)
         assert (await _name("names_generic"))["step_id"] == "names_nothing"
 
         # one module alone: the dimmer and its inputs and outputs
@@ -1105,7 +1111,7 @@ async def test_names_loaded_again_are_used_only_after_a_confirmation(
             )
         await hass.async_block_till_done()
         result = await hass.config_entries.options.async_configure(result["flow_id"])
-        # the names are read, and what they change is said first: two free
+        # the names are read, and what they change is said first: two of the other
         # variables get entities, and the outputs that get command variables change
         assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "reimport_done")
         assert result["description_placeholders"]["variables"] == "18"
@@ -1480,3 +1486,183 @@ e_tod R L 153 TOD PUB_INOUT
     assert [(e.address, e.byte_size) for e in entries] == [
         (15, 4), (23, 4), (27, 8), (35, 8), (43, 21), (64, 81), (145, 8), (153, 4)
     ]
+
+
+def as_version_1(text: str) -> str:
+    """A version 2 text, laid out as the integration writes it, as version 1 had it."""
+    lists = {
+        "find_commands": "attach", "custom": "own", "io": "inputs_outputs",
+        "linked": "attached", "other": "free",
+    }
+    out = []
+    under = ""  # the key of `variables:` the line is under
+    for line in text.split("\n"):
+        if line.startswith("version: 2"):
+            line = line.replace("2", "1", 1)
+        elif line.startswith("    var_prefix:"):
+            line = line.replace("var_prefix", "program_name", 1)
+        elif line.startswith("        var:"):
+            line = line.replace("var", "program_name", 1)
+        elif found := re.match(r"  (\w+):", line):
+            under = found.group(1)
+            if under in lists:
+                line = f"  {lists[under]}{line[2 + len(under):]}"
+        elif line.startswith("      channel:"):
+            line = line.replace("channel", "used_by", 1)
+        elif line.startswith("      linked_by:"):
+            line = line.replace("linked_by", "by", 1)
+        elif under == "rules" and line.strip() == "access: read_only":
+            line = line.replace("read_only", "never_write", 1)
+        out.append(line)
+    return "\n".join(out)
+
+
+# A version 1 file written by hand in places: another indentation, a key in
+# quotes, groups on one line, and the renamed words where they are no keys.
+VERSION_1 = """\
+# my house
+version: 1   # the first format
+settings:
+  text_encoding: auto
+modules:
+- id: sa2-012m-1          # the dash under the key
+  type: SA2-012M
+  cib_address: 2B3C
+  name: by hand           # `by` and `own` in a name stay
+  "program_name": GARAGE
+  channels:
+    re1: {name: Garage light, program_name: garage_light, commands: {on: garage_light_ON, off: garage_light_OFF}}
+    re2:
+        name: program_name   # the name, not the key
+        program_name: state_x
+variables:
+    attach:
+        strip: [state_]
+        patterns: []
+    own: []
+    rules:
+    - match: "*_setpoint"
+      access: never_write   # shown only
+    - match: never_write
+      unit: by
+    inputs_outputs:
+    - var: state_x
+      address: Y 1.1
+      type: BOOL
+      used_by: sa2-012m-1/re2
+    attached:
+    - {var: garage_light_ON, address: R 100.0, type: BOOL, used_by: sa2-012m-1/re1, by: pattern}
+    - var: garage_light_OFF
+      address: R 100.1
+      type: BOOL
+      by: hand
+      used_by: sa2-012m-1/re1
+    free:
+    - var: by
+      address: R 120
+      type: REAL
+"""
+VERSION_2 = """\
+# my house
+version: 2   # the first format
+settings:
+  text_encoding: auto
+modules:
+- id: sa2-012m-1          # the dash under the key
+  type: SA2-012M
+  cib_address: 2B3C
+  name: by hand           # `by` and `own` in a name stay
+  "var_prefix": GARAGE
+  channels:
+    re1: {name: Garage light, var: garage_light, commands: {on: garage_light_ON, off: garage_light_OFF}}
+    re2:
+        name: program_name   # the name, not the key
+        var: state_x
+variables:
+    find_commands:
+        strip: [state_]
+        patterns: []
+    custom: []
+    rules:
+    - match: "*_setpoint"
+      access: read_only   # shown only
+    - match: never_write
+      unit: by
+    io:
+    - var: state_x
+      address: Y 1.1
+      type: BOOL
+      channel: sa2-012m-1/re2
+    linked:
+    - {var: garage_light_ON, address: R 100.0, type: BOOL, channel: sa2-012m-1/re1, linked_by: pattern}
+    - var: garage_light_OFF
+      address: R 100.1
+      type: BOOL
+      linked_by: hand
+      channel: sa2-012m-1/re1
+    other:
+    - var: by
+      address: R 120
+      type: REAL
+"""
+
+
+def test_a_version_1_file_reads_as_version_2():
+    assert migrate_text(VERSION_1) == VERSION_2
+    config = load_config(VERSION_1)
+    assert config == load_config(VERSION_2)
+    relays = config.modules[0]
+    assert (relays.var_prefix, relays.channels["re1"].var, relays.channels["re2"].name) == (
+        "GARAGE", "garage_light", "program_name")
+    assert [(v.name, v.channel, v.linked_by) for v in config.linked] == [
+        ("garage_light_ON", "sa2-012m-1/re1", "pattern"),
+        ("garage_light_OFF", "sa2-012m-1/re1", "hand"),
+    ]
+    assert config.rule_properties("boiler_setpoint") == {"access": "read_only"}
+    assert config.rule_properties("never_write") == {"unit": "by"}
+    # the lines of a file edited on Windows end otherwise, and stay so
+    assert migrate_text(VERSION_1.replace("\n", "\r\n")) == VERSION_2.replace("\n", "\r\n")
+    # as the integration writes it: every line of version 1 comes back
+    old = as_version_1(EXAMPLE)
+    for word in ("version: 1", "program_name: GARAGE", "program_name: garage_light", "  attach:",
+                 "  own:", "  inputs_outputs:", "  attached:", "  free:", "used_by: sa2-012m-1/re1",
+                 "      by: pattern", "access: never_write"):
+        assert word in old, word
+    assert migrate_text(old) == EXAMPLE
+    assert load_config(old) == load_config(EXAMPLE)
+
+
+def test_only_a_version_1_file_is_changed():
+    assert migrate_text(EXAMPLE) == EXAMPLE
+    assert migrate_text(VERSION_2) == VERSION_2
+    # version 2 with a word of version 1: the reader names it, nothing renames it
+    mixed = EXAMPLE.replace("      linked_by: pattern\n", "      by: pattern\n", 1)
+    assert migrate_text(mixed) == mixed
+    assert any("`by` is not a key here" in message for _, message in _problems(mixed))
+    # not YAML: left alone, and the reader says where
+    broken = VERSION_1.replace("patterns: []", "patterns: [")
+    assert migrate_text(broken) == broken
+    assert "not valid YAML" in _problems(broken)[0][1]
+    # no version, another version
+    assert migrate_text("modules: []\n") == "modules: []\n"
+    assert migrate_text(VERSION_1.replace("version: 1 ", "version: 3 ")) == VERSION_1.replace(
+        "version: 1 ", "version: 3 ")
+
+
+def test_a_counter_a_button_uses_is_linked_to_it():
+    from custom_components.epsnet.config_edit import update_text
+
+    text = EXAMPLE.replace(
+        "  custom:\n    - var: HALL_1_DOUBLE\n      address: R 2040\n      type: UINT\n",
+        "  custom: []\n",
+    ).replace(
+        "  other:\n",
+        "  other:\n    - var: HALL_1_DOUBLE\n      address: R 2040\n      type: UINT\n",
+    )
+    config = load_config(text)
+    linked = link_used(config)
+    found = {v.name: (v.channel, v.linked_by) for v in linked.linked}
+    assert found["HALL_1_DOUBLE"] == ("wsb2-40-1/up1", "hand")
+    assert "HALL_1_DOUBLE" not in {v.name for v in linked.other}
+    assert link_used(linked) == linked
+    assert load_config(update_text(text, linked)) == linked

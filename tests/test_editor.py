@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import re
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.epsnet.config_file import ConfigFileError, dump_config, load_config
+from custom_components.epsnet.config_file import (
+    ConfigFileError,
+    channels_by_key,
+    dump_config,
+    load_config,
+)
 from custom_components.epsnet.editor import (
     EditError,
     edit_config,
@@ -18,6 +25,7 @@ from custom_components.epsnet.editor import (
 )
 from custom_components.epsnet.file_catalog import first_config
 from custom_components.epsnet.pubfile import parse_pub_text
+from custom_components.epsnet.runtime_registry import RUNTIME_MODEL_INFOS_BY_CODE
 from tests.test_config_file import _house, _set_up
 from tests.test_integration import (
     PROGRAM_VARIABLES,
@@ -86,8 +94,15 @@ def test_edits_change_their_keys_and_leave_the_rest_of_the_file():
         in after
     )
     assert "      re4:\n        name: Relay 4\n        control: front_button\n" in after
-    # nothing else moved: the same lines, plus the eight new ones and one changed
-    assert len(after.splitlines()) == len(text.splitlines()) + 8
+    # the counter the button now uses is linked to it
+    assert (
+        "  linked:\n    - var: PumpRunHours\n      address: R 310\n      type: UINT\n"
+        "      channel: wsb2-40-1/up1\n      linked_by: hand\n" in after
+    )
+    assert "  other:\n" in after and "- var: PumpRunHours" not in after.split("  other:\n")[1]
+    # nothing else moved: the same lines, plus the eight new ones and one changed,
+    # and the counter's two lines `channel:` and `linked_by:`
+    assert len(after.splitlines()) == len(text.splitlines()) + 10
 
     # and back again: the keys go
     back = edited_text(
@@ -108,9 +123,9 @@ def test_command_variables_move_between_the_lists():
         _text(), [_edit("sa2-012m-1", "re2", "commands", {"toggle": "PartyMode"})]
     )
     config = load_config(after)
-    attached = {v.name: v for v in config.attached}
-    assert (attached["PartyMode"].used_by, attached["PartyMode"].by) == ("sa2-012m-1/re2", "hand")
-    assert "PartyMode" not in {v.name for v in config.free}
+    linked = {v.name: v for v in config.linked}
+    assert (linked["PartyMode"].channel, linked["PartyMode"].linked_by) == ("sa2-012m-1/re2", "hand")
+    assert "PartyMode" not in {v.name for v in config.other}
     assert "      re2:\n        name: Relay 2\n        commands:\n          toggle: PartyMode\n" in after
 
     # control: commands is asked for, then the variables are taken away again
@@ -123,8 +138,8 @@ def test_command_variables_move_between_the_lists():
     )
     relay = config.modules[1].channels["re2"]
     assert (relay.control, relay.commands) == (None, {})
-    assert not config.attached
-    assert [v.name for v in config.free] == ["HeatingSetpoint", "PartyMode", "PumpRunHours"]
+    assert not config.linked
+    assert [v.name for v in config.other] == ["HeatingSetpoint", "PartyMode", "PumpRunHours"]
 
 
 def test_an_input_that_is_no_button_any_more_loses_its_events():
@@ -169,7 +184,7 @@ def test_what_cannot_be_is_refused():
     with pytest.raises(EditError, match="no module"):
         edited_text(text, [_edit("nothing-1", None, "name", "X")])
     with pytest.raises(EditError, match="cannot be changed here"):
-        edited_text(text, [_edit("sa2-012m-1", "re2", "program_name", "X")])
+        edited_text(text, [_edit("sa2-012m-1", "re2", "var", "X")])
     # the file's own checks, with the line
     with pytest.raises(ConfigFileError, match="cannot be shown as anything else"):
         edited_text(text, [_edit("wsb2-40-1", "temperature", "as", "light")])
@@ -188,7 +203,7 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     lamp = by_key["re1"]
     # its variable has "lamp" in the name: a light by the rules
     assert (lamp["as"], lamp["as_default"], lamp["as_choices"]) == (None, "light", ["switch", "light", "outlet"])
-    assert (lamp["label"], lamp["program_name"], lamp["entity_id"]) == (
+    assert (lamp["label"], lamp["var"], lamp["entity_id"]) == (
         "Relé 1", "BalconyLamp", "light.lamp",
     )
     assert by_key["re2"]["as"] == "light" and by_key["re2"]["as_default"] is None
@@ -201,8 +216,8 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     # the variables: each with its list, and the entity of the output it sits on
     lamp_variable = next(row for row in view["variables"] if row["name"] == "BalconyLamp")
     assert lamp_variable == {
-        "name": "BalconyLamp", "list": "inputs_outputs", "register": "Y", "address": "Y 1.0",
-        "type": "BOOL", "access": "read_only", "used_by": "sa2-012m-1/re1", "by": None,
+        "name": "BalconyLamp", "list": "io", "register": "Y", "address": "Y 1.0",
+        "type": "BOOL", "access": "read_only", "channel": "sa2-012m-1/re1", "linked_by": None,
         "entity_id": "light.lamp",
     }
     temperature = next(c for c in wall["channels"] if c["key"] == "temperature")
@@ -247,7 +262,7 @@ async def test_the_page_loads_plans_and_saves(hass: HomeAssistant, hass_ws_clien
         # the variables of the file, each with its list and, where it has one, its entity
         variables = {row["name"]: row for row in loaded["variables"]}
         assert {row["list"] for row in variables.values()} <= {
-            "inputs_outputs", "attached", "free", "own",
+            "io", "linked", "other", "custom",
         }
 
         edits = [
@@ -320,3 +335,27 @@ async def test_a_file_with_errors_is_shown_with_them(hass: HomeAssistant, hass_w
         await client.send_json_auto_id({"type": "epsnet/editor/load", "entry_id": "nothing"})
         assert (await client.receive_json())["error"]["code"] == "not_loaded"
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+def _pictures() -> dict[str, str]:
+    """The page's drawings of the module types: type -> its shapes."""
+    script = Path(__file__).parent.parent / "custom_components/epsnet/frontend/editor.js"
+    text = script.read_text(encoding="utf-8")
+    start = text.index("const PICTURES = {")
+    return dict(
+        re.findall(r'^  "([^"]+)": \[\d+, (.*)\],$', text[start : text.index("\n};", start)], re.M)
+    )
+
+
+def test_every_module_type_has_a_picture_whose_parts_are_its_inputs_and_outputs():
+    """A part of a picture leads to a row of the page, so it must name one."""
+    pictures = _pictures()
+    for model in RUNTIME_MODEL_INFOS_BY_CODE.values():
+        # the page looks a type up without its variant: SA2-04M/Sn is drawn as SA2-04M
+        picture = pictures[model.model.split("/")[0]]
+        parts = set(re.findall(r'data-on="([^"]+)"', picture))
+        for shared in re.findall(r'data-for="([^"]+)"', picture):
+            parts.update(shared.split())
+        assert parts <= set(channels_by_key(model)), model.model
+        # what has no part of its own is shown on the module's outline
+        assert 'class="body"' in picture, model.model

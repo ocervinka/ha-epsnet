@@ -149,7 +149,7 @@ soubor přečte a zkontroluje ho celý:
   přenesou, historie začíná znovu.
 
 ```yaml
-version: 1
+version: 2
 settings:
   text_encoding: auto
 
@@ -158,10 +158,11 @@ modules:
     type: SA2-012M
     cib_address: 2B3C         # adresa modulu na sběrnici
     name: Relé v garáži       # název zařízení v Home Assistantu
+    var_prefix: GARAGE        # čím začínají názvy jeho proměnných (jen informace)
     channels:
       re1:
         name: Světlo v garáži
-        program_name: state_GARAGE_light   # proměnná na tomto výstupu (jen informace)
+        var: state_GARAGE_light   # proměnná na tomto výstupu (jen informace)
         as: light
         control: commands
         commands:
@@ -186,7 +187,7 @@ modules:
         name: Teplota
 
 variables:
-  attach:
+  find_commands:
     strip:
       - state_
     patterns:
@@ -194,7 +195,7 @@ variables:
         off: '{name}_OFF'
         toggle: '{name}_TRIG'
         level: '{name}'
-  own: []
+  custom: []
   rules:
     - match: '*light*'
       as: light
@@ -202,24 +203,24 @@ variables:
       unit: '°C'
       scale: 0.1
   # Rewritten by the integration (`name:` and `enabled:` are yours):
-  inputs_outputs:
+  io:
     - var: state_GARAGE_light
       address: Y 1.0
       type: BOOL
       access: read_only
-      used_by: sa2-012m-1/re1
-  attached:
+      channel: sa2-012m-1/re1
+  linked:
     - var: GARAGE_light_ON
       address: R 100.0
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
+      channel: sa2-012m-1/re1
+      linked_by: pattern
     - var: GARAGE_light_OFF
       address: R 100.1
       type: BOOL
-      used_by: sa2-012m-1/re1
-      by: pattern
-  free:
+      channel: sa2-012m-1/re1
+      linked_by: pattern
+  other:
     - var: PartyMode
       address: R 300.2
       type: BOOL
@@ -233,7 +234,8 @@ Modul se v PLC hledá podle typu a `cib_address`. Jeho `id` (typ a pořadové č
 identity jeho entit, takže modul vyměněný za jiný stejného typu si entity ponechá: použití
 souboru nabídne novou adresu. Modul, který do PLC přibude později, doplní do souboru nejbližší
 použití souboru a upozorní na něj Opravy. Pokud u modulu nechcete žádné entity, napište mu
-`channels: {}`; modul smazaný ze souboru se do něj doplní znovu.
+`channels: {}`; modul smazaný ze souboru se do něj doplní znovu. `var_prefix` říká, čím
+v programu PLC začínají názvy proměnných modulu; zapisuje ho integrace a sám o sobě nic nemění.
 
 Každý vstup a výstup má klíč daný typem modulu: `re1` (relé), `sw1` (tlačítko přímo na modulu
 relé nebo stmívače), `in1` (vstup), `out1` (výstup stmívače), `up1` / `down1` a `green1` / `red1`
@@ -248,7 +250,7 @@ z řádku. Editor tyto řádky zobrazuje šedě.
 | Klíč | Význam |
 | --- | --- |
 | `name` | název entity. Home Assistant před něj dává název modulu |
-| `program_name` | proměnná, kterou má program na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
+| `var` | proměnná, kterou má program PLC na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
 | `enabled` | `false`: entita je zakázaná; `true`: povolená. Bez klíče rozhoduje typ modulu (stavové příznaky a externí teplota pokojového ovladače jsou zpočátku zakázané) |
 | `as` | co to je. Relé: `switch` (spínač), `light` (světlo) nebo `outlet` (zásuvka). Vstup: `button` (tlačítko), `motion` (pohyb), `door` (dveře), `window` (okno), `contact` (kontakt), `garage_door` (garážová vrata), `occupancy` (přítomnost), `smoke` (kouř), `moisture` (vlhkost). Bez klíče rozhodují pravidla (níže), jinak je relé spínač a vstup obyčejný binární senzor |
 | `inverted` | `true` u vstupu, který je sepnutý při rozpojeném kontaktu |
@@ -265,9 +267,10 @@ a výstup obecný název v jazyce, který má Home Assistant v tu chvíli nastav
 - v souboru (a soubor použijete);
 - v dialogu entity nebo zařízení v Home Assistantu (viz „Soubor se řídí Home Assistantem“);
 - volbou **Nastavit → Pojmenovat moduly, vstupy a výstupy**, pro všechny moduly nebo pro jeden:
-  - *podle souboru .pub*: každý dostane název, který pro něj používá program v PLC. U vstupu
-    a výstupu se vynechá název modulu, protože ho Home Assistant zobrazuje před ním:
-    `GARAGE_light` modulu `GARAGE` je `light`. Kde program název nemá, zůstane ten současný;
+  - *podle jejich proměnných*: každý vstup a výstup dostane název své proměnné v programu PLC
+    (`var:`), modul to, čím názvy jeho proměnných začínají (`var_prefix:`). U vstupu a výstupu
+    se vynechá název modulu, protože ho Home Assistant zobrazuje před ním: `GARAGE_light` modulu
+    `GARAGE` je `light`. Kde proměnná není, zůstane název současný;
   - *podle modelu a kanálu*: znovu obecné názvy.
 
   Obě volby ukážou seznam „před → po“ a řeknou, kolik z přepisovaných názvů jste zadali sami.
@@ -306,8 +309,8 @@ registru, a vidíte modul, ke kterému patří, a její hodnotu; nic se tam nem�
 seznam modulů ze souboru.
 U každého vstupu a výstupu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
 šipka na konci řádku otevře zbytek: `inverted`, události stisků tlačítka, způsob ovládání
-výstupu a jeho povelové proměnné. V řádku je i název, který má proměnná v programu PLC,
-a aktuální hodnota; kliknutím na hodnotu otevřete entitu.
+výstupu a jeho povelové proměnné. V řádku je i jeho proměnná v programu PLC a aktuální
+hodnota; kliknutím na hodnotu otevřete entitu.
 
 **Uložit** nejdřív ukáže, co se změní, stejně jako **Použít konfigurační soubor**, a po
 potvrzení změny zapíše do souboru a soubor použije. Zapisují se jen změněné klíče: vaše
@@ -345,7 +348,7 @@ hledají vzory ze souboru:
 
 Výstup dostane `control: commands`, když program má `_ON` a `_OFF`, nebo `_TRIG`, nebo úroveň.
 Programy z FoxToolu je zveřejňují pro každý výstup. Pokud se ve vašem programu jmenují jinak,
-upravte vzory pod `variables: attach:` a načtěte názvy znovu, nebo proměnné napište k výstupu
+upravte vzory pod `variables: find_commands:` a načtěte názvy znovu, nebo proměnné napište k výstupu
 pod `commands:` sami; co jste napsali ručně, integrace nikdy nepřepíše.
 
 **Tlačítka nástěnných ovladačů.** Každé tlačítko má vedle svého senzoru i entitu tlačítka
@@ -388,15 +391,17 @@ reagují přímo na jejich binární senzory.
 Proměnné programu jsou pod `variables:` ve čtyřech seznamech. Tři z nich integrace zapisuje
 znovu při každém načtení názvů; vaše jsou v nich jen `name:` a `enabled:`, a ty zůstávají:
 
-- `inputs_outputs`: proměnné, které jsou vstupem nebo výstupem některého modulu (kterého, říká
-  `used_by:`); vlastní entitu nemají;
-- `attached`: povelové proměnné, které používá některý výstup; vlastní entitu nemají;
-- `free`: všechny ostatní. Každá se nabízí jako entita, která je **zakázaná**, dokud ji
+- `io`: proměnné, které jsou vstupem nebo výstupem některého modulu (kterého, říká `channel:`);
+  vlastní entitu nemají;
+- `linked`: proměnné, které vstup nebo výstup používá vedle své vlastní: povelové proměnné výstupu
+  a počítadlo stisků tlačítka (kterého, říká `channel:`, a `linked_by:`, zda ji našel vzor, nebo
+  byla nastavena ručně); vlastní entitu nemají;
+- `other`: všechny ostatní. Každá se nabízí jako entita, která je **zakázaná**, dokud ji
   nepovolíte: povel se od stavového příznaku rozeznat nedá a program může zveřejňovat stovky
   proměnných. Zakázané entity se z PLC nečtou. Entita, kterou jste nikdy nepovolili, zmizí,
   jakmile program její proměnnou přestane zveřejňovat.
 
-Seznam `own` je pro proměnné, které popíšete sami (`var`, `address`, například `R 2040` nebo
+Seznam `custom` je pro proměnné, které popíšete sami (`var`, `address`, například `R 2040` nebo
 `Y 0.3`, a `type`); ten integrace nepřepisuje nikdy.
 
 | Proměnná | Entita |
@@ -417,7 +422,7 @@ z posledního pravidla, které ji nastavuje.
 | Vlastnost | Význam |
 | --- | --- |
 | `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: co je relé nebo vstup s touto proměnnou (jejich vlastní `as:` má přednost). `duration` / `time_of_day` u proměnné `TIME` |
-| `access: never_write` | entita hodnotu jen zobrazuje |
+| `access: read_only` | entita hodnotu jen zobrazuje |
 | `unit` | zobrazená jednotka |
 | `scale` | hodnota v PLC vynásobená tímto číslem je zobrazená hodnota (`0.1` pro desetiny stupně) |
 | `precision` | počet desetinných míst, 0 až 6 |
@@ -441,8 +446,9 @@ jednu znakovou sadu pro všechny. `STRING` delší než 239 znaků entitu nemá.
 ### Mapa proměnných
 
 Mapa je soubor `.pub` k programu: seznam publikovaných proměnných s jejich názvy a adresami
-v PLC. Z ní jsou tři seznamy proměnných, `program_name` každého vstupu a výstupu (proměnná, která
-leží na jeho adrese, ať se jmenuje jakkoli) a povelové proměnné. Žádný `name:` nikdy nemění.
+v PLC. Z ní jsou tři seznamy proměnných, `var` každého vstupu a výstupu (proměnná, která leží
+na jeho adrese, ať se jmenuje jakkoli), `var_prefix` každého modulu a povelové proměnné. Žádný
+`name:` nikdy nemění.
 
 - **FoxTool** ukládá `.pub` do PLC při každém nahrání programu, takže ho tam nastavení najde.
 - **Mosaic** ho ukládá do složky projektu v počítači, a jen když je v okně *Manažer projektu → Sw →
@@ -474,6 +480,24 @@ proměnné. Při prvním spuštění verze 0.8 se proto entity modulů vytvoří
 a bez historie**, a ty původní se odeberou. Automatizace, dashboardy a skripty, které je
 používají, je potřeba přepsat na nové entity. Entity ostatních proměnných programu si ID
 i historii ponechají.
+
+### Přechod z verze 0.8
+
+Konfigurační soubor má nově `version: 2`. Soubor zapsaný verzí 0.8 (`version: 1`) si integrace
+při startu upraví sama. Změní se jen přejmenovaná slova; komentáře a dosud nepoužité úpravy
+zůstanou a žádná entita se nezmění:
+
+| Verze 1 | Verze 2 |
+| --- | --- |
+| `own`, `inputs_outputs`, `attached`, `free` | `custom`, `io`, `linked`, `other` |
+| `attach` | `find_commands` |
+| `used_by`, `by` u proměnné | `channel`, `linked_by` |
+| `program_name` u modulu | `var_prefix` |
+| `program_name` u vstupu nebo výstupu | `var` |
+| `access: never_write` v pravidle | `access: read_only` |
+
+Počítadlo, které používá událost stisku tlačítka, se přesune z `other` do `linked`. Verze 0.8
+soubor verze 2 nepřečte: návrat k ní vyžaduje zálohu Home Assistantu z doby před aktualizací.
 
 ## Omezení
 

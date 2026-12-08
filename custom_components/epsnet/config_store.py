@@ -17,9 +17,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
 from .config_edit import Change, apply_changes, update_text
-from .config_file import ConfigFile, ConfigFileError, dump_config, load_config
+from .config_file import ConfigFile, ConfigFileError, dump_config, load_config, migrate_text
 from .const import CONFIG_FILE_DIRECTORY, DOMAIN
-from .file_catalog import first_config, import_map
+from .file_catalog import first_config, import_map, link_used
 from .map_sources import entries_crc
 from .models import PubEntry
 from .program_layout import ProgramIoLayout
@@ -87,6 +87,7 @@ async def _async_resolve_config(hass, entry, layout, entries) -> ResolvedConfig:
     map_crc = entries_crc(entries)
     if applied:
         path = _path(hass, applied["file"])
+        applied = await _async_migrate(hass, store, applied, path)
         try:
             config = load_config(applied["text"])
         except ConfigFileError as err:
@@ -118,6 +119,9 @@ async def _async_resolve_config(hass, entry, layout, entries) -> ResolvedConfig:
         try:
             # a file kept from an earlier setup of this PLC: its names stay
             config = load_config(text)
+            if (migrated := migrate_text(text)) != text:
+                text = migrated
+                await hass.async_add_executor_job(_write, path, text)
             break
         except ConfigFileError as err:
             LOGGER.warning("%s is left as it is, it has errors: %s", path, err)
@@ -131,13 +135,51 @@ async def _async_resolve_config(hass, entry, layout, entries) -> ResolvedConfig:
     return ResolvedConfig(config, path, created)
 
 
+def _migrated(text: str) -> str:
+    """A version 1 text as version 2; the press counters buttons use are linked.
+
+    Raises ConfigFileError when it cannot be read.
+    """
+    text = migrate_text(text)
+    config = load_config(text)
+    linked = link_used(config)
+    return text if linked == config else update_text(text, linked)
+
+
+async def _async_migrate(hass, store, applied: dict, path: Path) -> dict:
+    """A version 1 file becomes version 2: in what is applied and on disk.
+
+    The keys of the variable lists and the version change, and the variables
+    an input or output uses move to ``linked``; the file keeps its comments
+    and any edits not applied yet.
+    """
+    if migrate_text(applied["text"]) == applied["text"]:
+        return applied
+    try:
+        text = await hass.async_add_executor_job(_migrated, applied["text"])
+    except ConfigFileError:
+        text = migrate_text(applied["text"])  # the caller reports the problem
+    on_disk = await hass.async_add_executor_job(_read, path)
+    if on_disk is not None and migrate_text(on_disk) != on_disk:
+        try:
+            migrated = await hass.async_add_executor_job(_migrated, on_disk)
+        except ConfigFileError:
+            # a half-finished edit: the keys at least, the rest when it is applied
+            migrated = migrate_text(on_disk)
+        await hass.async_add_executor_job(_write, path, migrated)
+        LOGGER.info("%s: updated to version 2 of the config file", path)
+    applied = {**applied, "text": text}
+    await store.async_save(applied)
+    return applied
+
+
 async def _async_follow_the_map(
     hass, store, applied: dict, path: Path, config: ConfigFile, layout, entries, map_crc: int
 ) -> ConfigFile:
     """The variable names were loaded again: the file takes them in.
 
-    The variable lists, the program names and the command variables the
-    patterns find (``import_map``), both in what is applied and in the file,
+    The variable lists, each input's and output's variable and the command
+    variables the patterns find (``import_map``), both in what is applied and in the file,
     whose other parts stay as the user has them, applied or not.
     """
     config = import_map(config, layout, entries)

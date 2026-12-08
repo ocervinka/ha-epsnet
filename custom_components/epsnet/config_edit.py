@@ -21,16 +21,17 @@ from .config_file import (
     _scalar,
     dump_config,
     load_config,
+    migrate_text,
     module_lines,
     replace_variable_lists,
 )
 
 # keys of a module and of an input or output the integration may set
-_MODULE_KEYS = ("name", "cib_address", "program_name")
+_MODULE_KEYS = ("name", "cib_address", "var_prefix")
 _CHANNEL_KEYS = (
-    "name", "program_name", "enabled", "as", "inverted", "events", "control", "commands",
+    "name", "var", "enabled", "as", "inverted", "events", "control", "commands",
 )
-# of a variable the user listed under ``own``; the other lists are written anew
+# of a variable the user listed under ``custom``; the other lists are written anew
 _VARIABLE_KEYS = ("name", "enabled")
 _ATTRIBUTES = {"as": "shown_as"}
 _VARIABLE_ATTRIBUTES = {"name": "entity_name"}
@@ -80,7 +81,7 @@ def apply_changes(config: ConfigFile, changes) -> ConfigFile:
                         else variable
                         for variable in getattr(config, which)
                     )
-                    for which in ("own", "inputs_outputs", "attached", "free")
+                    for which in ("custom", "io", "linked", "other")
                 },
             )
             continue
@@ -202,10 +203,10 @@ def _key_changes(
 
 
 def _variable_node(root: yaml.Node, name: str) -> yaml.Node | None:
-    own = _child(_child(root, "variables"), "own")
-    if not isinstance(own, yaml.SequenceNode):
+    custom = _child(_child(root, "variables"), "custom")
+    if not isinstance(custom, yaml.SequenceNode):
         return None
-    for item in own.value:
+    for item in custom.value:
         found = _child(item, "var")
         if isinstance(found, yaml.ScalarNode) and found.value == name:
             return item
@@ -216,12 +217,13 @@ def update_text(text: str, new: ConfigFile) -> str:
     """``text`` changed so that it reads as ``new``.
 
     Handles what the integration and its editor change: names, ``enabled``,
-    the program names, what an input or output is shown as, ``inverted``, a
+    ``var`` and ``var_prefix``, what an input or output is shown as, ``inverted``, a
     button's events, an output's control and command variables, and the three
     variable lists.
     Anything else that differs, or a layout the edits cannot follow, gives the
-    file written anew as a whole.
+    file written anew as a whole. A version 1 text comes back as version 2.
     """
+    text = migrate_text(text)
     try:
         old = load_config(text)
         root = yaml.compose(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
@@ -256,9 +258,9 @@ def update_text(text: str, new: ConfigFile) -> str:
             if found is None:
                 return dump_config(new)
             operations.extend(found)
-    old_own = {variable.name: variable for variable in old.own}
-    for variable in new.own:
-        before = old_own.get(variable.name)
+    old_custom = {variable.name: variable for variable in old.custom}
+    for variable in new.custom:
+        before = old_custom.get(variable.name)
         if before is None:
             return dump_config(new)
         changes = _key_changes(before, variable, _VARIABLE_KEYS, _VARIABLE_ATTRIBUTES)

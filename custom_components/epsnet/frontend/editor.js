@@ -16,7 +16,7 @@ const TEXTS = {
     mCib: "Address on the CIB bus",
     mPosition: "Position in the PLC",
     mId: "ID in the config file",
-    mProgram: "Name in the PLC program",
+    mVarPrefix: "Variable prefix",
     colWhat: "Input / output",
     dirInput: "input",
     dirOutput: "output",
@@ -59,7 +59,7 @@ const TEXTS = {
     command_off: "Off",
     command_toggle: "Toggle",
     command_level: "Level (%)",
-    variable: "variable name",
+    variable: "variable",
     save: "Save",
     applyFile: "Apply the file",
     discard: "Discard",
@@ -99,6 +99,12 @@ const TEXTS = {
     emptyName: "{what}: the name cannot be empty",
     emptyCounter: "{what}: {event} is counted by the PLC program, but no variable is picked",
     showEntity: "Show the entity",
+    enlarge: "Show the picture larger",
+    picSmall: "Show the picture small",
+    picHint: "Click or tap a terminal, LED or button to go to its row.",
+    picOn: "on now",
+    picDisabled: "entity disabled",
+    picUnavailable: "unavailable",
     back: "Back to the modules",
     menu: "Menu",
     overview: "Overview",
@@ -106,22 +112,25 @@ const TEXTS = {
     tabVariables: "Variables",
     ovType: "Type",
     ovNames: "Variable names",
-    ovNames_plc: "from the .pub file stored in the PLC",
-    ovNames_file: "from an uploaded .pub file",
-    ovNames_none: "none: no .pub file is loaded",
-    ovSpeed: "Update speed",
-    ovSpeedValue: "pause between full reads {n} ms",
-    ovSpeedFast: "buttons and motion sensors every {m} ms",
+    ovNames_plc: ".pub file in the PLC",
+    ovNames_file: "uploaded .pub file",
+    ovNames_none: "none (no .pub file)",
+    ovConnection: "Connection",
+    ovPause: "Pause between full reads",
+    ovPauseValue: "{n} ms",
+    ovFast: "Buttons and motion sensors",
+    ovFastValue: "every {m} ms",
+    ovAbsent: "Not in the PLC program",
+    ovCodes: "Their type codes",
+    ovEnabled: "Entities enabled",
+    ovDisabled: "Entities disabled",
     ovUnsupported: "Modules not supported yet",
-    ovUnsupportedValue: "{n} (type codes {codes})",
-    ovVariablesCount:
-      "{n}: on inputs and outputs {io}, command variables {cmd}, other {free}, added by hand {own}",
     vSearch: "Search by name or address",
     vAll: "All",
-    vList_inputs_outputs: "On inputs and outputs",
-    vList_attached: "Command variables",
-    vList_free: "Other",
-    vList_own: "Added by hand",
+    vList_io: "Inputs and outputs",
+    vList_linked: "Linked",
+    vList_other: "Other",
+    vList_custom: "Custom",
     vReg_X: "X inputs",
     vReg_Y: "Y outputs",
     vReg_R: "R memory",
@@ -132,15 +141,12 @@ const TEXTS = {
     colUsedBy: "Belongs to",
     vAccess_read_only: "read only",
     vAccess_write_only: "write only",
-    vByHand: "attached by hand",
+    vByHand: "linked by hand",
     vShown: "Showing {n} of {m}. Narrow it with the search or a filter.",
     ovPlc: "PLC",
     ovConnected: "connected",
     ovNotConnected: "not connected",
     ovModules: "Modules",
-    ovModulesAbsent: "{n}, of them not in the PLC program: {m}",
-    ovEntities: "Entities",
-    ovEntitiesCount: "{n} enabled, {m} disabled",
     ovFile: "Config file",
     ovFileApplied: "What the file says is applied.",
     ovFileUnapplied: "The file has changes that are not applied yet.",
@@ -150,7 +156,7 @@ const TEXTS = {
       "Rules and variables are changed in the file only, with any editor. Apply the file afterwards.",
     ovMore: "More under Configure",
     ovMoreText:
-      "Naming modules, inputs and outputs by the PLC program, loading variable names, the update speed and the diagnostics download are under Configure on the page of the integration.",
+      "Naming modules, inputs and outputs by their variables, loading variable names, the update speed and the diagnostics download are under Configure on the page of the integration.",
     ovOpen: "Open the integration",
   },
   cs: {
@@ -163,7 +169,7 @@ const TEXTS = {
     mCib: "Adresa na sběrnici CIB",
     mPosition: "Pozice v PLC",
     mId: "ID v konfiguračním souboru",
-    mProgram: "Název v programu PLC",
+    mVarPrefix: "Předpona proměnných",
     colWhat: "Vstup / výstup",
     dirInput: "vstup",
     dirOutput: "výstup",
@@ -206,7 +212,7 @@ const TEXTS = {
     command_off: "Vypnout",
     command_toggle: "Přepnout",
     command_level: "Úroveň (%)",
-    variable: "název proměnné",
+    variable: "proměnná",
     save: "Uložit",
     applyFile: "Použít soubor",
     discard: "Zahodit",
@@ -246,6 +252,12 @@ const TEXTS = {
     emptyName: "{what}: jméno nesmí být prázdné",
     emptyCounter: "{what}: {event} počítá program PLC, ale není vybraná proměnná",
     showEntity: "Zobrazit entitu",
+    enlarge: "Zvětšit obrázek",
+    picSmall: "Zmenšit obrázek",
+    picHint: "Klepnutím na svorku, kontrolku nebo tlačítko přejdete na příslušný řádek.",
+    picOn: "právě zapnuto",
+    picDisabled: "entita je zakázaná",
+    picUnavailable: "nedostupné",
     back: "Zpět na moduly",
     menu: "Nabídka",
     overview: "Přehled",
@@ -253,22 +265,25 @@ const TEXTS = {
     tabVariables: "Proměnné",
     ovType: "Typ",
     ovNames: "Názvy proměnných",
-    ovNames_plc: "ze souboru .pub uloženého v PLC",
-    ovNames_file: "z nahraného souboru .pub",
-    ovNames_none: "žádné: soubor .pub není načtený",
-    ovSpeed: "Rychlost aktualizace",
-    ovSpeedValue: "pauza po přečtení všech hodnot {n} ms",
-    ovSpeedFast: "tlačítka a pohybová čidla každých {m} ms",
+    ovNames_plc: "soubor .pub v PLC",
+    ovNames_file: "nahraný soubor .pub",
+    ovNames_none: "žádné (chybí soubor .pub)",
+    ovConnection: "Spojení",
+    ovPause: "Pauza po čtení všech hodnot",
+    ovPauseValue: "{n} ms",
+    ovFast: "Tlačítka a pohybová čidla",
+    ovFastValue: "každých {m} ms",
+    ovAbsent: "Nejsou v programu PLC",
+    ovCodes: "Jejich kódy typů",
+    ovEnabled: "Povolené entity",
+    ovDisabled: "Zakázané entity",
     ovUnsupported: "Zatím nepodporované moduly",
-    ovUnsupportedValue: "{n} (kódy typů {codes})",
-    ovVariablesCount:
-      "{n}: na vstupech a výstupech {io}, povelových {cmd}, ostatních {free}, přidaných ručně {own}",
     vSearch: "Hledat podle názvu nebo adresy",
     vAll: "Vše",
-    vList_inputs_outputs: "Na vstupech a výstupech",
-    vList_attached: "Povelové",
-    vList_free: "Ostatní",
-    vList_own: "Přidané ručně",
+    vList_io: "Vstupy a výstupy",
+    vList_linked: "Navázané",
+    vList_other: "Ostatní",
+    vList_custom: "Vlastní",
     vReg_X: "X vstupy",
     vReg_Y: "Y výstupy",
     vReg_R: "R paměť",
@@ -279,15 +294,12 @@ const TEXTS = {
     colUsedBy: "Patří k",
     vAccess_read_only: "jen ke čtení",
     vAccess_write_only: "jen k zápisu",
-    vByHand: "připojeno ručně",
+    vByHand: "navázáno ručně",
     vShown: "Zobrazeno {n} z {m}. Zužte výběr hledáním nebo filtrem.",
     ovPlc: "PLC",
     ovConnected: "připojeno",
     ovNotConnected: "nepřipojeno",
     ovModules: "Moduly",
-    ovModulesAbsent: "{n}, z toho nejsou v programu PLC: {m}",
-    ovEntities: "Entity",
-    ovEntitiesCount: "povolených {n}, zakázaných {m}",
     ovFile: "Konfigurační soubor",
     ovFileApplied: "To, co je v souboru, je použité.",
     ovFileUnapplied: "V souboru jsou změny, které ještě nejsou použité.",
@@ -297,7 +309,7 @@ const TEXTS = {
       "Pravidla a proměnné se mění jen v souboru, libovolným editorem. Soubor pak použijte.",
     ovMore: "Další možnosti v nabídce Nastavit",
     ovMoreText:
-      "Pojmenování modulů, vstupů a výstupů podle programu PLC, načtení názvů proměnných, rychlost aktualizace a stažení diagnostiky najdete v nabídce Nastavit na stránce integrace.",
+      "Pojmenování modulů, vstupů a výstupů podle jejich proměnných, načtení názvů proměnných, rychlost aktualizace a stažení diagnostiky najdete v nabídce Nastavit na stránce integrace.",
     ovOpen: "Otevřít integraci",
   },
   sk: {
@@ -310,7 +322,7 @@ const TEXTS = {
     mCib: "Adresa na zbernici CIB",
     mPosition: "Pozícia v PLC",
     mId: "ID v konfiguračnom súbore",
-    mProgram: "Názov v programe PLC",
+    mVarPrefix: "Predpona premenných",
     colWhat: "Vstup / výstup",
     dirInput: "vstup",
     dirOutput: "výstup",
@@ -353,7 +365,7 @@ const TEXTS = {
     command_off: "Vypnúť",
     command_toggle: "Prepnúť",
     command_level: "Úroveň (%)",
-    variable: "názov premennej",
+    variable: "premenná",
     save: "Uložiť",
     applyFile: "Použiť súbor",
     discard: "Zahodiť",
@@ -393,6 +405,12 @@ const TEXTS = {
     emptyName: "{what}: meno nesmie byť prázdne",
     emptyCounter: "{what}: {event} počíta program PLC, ale nie je vybraná premenná",
     showEntity: "Zobraziť entitu",
+    enlarge: "Zväčšiť obrázok",
+    picSmall: "Zmenšiť obrázok",
+    picHint: "Ťuknutím na svorku, kontrolku alebo tlačidlo prejdete na príslušný riadok.",
+    picOn: "práve zapnuté",
+    picDisabled: "entita je zakázaná",
+    picUnavailable: "nedostupné",
     back: "Späť na moduly",
     menu: "Ponuka",
     overview: "Prehľad",
@@ -400,22 +418,25 @@ const TEXTS = {
     tabVariables: "Premenné",
     ovType: "Typ",
     ovNames: "Názvy premenných",
-    ovNames_plc: "zo súboru .pub uloženého v PLC",
-    ovNames_file: "z nahraného súboru .pub",
-    ovNames_none: "žiadne: súbor .pub nie je načítaný",
-    ovSpeed: "Rýchlosť aktualizácie",
-    ovSpeedValue: "pauza po prečítaní všetkých hodnôt {n} ms",
-    ovSpeedFast: "tlačidlá a pohybové snímače každých {m} ms",
+    ovNames_plc: "súbor .pub v PLC",
+    ovNames_file: "nahraný súbor .pub",
+    ovNames_none: "žiadne (chýba súbor .pub)",
+    ovConnection: "Spojenie",
+    ovPause: "Pauza po čítaní všetkých hodnôt",
+    ovPauseValue: "{n} ms",
+    ovFast: "Tlačidlá a pohybové snímače",
+    ovFastValue: "každých {m} ms",
+    ovAbsent: "Nie sú v programe PLC",
+    ovCodes: "Ich kódy typov",
+    ovEnabled: "Povolené entity",
+    ovDisabled: "Zakázané entity",
     ovUnsupported: "Zatiaľ nepodporované moduly",
-    ovUnsupportedValue: "{n} (kódy typov {codes})",
-    ovVariablesCount:
-      "{n}: na vstupoch a výstupoch {io}, povelových {cmd}, ostatných {free}, pridaných ručne {own}",
     vSearch: "Hľadať podľa názvu alebo adresy",
     vAll: "Všetko",
-    vList_inputs_outputs: "Na vstupoch a výstupoch",
-    vList_attached: "Povelové",
-    vList_free: "Ostatné",
-    vList_own: "Pridané ručne",
+    vList_io: "Vstupy a výstupy",
+    vList_linked: "Naviazané",
+    vList_other: "Ostatné",
+    vList_custom: "Vlastné",
     vReg_X: "X vstupy",
     vReg_Y: "Y výstupy",
     vReg_R: "R pamäť",
@@ -426,15 +447,12 @@ const TEXTS = {
     colUsedBy: "Patrí k",
     vAccess_read_only: "len na čítanie",
     vAccess_write_only: "len na zápis",
-    vByHand: "pripojené ručne",
+    vByHand: "naviazané ručne",
     vShown: "Zobrazených {n} z {m}. Zúžte výber hľadaním alebo filtrom.",
     ovPlc: "PLC",
     ovConnected: "pripojené",
     ovNotConnected: "nepripojené",
     ovModules: "Moduly",
-    ovModulesAbsent: "{n}, z toho nie sú v programe PLC: {m}",
-    ovEntities: "Entity",
-    ovEntitiesCount: "povolených {n}, zakázaných {m}",
     ovFile: "Konfiguračný súbor",
     ovFileApplied: "To, čo je v súbore, je použité.",
     ovFileUnapplied: "V súbore sú zmeny, ktoré ešte nie sú použité.",
@@ -444,7 +462,7 @@ const TEXTS = {
       "Pravidlá a premenné sa menia len v súbore, ľubovoľným editorom. Súbor potom použite.",
     ovMore: "Ďalšie možnosti v ponuke Konfigurovať",
     ovMoreText:
-      "Pomenovanie modulov, vstupov a výstupov podľa programu PLC, načítanie názvov premenných, rýchlosť aktualizácie a stiahnutie diagnostiky nájdete v ponuke Konfigurovať na stránke integrácie.",
+      "Pomenovanie modulov, vstupov a výstupov podľa ich premenných, načítanie názvov premenných, rýchlosť aktualizácie a stiahnutie diagnostiky nájdete v ponuke Konfigurovať na stránke integrácie.",
     ovOpen: "Otvoriť integráciu",
   },
 };
@@ -460,7 +478,16 @@ const ICONS = {
   menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
   back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
   down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
 };
+const SVG_NS = "http://www.w3.org/2000/svg";
+// whether the large picture is shown, as the user left it
+const DOCK_KEY = "epsnet-editor-picture";
+// from this width of the page on, the large picture stands beside the rows, not above them:
+// there it is shown unless the user made it small
+const DOCK_BESIDE = 760;
+// how far from a part of the picture a click still means it, in the picture's units
+const PART_REACH = 2.5;
 // what was changed and not saved yet, by PLC: it outlives a visit to another page
 const DRAFTS = new Map();
 
@@ -471,6 +498,43 @@ const esc = (value) =>
   );
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+// Front views of the module types, drawn for this page: [width, shapes] on a canvas 80 high.
+// A shape with data-on shows that input or output of the module; data-for names others it
+// belongs to (a terminal several share); class="body" is the outline, for those with no part.
+const PICTURES = {
+  "CU2-01M": [90, '<rect x="3" y="4" width="84" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.96667" y="22.5" text-anchor="start" transform="rotate(-90 7.96667 22.5)">+27V</text><circle cx="11.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="12.3" y="22.5" text-anchor="start" transform="rotate(-90 12.3 22.5)">GND</text><circle cx="15.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="16.6333" y="22.5" text-anchor="start" transform="rotate(-90 16.6333 22.5)">GND</text><circle cx="20.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="25.3" y="22.5" text-anchor="start" transform="rotate(-90 25.3 22.5)">BUS1+</text><circle cx="28.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="29.6333" y="22.5" text-anchor="start" transform="rotate(-90 29.6333 22.5)">BUS1-</text><circle cx="33.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="37.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="38.3" y="22.5" text-anchor="start" transform="rotate(-90 38.3 22.5)">BUS2+</text><circle cx="41.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="42.6333" y="22.5" text-anchor="start" transform="rotate(-90 42.6333 22.5)">BUS2-</text><rect x="46" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="48.9667" y="22.5" text-anchor="start" transform="rotate(-90 48.9667 22.5)">TLC2+</text><circle cx="52.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="53.3" y="22.5" text-anchor="start" transform="rotate(-90 53.3 22.5)">TLC2-</text><circle cx="56.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="57.6333" y="22.5" text-anchor="start" transform="rotate(-90 57.6333 22.5)">GND</text><circle cx="61.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="65.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="69.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="70.6333" y="22.5" text-anchor="start" transform="rotate(-90 70.6333 22.5)">GND</text><circle cx="74.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="74.9667" y="22.5" text-anchor="start" transform="rotate(-90 74.9667 22.5)">RxD</text><circle cx="78.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="79.3" y="22.5" text-anchor="start" transform="rotate(-90 79.3 22.5)">TxD</text><circle cx="82.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="83.6333" y="22.5" text-anchor="start" transform="rotate(-90 83.6333 22.5)">RTS</text><rect x="5" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="11.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="15.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="20.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="28.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="33.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="37.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="41.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><rect x="46" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="48.9667" y="57.5" text-anchor="end" transform="rotate(-90 48.9667 57.5)">PSM1</text><circle cx="52.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="53.3" y="57.5" text-anchor="end" transform="rotate(-90 53.3 57.5)">PSM2</text><circle cx="56.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="57.6333" y="57.5" text-anchor="end" transform="rotate(-90 57.6333 57.5)">GND</text><circle cx="61.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="61.9667" y="57.5" text-anchor="end" transform="rotate(-90 61.9667 57.5)">IN1</text><circle cx="65.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="66.3" y="57.5" text-anchor="end" transform="rotate(-90 66.3 57.5)">IN2</text><circle cx="69.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="70.6333" y="57.5" text-anchor="end" transform="rotate(-90 70.6333 57.5)">IN3</text><circle cx="74.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="74.9667" y="57.5" text-anchor="end" transform="rotate(-90 74.9667 57.5)">IN4</text><circle cx="78.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="79.3" y="57.5" text-anchor="end" transform="rotate(-90 79.3 57.5)">GND</text><circle cx="82.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="83.6333" y="57.5" text-anchor="end" transform="rotate(-90 83.6333 57.5)">OUT1</text><rect x="3" y="24" width="84" height="32" rx="1.2" fill-opacity="0.1"/><line x1="45" y1="24" x2="45" y2="56" stroke-width="1"/><circle cx="26" cy="29" r="1.5" class="led g" stroke-width="1"/><circle cx="34" cy="29" r="1.5" class="led r" stroke-width="1"/><rect x="9" y="33" width="13" height="11" rx="1"/><rect x="12" y="36" width="7" height="5" rx="0.6" fill-opacity="0.35" stroke="none"/><rect x="25" y="34" width="10" height="14" rx="1" fill-opacity="0.14" stroke="none"/><path d="M28 37.5h4v3.5h-4zM28 41v3.5h4v-3.5" stroke-width="1.1" stroke-linejoin="round"/><circle cx="15.5" cy="50" r="1.5" class="led a" stroke-width="1"/><circle cx="30" cy="52" r="1.8" class="btn" stroke-width="1"/>'],
+  "CP-10XX": [90, '<rect x="3" y="4" width="84" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="11.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="15.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="20.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="28.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="33.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="37.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="41.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><rect x="46" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="52.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="56.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="61.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="65.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="69.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="74.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="78.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="82.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><rect x="5" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="11.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="15.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="20.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="28.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="33.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="37.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="41.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><rect x="46" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="52.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="56.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="61.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="65.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="69.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="74.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="78.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="82.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><rect x="3" y="24" width="84" height="32" rx="1.2" fill-opacity="0.1"/><rect x="15" y="34" width="13" height="11" rx="1"/><rect x="18" y="37" width="7" height="5" rx="0.6" fill-opacity="0.35" stroke="none"/><circle cx="37" cy="32" r="1.5" class="led g" stroke-width="1"/><circle cx="37" cy="38" r="1.5" class="led r" stroke-width="1"/><circle cx="37" cy="44" r="1.5" class="led a" stroke-width="1"/><rect x="45" y="30" width="10" height="14" rx="1" fill-opacity="0.14" stroke="none"/><path d="M48 33.5h4v3.5h-4zM48 37v3.5h4v-3.5" stroke-width="1.1" stroke-linejoin="round"/><circle cx="50" cy="50" r="1.8" class="btn" stroke-width="1"/><circle cx="63" cy="30" r="1.1" class="led" stroke-width="1"/><circle cx="63" cy="50" r="1.1" class="led" stroke-width="1"/><circle cx="68" cy="30" r="1.1" class="led" stroke-width="1"/><circle cx="68" cy="50" r="1.1" class="led" stroke-width="1"/><circle cx="73" cy="30" r="1.1" class="led" stroke-width="1"/><circle cx="73" cy="50" r="1.1" class="led" stroke-width="1"/><circle cx="78" cy="30" r="1.1" class="led" stroke-width="1"/><circle cx="78" cy="50" r="1.1" class="led" stroke-width="1"/><circle cx="83" cy="30" r="1.1" class="led" stroke-width="1"/><circle cx="83" cy="50" r="1.1" class="led" stroke-width="1"/>'],
+  "SA2-04M": [48, '<rect x="3" y="4" width="42" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.91111" y="22.5" text-anchor="start" transform="rotate(-90 7.91111 22.5)">BUS+</text><circle cx="11.33" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="12.1333" y="22.5" text-anchor="start" transform="rotate(-90 12.1333 22.5)">BUS+</text><circle cx="15.56" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="16.3556" y="22.5" text-anchor="start" transform="rotate(-90 16.3556 22.5)">BUS-</text><circle cx="19.78" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="20.5778" y="22.5" text-anchor="start" transform="rotate(-90 20.5778 22.5)">BUS-</text><circle cx="24.00" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="28.22" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="32.44" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re4"/><text x="33.2444" y="22.5" text-anchor="start" transform="rotate(-90 33.2444 22.5)">45</text><circle cx="36.67" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="37.4667" y="22.5" text-anchor="start" transform="rotate(-90 37.4667 22.5)">46</text><circle cx="40.89" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re4"/><text x="41.6889" y="22.5" text-anchor="start" transform="rotate(-90 41.6889 22.5)">48</text><rect x="5" y="66" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re1"/><text x="7.91111" y="57.5" text-anchor="end" transform="rotate(-90 7.91111 57.5)">15</text><circle cx="11.33" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="12.1333" y="57.5" text-anchor="end" transform="rotate(-90 12.1333 57.5)">16</text><circle cx="15.56" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re1"/><text x="16.3556" y="57.5" text-anchor="end" transform="rotate(-90 16.3556 57.5)">18</text><circle cx="19.78" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re2"/><text x="20.5778" y="57.5" text-anchor="end" transform="rotate(-90 20.5778 57.5)">25</text><circle cx="24.00" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="24.8" y="57.5" text-anchor="end" transform="rotate(-90 24.8 57.5)">26</text><circle cx="28.22" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re2"/><text x="29.0222" y="57.5" text-anchor="end" transform="rotate(-90 29.0222 57.5)">28</text><circle cx="32.44" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re3"/><text x="33.2444" y="57.5" text-anchor="end" transform="rotate(-90 33.2444 57.5)">35</text><circle cx="36.67" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="37.4667" y="57.5" text-anchor="end" transform="rotate(-90 37.4667 57.5)">36</text><circle cx="40.89" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re3"/><text x="41.6889" y="57.5" text-anchor="end" transform="rotate(-90 41.6889 57.5)">38</text><rect x="3" y="24" width="42" height="32" rx="1.2" fill-opacity="0.1"/><circle cx="10" cy="29.5" r="1.5" class="led g" stroke-width="1"/><circle cx="19" cy="29.5" r="1.5" class="led g" stroke-width="1" data-on="re1"/><circle cx="33" cy="29.5" r="2.4" class="btn" stroke-width="1" data-on="sw1"/><circle cx="19" cy="36.5" r="1.5" class="led g" stroke-width="1" data-on="re2"/><circle cx="33" cy="36.5" r="2.4" class="btn" stroke-width="1" data-on="sw2"/><circle cx="19" cy="43.5" r="1.5" class="led g" stroke-width="1" data-on="re3"/><circle cx="33" cy="43.5" r="2.4" class="btn" stroke-width="1" data-on="sw3"/><circle cx="19" cy="50.5" r="1.5" class="led g" stroke-width="1" data-on="re4"/><circle cx="33" cy="50.5" r="2.4" class="btn" stroke-width="1" data-on="sw4"/>'],
+  "SA2-012M": [90, '<rect x="3" y="4" width="84" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.96667" y="22.5" text-anchor="start" transform="rotate(-90 7.96667 22.5)">BUS+</text><circle cx="11.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="15.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="16.6333" y="22.5" text-anchor="start" transform="rotate(-90 16.6333 22.5)">BUS-</text><circle cx="20.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="25.3" y="22.5" text-anchor="start" transform="rotate(-90 25.3 22.5)">L</text><circle cx="28.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="29.6333" y="22.5" text-anchor="start" transform="rotate(-90 29.6333 22.5)">L</text><circle cx="33.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="37.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="38.3" y="22.5" text-anchor="start" transform="rotate(-90 38.3 22.5)">N</text><circle cx="41.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="42.6333" y="22.5" text-anchor="start" transform="rotate(-90 42.6333 22.5)">N</text><rect x="46" y="5" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re12"/><text x="48.9667" y="22.5" text-anchor="start" transform="rotate(-90 48.9667 22.5)">128</text><circle cx="52.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="53.3" y="22.5" text-anchor="start" transform="rotate(-90 53.3 22.5)">COM3</text><circle cx="56.83" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re11"/><text x="57.6333" y="22.5" text-anchor="start" transform="rotate(-90 57.6333 22.5)">118</text><circle cx="61.17" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="61.9667" y="22.5" text-anchor="start" transform="rotate(-90 61.9667 22.5)">COM3</text><circle cx="65.50" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re10"/><text x="66.3" y="22.5" text-anchor="start" transform="rotate(-90 66.3 22.5)">108</text><circle cx="69.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="70.6333" y="22.5" text-anchor="start" transform="rotate(-90 70.6333 22.5)">COM3</text><circle cx="74.17" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="re9"/><text x="74.9667" y="22.5" text-anchor="start" transform="rotate(-90 74.9667 22.5)">98</text><circle cx="78.50" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="79.3" y="22.5" text-anchor="start" transform="rotate(-90 79.3 22.5)">COM3</text><circle cx="82.83" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="83.6333" y="22.5" text-anchor="start" transform="rotate(-90 83.6333 22.5)">COM3</text><rect x="5" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="7.96667" y="57.5" text-anchor="end" transform="rotate(-90 7.96667 57.5)">COM1</text><circle cx="11.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="12.3" y="57.5" text-anchor="end" transform="rotate(-90 12.3 57.5)">COM1</text><circle cx="15.83" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re1"/><text x="16.6333" y="57.5" text-anchor="end" transform="rotate(-90 16.6333 57.5)">18</text><circle cx="20.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="20.9667" y="57.5" text-anchor="end" transform="rotate(-90 20.9667 57.5)">COM1</text><circle cx="24.50" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re2"/><text x="25.3" y="57.5" text-anchor="end" transform="rotate(-90 25.3 57.5)">28</text><circle cx="28.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="29.6333" y="57.5" text-anchor="end" transform="rotate(-90 29.6333 57.5)">COM1</text><circle cx="33.17" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re3"/><text x="33.9667" y="57.5" text-anchor="end" transform="rotate(-90 33.9667 57.5)">38</text><circle cx="37.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="38.3" y="57.5" text-anchor="end" transform="rotate(-90 38.3 57.5)">COM1</text><circle cx="41.83" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re4"/><text x="42.6333" y="57.5" text-anchor="end" transform="rotate(-90 42.6333 57.5)">48</text><rect x="46" y="66" width="39" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="48.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="48.9667" y="57.5" text-anchor="end" transform="rotate(-90 48.9667 57.5)">COM2</text><circle cx="52.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="53.3" y="57.5" text-anchor="end" transform="rotate(-90 53.3 57.5)">COM2</text><circle cx="56.83" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re5"/><text x="57.6333" y="57.5" text-anchor="end" transform="rotate(-90 57.6333 57.5)">58</text><circle cx="61.17" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="61.9667" y="57.5" text-anchor="end" transform="rotate(-90 61.9667 57.5)">COM2</text><circle cx="65.50" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re6"/><text x="66.3" y="57.5" text-anchor="end" transform="rotate(-90 66.3 57.5)">68</text><circle cx="69.83" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="70.6333" y="57.5" text-anchor="end" transform="rotate(-90 70.6333 57.5)">COM2</text><circle cx="74.17" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re7"/><text x="74.9667" y="57.5" text-anchor="end" transform="rotate(-90 74.9667 57.5)">78</text><circle cx="78.50" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="79.3" y="57.5" text-anchor="end" transform="rotate(-90 79.3 57.5)">COM2</text><circle cx="82.83" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="re8"/><text x="83.6333" y="57.5" text-anchor="end" transform="rotate(-90 83.6333 57.5)">88</text><rect x="3" y="24" width="84" height="32" rx="1.2" fill-opacity="0.1"/><line x1="45" y1="24" x2="45" y2="56" stroke-width="1"/><circle cx="8" cy="28.5" r="1.5" class="led g" stroke-width="1"/><circle cx="16" cy="28.5" r="1.3" class="led g" stroke-width="1" data-on="re1"/><circle cx="27" cy="29.7" r="2.2" class="btn" stroke-width="1" data-on="sw1"/><circle cx="21.5" cy="32.1" r="1.3" class="led g" stroke-width="1" data-on="re2"/><circle cx="33.5" cy="33.3" r="2.2" class="btn" stroke-width="1" data-on="sw2"/><circle cx="16" cy="35.7" r="1.3" class="led g" stroke-width="1" data-on="re3"/><circle cx="27" cy="36.9" r="2.2" class="btn" stroke-width="1" data-on="sw3"/><circle cx="16" cy="42.9" r="1.3" class="led g" stroke-width="1" data-on="re4"/><circle cx="27" cy="44.1" r="2.2" class="btn" stroke-width="1" data-on="sw4"/><circle cx="21.5" cy="46.5" r="1.3" class="led g" stroke-width="1" data-on="re5"/><circle cx="33.5" cy="47.7" r="2.2" class="btn" stroke-width="1" data-on="sw5"/><circle cx="16" cy="50.1" r="1.3" class="led g" stroke-width="1" data-on="re6"/><circle cx="27" cy="51.3" r="2.2" class="btn" stroke-width="1" data-on="sw6"/><circle cx="58" cy="28.5" r="1.3" class="led g" stroke-width="1" data-on="re7"/><circle cx="69" cy="29.7" r="2.2" class="btn" stroke-width="1" data-on="sw7"/><circle cx="63.5" cy="32.1" r="1.3" class="led g" stroke-width="1" data-on="re8"/><circle cx="75.5" cy="33.3" r="2.2" class="btn" stroke-width="1" data-on="sw8"/><circle cx="58" cy="35.7" r="1.3" class="led g" stroke-width="1" data-on="re9"/><circle cx="69" cy="36.9" r="2.2" class="btn" stroke-width="1" data-on="sw9"/><circle cx="58" cy="42.9" r="1.3" class="led g" stroke-width="1" data-on="re10"/><circle cx="69" cy="44.1" r="2.2" class="btn" stroke-width="1" data-on="sw10"/><circle cx="63.5" cy="46.5" r="1.3" class="led g" stroke-width="1" data-on="re11"/><circle cx="75.5" cy="47.7" r="2.2" class="btn" stroke-width="1" data-on="sw11"/><circle cx="58" cy="50.1" r="1.3" class="led g" stroke-width="1" data-on="re12"/><circle cx="69" cy="51.3" r="2.2" class="btn" stroke-width="1" data-on="sw12"/>'],
+  "DA2-22M": [48, '<rect x="3" y="4" width="42" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.91111" y="22.5" text-anchor="start" transform="rotate(-90 7.91111 22.5)">BUS+</text><circle cx="11.33" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="12.1333" y="22.5" text-anchor="start" transform="rotate(-90 12.1333 22.5)">BUS+</text><circle cx="15.56" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="16.3556" y="22.5" text-anchor="start" transform="rotate(-90 16.3556 22.5)">BUS-</text><circle cx="19.78" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="20.5778" y="22.5" text-anchor="start" transform="rotate(-90 20.5778 22.5)">BUS-</text><circle cx="24.00" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="28.22" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="32.44" cy="9.5" r="1.5" class="term" stroke-width="1"/><circle cx="36.67" cy="9.5" r="1.5" class="term" stroke-width="1" data-for="temperature"/><text x="37.4667" y="22.5" text-anchor="start" transform="rotate(-90 37.4667 22.5)">THERM</text><circle cx="40.89" cy="9.5" r="1.5" class="term" stroke-width="1" data-for="temperature"/><text x="41.6889" y="22.5" text-anchor="start" transform="rotate(-90 41.6889 22.5)">THERM</text><rect x="5" y="66" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="11.33" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in1"/><text x="12.1333" y="57.5" text-anchor="end" transform="rotate(-90 12.1333 57.5)">IN1</text><circle cx="15.56" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in2"/><text x="16.3556" y="57.5" text-anchor="end" transform="rotate(-90 16.3556 57.5)">IN2</text><circle cx="19.78" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="24.00" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="out1"/><text x="24.8" y="57.5" text-anchor="end" transform="rotate(-90 24.8 57.5)">OUT1</text><circle cx="28.22" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="out2"/><text x="29.0222" y="57.5" text-anchor="end" transform="rotate(-90 29.0222 57.5)">OUT2</text><circle cx="32.44" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="36.67" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="37.4667" y="57.5" text-anchor="end" transform="rotate(-90 37.4667 57.5)">L</text><circle cx="40.89" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="41.6889" y="57.5" text-anchor="end" transform="rotate(-90 41.6889 57.5)">N</text><rect x="3" y="24" width="42" height="32" rx="1.2" fill-opacity="0.1"/><circle cx="13" cy="29" r="1.5" class="led g" stroke-width="1" data-on="out1"/><circle cx="24" cy="29" r="1.5" class="led g" stroke-width="1"/><circle cx="35" cy="29" r="1.5" class="led g" stroke-width="1" data-on="out2"/><circle cx="13" cy="37" r="2.2" class="btn" stroke-width="1" data-on="sw1"/><circle cx="35" cy="37" r="2.2" class="btn" stroke-width="1" data-on="sw2"/><circle cx="9.5" cy="49" r="2.6" stroke-width="1"/><line x1="8" y1="50.5" x2="11" y2="47.5" stroke-width="1"/><circle cx="17.5" cy="49" r="2.6" stroke-width="1"/><line x1="16" y1="50.5" x2="19" y2="47.5" stroke-width="1"/><circle cx="30.5" cy="49" r="2.6" stroke-width="1"/><line x1="29" y1="50.5" x2="32" y2="47.5" stroke-width="1"/><circle cx="38.5" cy="49" r="2.6" stroke-width="1"/><line x1="37" y1="50.5" x2="40" y2="47.5" stroke-width="1"/>'],
+  "IM2-140M": [48, '<rect x="3" y="4" width="42" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.91111" y="22.5" text-anchor="start" transform="rotate(-90 7.91111 22.5)">BUS+</text><circle cx="11.33" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="12.1333" y="22.5" text-anchor="start" transform="rotate(-90 12.1333 22.5)">BUS-</text><circle cx="15.56" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="16.3556" y="22.5" text-anchor="start" transform="rotate(-90 16.3556 22.5)">+12V</text><circle cx="19.78" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="20.5778" y="22.5" text-anchor="start" transform="rotate(-90 20.5778 22.5)">GND</text><circle cx="24.00" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="in14"/><text x="24.8" y="22.5" text-anchor="start" transform="rotate(-90 24.8 22.5)">IN14</text><circle cx="28.22" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="in13"/><text x="29.0222" y="22.5" text-anchor="start" transform="rotate(-90 29.0222 22.5)">IN13</text><circle cx="32.44" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="in12"/><text x="33.2444" y="22.5" text-anchor="start" transform="rotate(-90 33.2444 22.5)">IN12</text><circle cx="36.67" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="in11"/><text x="37.4667" y="22.5" text-anchor="start" transform="rotate(-90 37.4667 22.5)">IN11</text><circle cx="40.89" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="in10"/><text x="41.6889" y="22.5" text-anchor="start" transform="rotate(-90 41.6889 22.5)">IN10</text><rect x="5" y="66" width="38" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.11" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in1"/><text x="7.91111" y="57.5" text-anchor="end" transform="rotate(-90 7.91111 57.5)">IN1</text><circle cx="11.33" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in2"/><text x="12.1333" y="57.5" text-anchor="end" transform="rotate(-90 12.1333 57.5)">IN2</text><circle cx="15.56" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in3"/><text x="16.3556" y="57.5" text-anchor="end" transform="rotate(-90 16.3556 57.5)">IN3</text><circle cx="19.78" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in4"/><text x="20.5778" y="57.5" text-anchor="end" transform="rotate(-90 20.5778 57.5)">IN4</text><circle cx="24.00" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in5"/><text x="24.8" y="57.5" text-anchor="end" transform="rotate(-90 24.8 57.5)">IN5</text><circle cx="28.22" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in6"/><text x="29.0222" y="57.5" text-anchor="end" transform="rotate(-90 29.0222 57.5)">IN6</text><circle cx="32.44" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in7"/><text x="33.2444" y="57.5" text-anchor="end" transform="rotate(-90 33.2444 57.5)">IN7</text><circle cx="36.67" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in8"/><text x="37.4667" y="57.5" text-anchor="end" transform="rotate(-90 37.4667 57.5)">IN8</text><circle cx="40.89" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="in9"/><text x="41.6889" y="57.5" text-anchor="end" transform="rotate(-90 41.6889 57.5)">IN9</text><rect x="3" y="24" width="42" height="32" rx="1.2" fill-opacity="0.1"/><circle cx="11" cy="30" r="1.5" class="led g" stroke-width="1"/><circle cx="18" cy="30" r="1.5" class="led a" stroke-width="1"/>'],
+  "IM2-40B": [64, '<rect x="12" y="20" width="40" height="40" rx="7" fill-opacity="0.07" class="body"/><rect x="17" y="21.5" width="30" height="5" rx="1" fill-opacity="0.16"/><circle cx="19.2" cy="24" r="1.3" class="term" stroke-width="1"/><text x="20.1" y="27.5" text-anchor="end" transform="rotate(-90 20.1 27.5)">BUS+</text><circle cx="23.5" cy="24" r="1.3" class="term" stroke-width="1"/><text x="24.4" y="27.5" text-anchor="end" transform="rotate(-90 24.4 27.5)">BUS-</text><circle cx="27.8" cy="24" r="1.3" class="term" stroke-width="1"/><text x="28.7" y="27.5" text-anchor="end" transform="rotate(-90 28.7 27.5)">+12V</text><circle cx="32.1" cy="24" r="1.3" class="term" stroke-width="1"/><text x="33" y="27.5" text-anchor="end" transform="rotate(-90 33 27.5)">GND</text><circle cx="36.4" cy="24" r="1.3" class="term" stroke-width="1"/><text x="37.3" y="27.5" text-anchor="end" transform="rotate(-90 37.3 27.5)">GND</text><circle cx="40.7" cy="24" r="1.3" class="term" stroke-width="1" data-for="temperature"/><text x="41.6" y="27.5" text-anchor="end" transform="rotate(-90 41.6 27.5)">THERM</text><circle cx="45" cy="24" r="1.3" class="term" stroke-width="1" data-for="temperature"/><text x="45.9" y="27.5" text-anchor="end" transform="rotate(-90 45.9 27.5)">THERM</text><line x1="19" y1="57" x2="19" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round"/><text x="19.9" y="55.5" text-anchor="start" transform="rotate(-90 19.9 55.5)">GND</text><line x1="24.2" y1="57" x2="24.2" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round" data-on="in4"/><text x="25.1" y="55.5" text-anchor="start" transform="rotate(-90 25.1 55.5)">IN4</text><line x1="29.4" y1="57" x2="29.4" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round" data-on="in3"/><text x="30.3" y="55.5" text-anchor="start" transform="rotate(-90 30.3 55.5)">IN3</text><line x1="34.6" y1="57" x2="34.6" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round"/><text x="35.5" y="55.5" text-anchor="start" transform="rotate(-90 35.5 55.5)">GND</text><line x1="39.8" y1="57" x2="39.8" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round" data-on="in2"/><text x="40.7" y="55.5" text-anchor="start" transform="rotate(-90 40.7 55.5)">IN2</text><line x1="45" y1="57" x2="45" y2="69" class="wire" stroke-width="1.6" stroke-linecap="round" data-on="in1"/><text x="45.9" y="55.5" text-anchor="start" transform="rotate(-90 45.9 55.5)">IN1</text><circle cx="39" cy="40" r="1.5" class="led g" stroke-width="1"/>'],
+  "WSB2-20": [80, '<rect x="4" y="4" width="72" height="72" rx="5" fill-opacity="0.07" class="body"/><rect x="12" y="12" width="56" height="56" rx="2" fill-opacity="0.1"/><rect x="13.5" y="13.5" width="53" height="26" rx="1.5" stroke="none" class="press" data-on="up1"/><rect x="13.5" y="40.5" width="53" height="26" rx="1.5" stroke="none" class="press" data-on="down1"/><line x1="40" y1="36" x2="40" y2="44" stroke-width="2.2" stroke-linecap="round"/><line x1="39.1" y1="36" x2="39.1" y2="44" class="glow g" stroke-width="1.5" stroke-linecap="round" data-on="green1"/><line x1="40.9" y1="36" x2="40.9" y2="44" class="glow r" stroke-width="1.5" stroke-linecap="round" data-on="red1"/>'],
+  "WSB2-40": [80, '<rect x="4" y="4" width="72" height="72" rx="5" fill-opacity="0.07" class="body"/><rect x="12" y="12" width="28" height="56" rx="2" fill-opacity="0.1"/><rect x="13.5" y="13.5" width="25" height="26" rx="1.5" stroke="none" class="press" data-on="up1"/><rect x="13.5" y="40.5" width="25" height="26" rx="1.5" stroke="none" class="press" data-on="down1"/><line x1="26" y1="36" x2="26" y2="44" stroke-width="2.2" stroke-linecap="round"/><line x1="25.1" y1="36" x2="25.1" y2="44" class="glow g" stroke-width="1.5" stroke-linecap="round" data-on="green1"/><line x1="26.9" y1="36" x2="26.9" y2="44" class="glow r" stroke-width="1.5" stroke-linecap="round" data-on="red1"/><rect x="40" y="12" width="28" height="56" rx="2" fill-opacity="0.1"/><rect x="41.5" y="13.5" width="25" height="26" rx="1.5" stroke="none" class="press" data-on="up2"/><rect x="41.5" y="40.5" width="25" height="26" rx="1.5" stroke="none" class="press" data-on="down2"/><line x1="54" y1="36" x2="54" y2="44" stroke-width="2.2" stroke-linecap="round"/><line x1="53.1" y1="36" x2="53.1" y2="44" class="glow g" stroke-width="1.5" stroke-linecap="round" data-on="green2"/><line x1="54.9" y1="36" x2="54.9" y2="44" class="glow r" stroke-width="1.5" stroke-linecap="round" data-on="red2"/>'],
+  "C-RC-0011R": [94, '<rect x="3" y="1" width="88" height="78" rx="6" fill-opacity="0.07" class="body"/><rect x="20" y="14" width="54" height="50" rx="2" fill-opacity="0.5" data-for="temperature humidity"/><rect x="22.2" y="55" width="6.4" height="5.5" rx="1.2" stroke-width="1" class="btn" data-on="button1"/><rect x="33" y="55" width="6.4" height="5.5" rx="1.2" stroke-width="1" class="btn" data-on="button2"/><rect x="43.8" y="55" width="6.4" height="5.5" rx="1.2" stroke-width="1" class="btn" data-on="button3"/><rect x="54.6" y="55" width="6.4" height="5.5" rx="1.2" stroke-width="1" class="btn" data-on="button4"/><rect x="65.4" y="55" width="6.4" height="5.5" rx="1.2" stroke-width="1" class="btn" data-on="button5"/>'],
+  "C-IR-0303M": [34, '<rect x="3" y="4" width="28" height="72" rx="2.5" fill-opacity="0.07" class="body"/><rect x="5" y="5" width="24" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.00" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="7.8" y="22.5" text-anchor="start" transform="rotate(-90 7.8 22.5)">CIB+</text><circle cx="11.00" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="11.8" y="22.5" text-anchor="start" transform="rotate(-90 11.8 22.5)">CIB-</text><circle cx="15.00" cy="9.5" r="1.5" class="term" stroke-width="1"/><text x="15.8" y="22.5" text-anchor="start" transform="rotate(-90 15.8 22.5)">GND</text><circle cx="19.00" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="di1" data-for="click1 press1 tamper1 ai1 ouf1 vld1"/><text x="19.8" y="22.5" text-anchor="start" transform="rotate(-90 19.8 22.5)">DI1</text><circle cx="23.00" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="di2" data-for="click2 press2 tamper2 ai2 ouf2 vld2"/><text x="23.8" y="22.5" text-anchor="start" transform="rotate(-90 23.8 22.5)">DI2</text><circle cx="27.00" cy="9.5" r="1.5" class="term" stroke-width="1" data-on="di3" data-for="click3 press3 tamper3 ai3 ouf3 vld3"/><text x="27.8" y="22.5" text-anchor="start" transform="rotate(-90 27.8 22.5)">DI3</text><rect x="5" y="66" width="24" height="9" rx="1.5" fill-opacity="0.16"/><circle cx="7.00" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="7.8" y="57.5" text-anchor="end" transform="rotate(-90 7.8 57.5)">COM1</text><circle cx="11.00" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="do1"/><text x="11.8" y="57.5" text-anchor="end" transform="rotate(-90 11.8 57.5)">DO1</text><circle cx="15.00" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="do2"/><text x="15.8" y="57.5" text-anchor="end" transform="rotate(-90 15.8 57.5)">DO2</text><circle cx="19.00" cy="70.5" r="1.5" class="term" stroke-width="1"/><circle cx="23.00" cy="70.5" r="1.5" class="term" stroke-width="1" data-on="do3"/><text x="23.8" y="57.5" text-anchor="end" transform="rotate(-90 23.8 57.5)">DO3</text><circle cx="27.00" cy="70.5" r="1.5" class="term" stroke-width="1"/><text x="27.8" y="57.5" text-anchor="end" transform="rotate(-90 27.8 57.5)">COM2</text><rect x="3" y="24" width="28" height="32" rx="1.2" fill-opacity="0.1"/><rect x="7" y="27" width="20" height="5" rx="0.8"/><circle cx="10" cy="36.5" r="1.3" class="led g" stroke-width="1"/><rect x="15" y="34.5" width="9" height="4" rx="2" fill-opacity="0.18" class="btn" data-on="man"/><circle cx="9" cy="43.5" r="1.3" class="led g" stroke-width="1" data-on="do1"/><circle cx="9" cy="50" r="2.1" class="btn" stroke-width="1"/><circle cx="17" cy="43.5" r="1.3" class="led g" stroke-width="1" data-on="do2"/><circle cx="17" cy="50" r="2.1" class="btn" stroke-width="1"/><circle cx="25" cy="43.5" r="1.3" class="led g" stroke-width="1" data-on="do3"/><circle cx="25" cy="50" r="2.1" class="btn" stroke-width="1"/>'],
+  "C-IT-0200I": [86, '<rect x="3" y="28" width="11" height="13" rx="2" fill-opacity="0.2"/><rect x="76" y="28" width="7" height="13" rx="2" fill-opacity="0.2"/><rect x="38" y="66" width="13" height="11" rx="2" fill-opacity="0.2"/><rect x="14" y="4" width="62" height="62" rx="6" fill-opacity="0.07" class="body"/><circle cx="22" cy="12" r="2.6" stroke-width="1"/><line x1="20.4" y1="13.6" x2="23.6" y2="10.4" stroke-width="1"/><circle cx="68" cy="12" r="2.6" stroke-width="1"/><line x1="66.4" y1="13.6" x2="69.6" y2="10.4" stroke-width="1"/><circle cx="22" cy="58" r="2.6" stroke-width="1"/><line x1="20.4" y1="59.6" x2="23.6" y2="56.4" stroke-width="1"/><circle cx="68" cy="58" r="2.6" stroke-width="1"/><line x1="66.4" y1="59.6" x2="69.6" y2="56.4" stroke-width="1"/>'],
+};
+// the picture of a module or central unit type; nothing for a type without one
+const picture = (type, moduleId = "", big = false) => {
+  const model = String(type || "").toUpperCase().split("/")[0].trim();
+  // a central unit names itself: "CP201MK" is a CU2-01M, "CP1004…" to "CP1018…" the Foxtrot basic modules
+  const unit = /^CP201/.test(model) ? "CU2-01M" : /^CP10(0\d|1[0-8])/.test(model) ? "CP-10XX" : model;
+  const found = PICTURES[unit];
+  return found
+    ? `<svg class="picture${big ? " big" : ""}" viewBox="0 0 ${found[0]} 80" aria-hidden="true"${
+        moduleId ? ` data-live="${esc(moduleId)}"` : ""
+      }>${found[1]}</svg>`
+    : "";
+};
+// the inputs and outputs a shape of a picture belongs to: the one it shows first
+const partKeys = (shape) =>
+  [shape.dataset.on, ...(shape.dataset.for || "").split(" ")].filter(Boolean);
+// whether a list of numbers comes before another: by the first number that differs
+const firstLess = (a, b) => {
+  const at = a.findIndex((value, i) => value !== b[i]);
+  return at >= 0 && a[at] < b[at];
+};
 // a name from the PLC program, in the one look such names have; it may break after "_"
 const plcName = (name) => `<code class="plc">${esc(name).replace(/_/g, "_<wbr>")}</code>`;
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -543,16 +607,50 @@ nav .search { padding: 12px; border-bottom: 1px solid var(--divider-color); }
 select.field { padding-right: 4px; }
 nav ul { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; }
 nav li {
-  padding: 9px 16px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+  padding: 9px 16px 9px 10px; cursor: pointer; display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 10px;
   border-left: 3px solid transparent;
 }
 nav li:hover { background: rgba(127,127,127,.1); }
 nav li.selected { border-left-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
-nav li .name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-nav li .sub { grid-column: 1; color: var(--secondary-text-color); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picture {
+  fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  color: var(--secondary-text-color); display: block; width: auto;
+  --on: var(--state-active-color, #ffc107);
+}
+.picture [fill-opacity] { fill: currentColor; }
+.picture text { display: none; fill: currentColor; stroke: none; font: 2.1px var(--ha-font-family-body, sans-serif); }
+.picture.big text { display: block; }
+.picture .press, .picture .glow { opacity: 0; }
+.picture .led.on, .picture .glow.on {
+  --lit: #ffb300; opacity: 1; fill: var(--lit); stroke: var(--lit);
+  filter: drop-shadow(0 0 1.5px var(--lit)) drop-shadow(0 0 4px var(--lit));
+}
+.picture .led.on { stroke-width: 2; }
+.picture .led.g.on, .picture .glow.g.on { --lit: #2eb82e; }
+.picture .led.r.on, .picture .glow.r.on { --lit: #ff3b30; }
+.picture .btn { fill: currentColor; fill-opacity: 0.18; }
+/* on: the colour the rows write "On" in. The page's own blue is for what is picked */
+.picture .btn.on, .picture .term.on { fill: var(--on); fill-opacity: 1; stroke: var(--on); }
+.picture .press.on { opacity: 0.5; fill: var(--on); }
+.picture .wire.on { stroke: var(--on); stroke-width: 2.4; }
+/* what else a part tells: its entity is disabled, the PLC program does not use it, it is unavailable */
+.picture .dis:not(.press, .glow) { opacity: .28; }
+.picture .unused:not(.press, .glow) { stroke-dasharray: 1.1 1.1; opacity: .5; }
+.picture .bad:not(.press, .glow) { stroke: var(--error-color, #db4437); }
+/* a wall button's half shows only while pressed: greyed, outlined in dashes, outlined in red */
+.picture .press.dis { opacity: .12; fill: currentColor; }
+.picture .press.unused { opacity: .45; stroke: currentColor; stroke-width: 1; stroke-dasharray: 1.6 1.6; }
+.picture .press.bad { opacity: .75; stroke: var(--error-color, #db4437); stroke-width: 1; }
+/* the parts of the input or output that is worked on: framed, so that what they tell stays */
+.picture .marks { pointer-events: none; filter: drop-shadow(0 0 1.2px var(--primary-color)); }
+.picture .marks rect { fill: none; stroke: var(--primary-color); stroke-width: 1.1; }
+.picture .marks rect.whole { stroke-width: 1.5; }
+nav li .picture { grid-column: 1; grid-row: 1 / span 2; height: 38px; max-width: 44px; place-self: center; }
+nav li .name { grid-column: 2; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav li .sub { grid-column: 2; color: var(--secondary-text-color); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 nav li.absent .name { color: var(--secondary-text-color); }
 .badge {
-  grid-row: 1 / span 2; grid-column: 2; align-self: center; min-width: 22px; height: 22px; padding: 0 7px;
+  grid-row: 1 / span 2; grid-column: 3; align-self: center; min-width: 22px; height: 22px; padding: 0 7px;
   border-radius: 11px; background: var(--primary-color); color: var(--text-primary-color, #fff);
   font-size: 12px; font-weight: 500; display: grid; place-items: center;
 }
@@ -594,6 +692,7 @@ nav li.absent .name { color: var(--secondary-text-color); }
 .tabs button.on { color: var(--primary-color); border-bottom-color: var(--primary-color); }
 .card.overview { padding: 16px; max-width: 760px; line-height: 1.5; }
 .card.overview h2 { margin: 0 0 8px; font-size: 18px; font-weight: 400; }
+.card.overview .picture { float: right; height: 88px; margin: 0 0 8px 16px; }
 .card.overview p { margin: 0 0 10px; }
 .card.overview p:last-child { margin-bottom: 0; }
 .card.overview dl:last-child { margin-bottom: 0; }
@@ -601,17 +700,89 @@ nav li.absent .name { color: var(--secondary-text-color); }
 .card.overview dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 10px; }
 .card.overview dt { color: var(--secondary-text-color); }
 .card.overview dd { margin: 0; }
+.card.overview dt.sub { padding-left: 14px; }
 .card.overview .note { color: var(--secondary-text-color); font-size: 13px; }
 .card.overview .ok { color: var(--success-color, #43a047); }
 .card.overview .bad { color: var(--error-color, #db4437); }
 nav .empty { padding: 16px; color: var(--secondary-text-color); }
-section { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 16px 48px; }
+section { --pad: 16px; flex: 1; min-width: 0; overflow-y: auto; padding: var(--pad) var(--pad) 48px; container: page / size; }
+/* the large picture of the module: it stays in sight while its rows scroll. Above them, and
+   beside them where the page is wide enough for both. What sticks is measured from inside the
+   page's padding, and so are the page's own units (cqh): hence the corrections by --pad */
+.dock {
+  position: sticky; top: calc(-1 * var(--pad)); z-index: 2; padding: 4px 6px 10px 14px; box-shadow: 0 3px 10px rgba(0,0,0,.14);
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "caption close" "picture picture";
+  gap: 0 8px; align-items: center;
+}
+.dock .caption {
+  grid-area: caption; min-width: 0; min-height: 36px; font-size: 13px; line-height: 18px;
+  color: var(--secondary-text-color); display: flex; align-items: center;
+}
+.dock .caption span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.dock .caption b { color: var(--primary-text-color); font-weight: 500; }
+.dock .icon-button { grid-area: close; }
+.dock .picture.big { grid-area: picture; justify-self: center; height: min(38vh, 340px); height: min(42cqh, 340px); max-width: 100%; }
+.dock .picture.over { cursor: pointer; }
+.dock .legend {
+  grid-area: legend; display: none; list-style: none; margin: 0; padding: 0;
+  font-size: 12px; line-height: 22px; color: var(--secondary-text-color);
+}
+.dock .legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dock .legend .picture { width: 16px; height: 16px; flex: none; }
+@container page (min-width: 760px) {
+  .page.docked {
+    display: grid; grid-template-columns: minmax(360px, 1fr) minmax(360px, 520px); gap: 0 16px;
+    align-items: start; max-width: 1676px; margin: 0 auto;
+  }
+  .page.docked .cards { grid-column: 1; grid-row: 1; min-width: 0; }
+  .page.docked .dock {
+    grid-column: 2; grid-row: 1; margin: 0; box-shadow: none; padding: 4px 6px 12px 14px;
+    top: 0; max-height: calc(100cqh + 48px - var(--pad));
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "caption close" "picture picture" "legend legend";
+  }
+  .page.docked .dock .caption { font-size: 14px; }
+  .page.docked .dock .picture.big { width: 100%; height: 100%; min-height: 0; }
+  .page.docked .dock .legend { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 8px 8px 0 0; }
+}
+/* room for the rows as a table too */
+@container page (min-width: 1152px) {
+  .page.docked { grid-template-columns: minmax(776px, 1fr) minmax(360px, 560px); }
+}
+.row.marked, .details.marked { background: color-mix(in srgb, var(--primary-color) 9%, transparent); }
+.row.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: color-mix(in srgb, var(--primary-color) 40%, transparent); } }
 .card {
   background: var(--card-background-color); max-width: 1100px; margin: 0 auto 16px;
   border-radius: var(--ha-card-border-radius, 12px);
   border: 1px solid var(--ha-card-border-color, var(--divider-color));
 }
-.head { padding: 16px; display: grid; gap: 8px; }
+.head { padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
+.head > * { grid-column: 1; }
+.head .zoom {
+  grid-column: 2; grid-row: 1 / span 3; align-self: start; padding: 4px; border: 0; border-radius: 8px;
+  background: none; cursor: zoom-in;
+}
+.head .zoom:hover, .head .zoom:focus-visible { background: rgba(127,127,127,.12); outline: none; }
+.head .zoom .picture { height: 112px; }
+/* a narrow page: the name takes the whole width; below it each fact puts its label above its
+   value, so the facts need little width and flow around a large picture, then use the whole
+   width again under it */
+:host([narrow]) .head { display: block; }
+:host([narrow]) .head .field { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+:host([narrow]) .head .zoom { float: right; margin: 12px 0 4px 12px; padding: 2px; }
+:host([narrow]) .head .zoom .picture { height: 128px; }
+:host([narrow]) .facts { display: block; margin-top: 12px; }
+:host([narrow]) .facts dt { font-size: 12px; }
+:host([narrow]) .facts dd { margin: 0 0 8px; font-size: 14px; }
+:host([narrow]) .head .meta { clear: both; }
+/* as high as the six short facts beside it; the longer ones come after it */
+:host([narrow]) .card.overview .picture { height: 112px; margin: 4px 0 0 12px; }
+/* label and its short value on one line, the lines flow around the picture */
+:host([narrow]) .card.overview dl { display: block; }
+:host([narrow]) .card.overview dt, :host([narrow]) .card.overview dd { display: inline; }
+:host([narrow]) .card.overview dd { margin-left: 6px; }
+:host([narrow]) .card.overview dd::after { content: "\\A"; white-space: pre; }
 .head label { font-size: 12px; color: var(--secondary-text-color); }
 .head .field { font-size: 18px; max-width: 520px; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; font-size: 13px; }
@@ -687,18 +858,24 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 1
 :host([narrow]) header .file { display: none; }
 :host([narrow]) nav li.selected { border-left-color: transparent; background: none; }
 :host([narrow]) header h1 { flex: 1; }
-:host([narrow]) section { padding: 8px 8px 48px; }
-:host([narrow]) .columns { display: none; }
-:host([narrow]) .grid.row {
-  grid-template-columns: 1fr 60px 40px; gap: 8px 12px;
-  grid-template-areas: "what enabled more" "name name name" "as state state";
+:host([narrow]) section { --pad: 8px; }
+:host([narrow]) .vgrid.columns { display: none; }
+/* inputs and outputs with less room than their table needs (a phone, or beside the large
+   picture): each on three lines */
+.cards { container: cards / inline-size; }
+@container cards (max-width: 775.9px) {
+  .grid.columns { display: none; }
+  .grid.row {
+    grid-template-columns: 1fr 60px 40px; gap: 8px 12px;
+    grid-template-areas: "what enabled more" "name name name" "as state state";
+  }
+  .row .what { grid-area: what; }
+  .row .name { grid-area: name; }
+  .row .as { grid-area: as; }
+  .row .state { grid-area: state; }
+  .row .switch { grid-area: enabled; }
+  .row .more { grid-area: more; }
 }
-:host([narrow]) .row .what { grid-area: what; }
-:host([narrow]) .row .name { grid-area: name; }
-:host([narrow]) .row .as { grid-area: as; }
-:host([narrow]) .row .state { grid-area: state; }
-:host([narrow]) .row .switch { grid-area: enabled; }
-:host([narrow]) .row .more { grid-area: more; }
 `;
 
 class EpsnetEditorPanel extends HTMLElement {
@@ -717,6 +894,13 @@ class EpsnetEditorPanel extends HTMLElement {
     this._varFilter = { words: "", list: "", register: "" };
     this._busy = false;
     this._loadError = null;
+    // the large picture: true or false as the user set it, null: where it has room beside the rows
+    this._dock = undefined;
+    // the input or output marked in the picture and among the rows: the one picked last, and
+    // before it the one under the pointer
+    this._marked = null;
+    this._hovered = null;
+    this._markedOf = null;
   }
 
   set hass(hass) {
@@ -880,6 +1064,25 @@ class EpsnetEditorPanel extends HTMLElement {
     main.addEventListener("input", (event) => this._onInput(event));
     main.addEventListener("change", (event) => this._onChange(event));
     main.addEventListener("click", (event) => this._onClick(event));
+    main.addEventListener("focusin", (event) => {
+      const row = this._rowOf(event.target);
+      if (!row) return;
+      this._mark(row.channel.key);
+      // the browser brings a field into sight, but knows nothing of the picture above the rows
+      this._intoSight(event.target);
+    });
+    // under the pointer of a mouse: a row marks its parts, a part of the large picture its row
+    const point = (event) => {
+      if (event.pointerType !== "mouse") return;
+      // the rows scrolling under a pointer at rest is not the pointer going anywhere
+      if (event.clientX === this._pointerAt?.[0] && event.clientY === this._pointerAt?.[1]) return;
+      this._pointerAt = [event.clientX, event.clientY];
+      const part = this._partAt(event);
+      event.target.closest?.(".dock .picture.big")?.classList.toggle("over", Boolean(part));
+      this._hover(part ?? this._rowOf(event.target)?.channel.key ?? null);
+    };
+    main.addEventListener("pointermove", point);
+    main.addEventListener("pointerleave", () => this._hover(null));
     this._renderHeader();
   }
 
@@ -996,8 +1199,8 @@ class EpsnetEditorPanel extends HTMLElement {
   _matches(module) {
     const words = this._filter.trim().toLowerCase();
     if (!words) return true;
-    const texts = [module.name, module.type, module.cib_address, module.id, module.program_name];
-    for (const channel of module.channels) texts.push(channel.name, channel.program_name);
+    const texts = [module.name, module.type, module.cib_address, module.id, module.var_prefix];
+    for (const channel of module.channels) texts.push(channel.name, channel.var);
     return texts.some((text) => text && text.toLowerCase().includes(words));
   }
 
@@ -1014,6 +1217,7 @@ class EpsnetEditorPanel extends HTMLElement {
             return `<li data-module="${esc(module.id)}" class="${module.id === this._selected ? "selected" : ""} ${
               module.in_program ? "" : "absent"
             }">
+              ${picture(module.type)}
               <span class="name">${esc(name)}</span>
               <span class="sub">${esc(module.type)}${where ? " · " + esc(where) : ""}${
                 module.in_program ? "" : " · " + esc(this._t("notInProgram"))
@@ -1025,9 +1229,10 @@ class EpsnetEditorPanel extends HTMLElement {
       : `<div class="empty">${esc(this._t("nothingFound"))}</div>`;
   }
 
-  _renderModule() {
+  _renderModule(keepScroll = false) {
     const section = this.shadowRoot.querySelector("section");
     if (!section || this._tab !== "modules") return;
+    const scrolled = section.scrollTop;
     const module = this._module(this._selected);
     if (!module) {
       section.innerHTML = "";
@@ -1041,13 +1246,44 @@ class EpsnetEditorPanel extends HTMLElement {
     if (module.cib_address) facts.push(fact("mCib", module.cib_address));
     if (module.position) facts.push(fact("mPosition", module.position));
     facts.push(fact("mId", module.id));
-    if (module.program_name) facts.push(fact("mProgram", module.program_name, true));
+    if (module.var_prefix) facts.push(fact("mVarPrefix", module.var_prefix, true));
     const warn = module.in_program ? "" : `<div class="meta"><span class="chip warn">${esc(this._t("notInProgram"))}</span></div>`;
-    section.innerHTML = `
+    const small = picture(module.type, module.id);
+    const docked = Boolean(small) && this._isDocked(section);
+    if (this._markedOf !== module.id) {
+      this._marked = this._hovered = null;
+      this._markedOf = module.id;
+    }
+    const label = (text) => `title="${esc(this._t(text))}" aria-label="${esc(this._t(text))}"`;
+    section.innerHTML = `<div class="page ${docked ? "docked" : ""}">
+      ${
+        docked
+          ? `<aside class="card dock">
+              <div class="caption"></div>
+              <button class="icon-button" data-action="undock" ${label("picSmall")}>${icon("close")}</button>
+              ${picture(module.type, module.id, true)}
+              <ul class="legend">${[
+                ["on", "picOn"],
+                ["dis", "picDisabled"],
+                ["unused", "notPlaced"],
+                ["bad", "picUnavailable"],
+              ]
+                .map(
+                  ([look, text]) =>
+                    `<li><svg class="picture" viewBox="0 0 6 6" aria-hidden="true"><circle cx="3" cy="3" r="1.9" class="term ${look}"/></svg>${esc(
+                      this._t(text)
+                    )}</li>`
+                )
+                .join("")}</ul>
+            </aside>`
+          : ""
+      }
+      <div class="cards">
       <div class="card head">
         <label for="module-name">${esc(this._t("moduleName"))}</label>
         <input id="module-name" class="field" data-field="name" data-module-name
           value="${esc(this._current(module.id, null, "name"))}">
+        ${small && !docked ? `<button class="zoom" data-action="dock" ${label("enlarge")}>${small}</button>` : ""}
         <dl class="facts">${facts.join("")}</dl>${warn}
       </div>
       <div class="card rows">
@@ -1060,10 +1296,176 @@ class EpsnetEditorPanel extends HTMLElement {
           .sort((a, b) => roleRank(a.role) - roleRank(b.role))
           .map((channel) => this._rowHtml(module, channel))
           .join("")}
-      </div>`;
-    section.scrollTop = 0;
+      </div>
+      </div></div>`;
+    section.scrollTop = keepScroll ? scrolled : 0;
     this._markChanges();
     this._updateStates();
+    this._showMarked();
+  }
+
+  // -- the large picture and what is marked in it ----------------------------
+
+  _isDocked(section) {
+    if (this._dock === undefined) {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(DOCK_KEY);
+      } catch (_err) {
+        // no storage: as if never set
+      }
+      this._dock = saved === "1" ? true : saved === "0" ? false : null;
+    }
+    const padding = parseFloat(getComputedStyle(section).paddingLeft) * 2 || 0;
+    return this._dock ?? section.clientWidth - padding >= DOCK_BESIDE;
+  }
+
+  _setDock(docked) {
+    this._dock = docked;
+    try {
+      localStorage.setItem(DOCK_KEY, docked ? "1" : "0");
+    } catch (_err) {
+      // kept for this visit only
+    }
+    this._renderModule(true);
+  }
+
+  // What was picked (clicked, touched, given the focus) is marked, whatever the pointer rests on.
+  _mark(key) {
+    if (this._marked === key && this._hovered === null) return;
+    this._marked = key;
+    this._hovered = null;
+    this._showMarked();
+  }
+
+  _hover(key) {
+    if (this._hovered === key) return;
+    this._hovered = key;
+    this._showMarked();
+  }
+
+  // Marks one input or output: its row, and its parts in the picture.
+  _showMarked() {
+    const section = this.shadowRoot.querySelector("section");
+    const module = this._module(this._selected);
+    if (!section || !module || this._tab !== "modules") return;
+    const key = this._hovered ?? this._marked;
+    const channel = key ? module.channels.find((item) => item.key === key) : null;
+    for (const row of section.querySelectorAll(".row, .details")) {
+      row.classList.toggle("marked", Boolean(channel) && (row.dataset.key ?? row.dataset.details) === key);
+    }
+    for (const drawing of section.querySelectorAll(".picture[data-live]")) {
+      drawing.querySelector(".marks")?.remove();
+      if (!channel) continue;
+      let shapes = [...drawing.querySelectorAll("[data-on], [data-for]")].filter((shape) =>
+        partKeys(shape).includes(key)
+      );
+      // one with no part of its own is somewhere in the module
+      const whole = !shapes.length;
+      if (whole) shapes = [...drawing.querySelectorAll(".body")];
+      const marks = document.createElementNS(SVG_NS, "g");
+      marks.setAttribute("class", "marks");
+      for (const shape of shapes) {
+        const box = shape.getBBox();
+        const pad = whole ? 0 : 1.7;
+        const mark = document.createElementNS(SVG_NS, "rect");
+        mark.setAttribute("x", box.x - pad);
+        mark.setAttribute("y", box.y - pad);
+        mark.setAttribute("width", box.width + 2 * pad);
+        mark.setAttribute("height", box.height + 2 * pad);
+        mark.setAttribute("rx", whole ? shape.getAttribute("rx") || 2 : 2);
+        if (whole) mark.setAttribute("class", "whole");
+        marks.append(mark);
+      }
+      drawing.append(marks);
+    }
+    this._showCaption();
+  }
+
+  // What the large picture says above itself: the marked input or output, its name and state.
+  _showCaption() {
+    const caption = this.shadowRoot.querySelector(".dock .caption");
+    const module = this._module(this._selected);
+    if (!caption || !module) return;
+    const key = this._hovered ?? this._marked;
+    const channel = key ? module.channels.find((item) => item.key === key) : null;
+    let html = `<span>${esc(this._t("picHint"))}</span>`;
+    if (channel) {
+      const enabled = this._current(module.id, key, "enabled") ?? channel.enabled_default;
+      const state = channel.entity_id ? this._hass.states[channel.entity_id] : null;
+      let status = "";
+      if (!channel.placed) status = this._t("notPlaced");
+      else if (!enabled) status = this._t("picDisabled");
+      else if (state?.state === "unavailable") status = this._t("picUnavailable");
+      else if (state) {
+        status = this._hass.formatEntityState
+          ? this._hass.formatEntityState(state)
+          : `${state.state} ${state.attributes.unit_of_measurement || ""}`.trim();
+      }
+      const name = this._current(module.id, key, "name");
+      html = `<span><b>${esc(channel.label)}</b>${name && name !== channel.label ? ` · ${esc(name)}` : ""}${
+        status ? ` – ${esc(status)}` : ""
+      }</span>`;
+    }
+    if (caption.innerHTML !== html) caption.innerHTML = html;
+  }
+
+  // The input or output whose part of the large picture is at the pointer, or nearest to it.
+  _partAt(event) {
+    const drawing = event.target.closest?.(".dock .picture.big");
+    const module = this._module(this._selected);
+    const matrix = drawing?.getScreenCTM();
+    if (!module || !matrix) return null;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const channels = new Map(module.channels.map((channel) => [channel.key, channel]));
+    let best = null;
+    for (const shape of drawing.querySelectorAll("[data-on], [data-for]")) {
+      const keys = partKeys(shape).filter((key) => channels.has(key));
+      if (!keys.length) continue;
+      const box = shape.getBBox();
+      const away = Math.hypot(
+        Math.max(box.x - at.x, 0, at.x - box.x - box.width),
+        Math.max(box.y - at.y, 0, at.y - box.y - box.height)
+      );
+      // a small part (a terminal, a light) is meant also a little beside it, and before the
+      // large one it lies in (a button's half of the plate, a display)
+      const small = box.width * box.height < 40;
+      if (away > PART_REACH) continue;
+      const rank = [Math.max(0, away - (small ? 1.5 : 0)), small ? 0 : 1, away];
+      if (!best || firstLess(rank, best.rank)) best = { keys, rank };
+    }
+    if (!best) return null;
+    // a terminal several share: the first whose entity is in use, or that the PLC program uses
+    const used = (key) => channels.get(key).placed;
+    const enabled = (key) => this._current(module.id, key, "enabled") ?? channels.get(key).enabled_default;
+    return best.keys.find((key) => used(key) && enabled(key)) ?? best.keys.find(used) ?? best.keys[0];
+  }
+
+  // Brings a part of the page into sight, below the large picture where that stands above the
+  // rows: the page moves no further than that needs.
+  _intoSight(element) {
+    const section = this.shadowRoot.querySelector("section");
+    const view = section.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    let top = view.top + 8;
+    const dock = section.querySelector(".dock");
+    if (dock) {
+      const over = dock.getBoundingClientRect();
+      if (over.left < box.right && over.right > box.left) top += dock.offsetHeight;
+    }
+    const bottom = view.bottom - 8;
+    if (box.top < top) section.scrollTop -= top - box.top;
+    else if (box.bottom > bottom) section.scrollTop += Math.min(box.bottom - bottom, box.top - top);
+  }
+
+  // Shows the row of an input or output: in sight, and lit for a moment.
+  _reveal(key) {
+    const row = this.shadowRoot.querySelector(`section .row[data-key="${CSS.escape(key)}"]`);
+    if (!row) return;
+    this._intoSight(row);
+    row.classList.remove("flash");
+    void row.offsetWidth;
+    row.classList.add("flash");
   }
 
   _overviewHtml() {
@@ -1072,43 +1474,36 @@ class EpsnetEditorPanel extends HTMLElement {
     const entities = data.entities || {};
     const absent = data.modules.filter((module) => !module.in_program).length;
     const address = plc.host ? `${plc.host}${plc.port ? ":" + plc.port : ""}` : "";
-    const line = (label, value) => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
+    // one short fact per line: a long value would wrap on a phone
+    const line = (label, value, sub = false) =>
+      `<dt${sub ? ' class="sub"' : ""}>${esc(label)}</dt><dd${sub ? ' class="sub"' : ""}>${value}</dd>`;
     const count = (list) => data.variables.filter((variable) => variable.list === list).length;
     return `
       <div class="card overview">
         <h2>${esc(plc.title || "EPSNET")}</h2>
+        ${picture(plc.type)}
         <dl>
+          ${address ? line(this._t("ovPlc"), `<code>${esc(address)}</code>`) : ""}
           ${line(
-            this._t("ovPlc"),
-            `${address ? `<code>${esc(address)}</code> · ` : ""}<span class="${plc.connected ? "ok" : "bad"}">${esc(
+            this._t("ovConnection"),
+            `<span class="${plc.connected ? "ok" : "bad"}">${esc(
               this._t(plc.connected ? "ovConnected" : "ovNotConnected")
             )}</span>`
           )}
           ${plc.type ? line(this._t("ovType"), esc(plc.type)) : ""}
+          ${line(this._t("ovModules"), esc(data.modules.length))}
+          ${absent ? line(this._t("ovAbsent"), esc(absent), true) : ""}
+          ${plc.unsupported ? line(this._t("ovUnsupported"), esc(plc.unsupported)) : ""}
+          ${plc.unsupported ? line(this._t("ovCodes"), esc(plc.unsupported_codes), true) : ""}
+          ${line(this._t("ovEnabled"), esc(entities.enabled ?? 0))}
+          ${line(this._t("ovDisabled"), esc(entities.disabled ?? 0))}
           ${line(this._t("ovNames"), esc(this._t("ovNames_" + (plc.names || "none"))))}
-          ${line(
-            this._t("ovSpeed"),
-            esc(
-              this._t("ovSpeedValue", { n: plc.scan_interval ?? "?" }) +
-                (plc.fast_scan_interval ? ", " + this._t("ovSpeedFast", { m: plc.fast_scan_interval }) : "")
-            )
-          )}
-          ${line(
-            this._t("ovModules"),
-            esc(absent ? this._t("ovModulesAbsent", { n: data.modules.length, m: absent }) : data.modules.length)
-          )}
+          ${line(this._t("ovPause"), esc(this._t("ovPauseValue", { n: plc.scan_interval ?? "?" })))}
           ${
-            plc.unsupported
-              ? line(
-                  this._t("ovUnsupported"),
-                  esc(this._t("ovUnsupportedValue", { n: plc.unsupported, codes: plc.unsupported_codes }))
-                )
+            plc.fast_scan_interval
+              ? line(this._t("ovFast"), esc(this._t("ovFastValue", { m: plc.fast_scan_interval })))
               : ""
           }
-          ${line(
-            this._t("ovEntities"),
-            esc(this._t("ovEntitiesCount", { n: entities.enabled ?? 0, m: entities.disabled ?? 0 }))
-          )}
         </dl>
       </div>
       <div class="card overview">
@@ -1117,18 +1512,10 @@ class EpsnetEditorPanel extends HTMLElement {
         <p>${esc(this._t(data.unapplied ? "ovFileUnapplied" : "ovFileApplied"))}</p>
         <dl>
           ${line(this._t("ovRules"), esc(data.rules ?? 0))}
-          ${line(
-            this._t("ovVariables"),
-            esc(
-              this._t("ovVariablesCount", {
-                n: data.variables.length,
-                io: count("inputs_outputs"),
-                cmd: count("attached"),
-                free: count("free"),
-                own: count("own"),
-              })
-            )
-          )}
+          ${line(this._t("ovVariables"), esc(data.variables.length))}
+          ${["io", "linked", "other", "custom"]
+            .map((list) => line(this._t("vList_" + list), esc(count(list)), true))
+            .join("")}
         </dl>
         <p class="note">${esc(this._t("ovFileOnly"))}</p>
       </div>
@@ -1162,7 +1549,7 @@ class EpsnetEditorPanel extends HTMLElement {
         <div class="tools">
           <input class="field" type="search" data-role="var-search" placeholder="${esc(this._t("vSearch"))}"
             value="${esc(filter.words)}">
-          ${chips("list", ["inputs_outputs", "attached", "free", "own"], (value) => this._t("vList_" + value))}
+          ${chips("list", ["io", "linked", "other", "custom"], (value) => this._t("vList_" + value))}
           ${chips("register", registers, (value) => this._t("vReg_" + value))}
         </div>
         <div class="vgrid columns">
@@ -1193,13 +1580,13 @@ class EpsnetEditorPanel extends HTMLElement {
           .slice(0, most)
           .map((variable) => {
             let owner = "";
-            if (variable.used_by) {
-              const [moduleId, key] = variable.used_by.split("/");
+            if (variable.channel) {
+              const [moduleId, key] = variable.channel.split("/");
               const module = this._module(moduleId);
               const channel = module?.channels.find((item) => item.key === key);
-              owner = `<button class="link" data-goto="${esc(moduleId)}">${esc(module?.name ?? moduleId)}</button>
+              owner = `<button class="link" data-goto="${esc(moduleId)}" data-channel="${esc(key)}">${esc(module?.name ?? moduleId)}</button>
                 <span class="sub">${esc(channel?.label ?? key)}${
-                  variable.by === "hand" ? " · " + esc(this._t("vByHand")) : ""
+                  variable.linked_by === "hand" ? " · " + esc(this._t("vByHand")) : ""
                 }</span>`;
             }
             const access =
@@ -1232,7 +1619,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const id = module.id;
     const key = channel.key;
     const sub = [];
-    if (channel.program_name) sub.push(plcName(channel.program_name));
+    if (channel.var) sub.push(plcName(channel.var));
     if (!channel.placed) sub.push(esc(this._t("notPlaced")));
     let as = "<span></span>";
     if (channel.as_choices) {
@@ -1250,7 +1637,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const open = this._open.has(`${id}|${key}`);
     return `<div class="grid row ${channel.placed ? "" : "absent"}" data-key="${esc(key)}">
         <div class="what"><div class="label">${esc(channel.label)} <span class="key">${esc(this._t("control" in channel ? "dirOutput" : "dirInput"))} · ${esc(key)}</span></div>
-          <div class="sub" title="${esc(channel.program_name || "")}">${sub.join(" · ")}</div></div>
+          <div class="sub" title="${channel.var ? esc(`${this._t("colVar")}: ${channel.var}`) : ""}">${sub.join(" · ")}</div></div>
         <input class="field name" data-field="name" aria-label="${esc(this._t("colName"))}"
           value="${esc(this._current(id, key, "name"))}">
         ${as}
@@ -1343,6 +1730,7 @@ class EpsnetEditorPanel extends HTMLElement {
       row.classList.toggle("changed", changed);
       section.querySelector(`[data-details="${CSS.escape(row.dataset.key)}"]`)?.classList.toggle("changed", changed);
     }
+    this._updatePictures();
   }
 
   _updateStates() {
@@ -1358,6 +1746,42 @@ class EpsnetEditorPanel extends HTMLElement {
       if (cell.textContent !== text) cell.textContent = text;
       cell.classList.toggle("on", state?.state === "on");
     }
+    this._updatePictures();
+  }
+
+  // What a picture tells of each input and output: on now, its entity disabled (as the page
+  // has it, saved or not), not used by the PLC program, unavailable.
+  _updatePictures() {
+    for (const drawing of this.shadowRoot.querySelectorAll(".picture[data-live]")) {
+      const module = this._module(drawing.dataset.live);
+      if (!module) continue;
+      const looks = new Map();
+      for (const channel of module.channels) {
+        const state = channel.entity_id && this._hass.states[channel.entity_id]?.state;
+        let look = "";
+        if (!channel.placed) look = "unused";
+        else if (!(this._current(module.id, channel.key, "enabled") ?? channel.enabled_default)) look = "dis";
+        else if (state === "unavailable") look = "bad";
+        else if (state && state !== "unknown") {
+          // an inverted input's entity is on while its terminal is off
+          const active = state === "on" || Number(state) > 0;
+          if (active !== Boolean(channel.inverted)) look = "on";
+        }
+        looks.set(channel.key, look);
+      }
+      for (const shape of drawing.querySelectorAll("[data-on], [data-for]")) {
+        let look = looks.get(shape.dataset.on) || "";
+        if (!shape.dataset.on) {
+          // a part that shows the state of none (a sensor's terminals, a display): what all
+          // of its inputs and outputs share, and never that they are on
+          const shared = new Set(partKeys(shape).filter((key) => looks.has(key)).map((key) => looks.get(key)));
+          look = shared.size === 1 ? [...shared][0] : "";
+          if (look === "on") look = "";
+        }
+        for (const name of ["on", "dis", "unused", "bad"]) shape.classList.toggle(name, look === name);
+      }
+    }
+    this._showCaption();
   }
 
   // -- what the user does --------------------------------------------------
@@ -1462,15 +1886,45 @@ class EpsnetEditorPanel extends HTMLElement {
       this._renderVariables();
       return;
     }
+    const dock = event.target.closest("[data-action=dock], [data-action=undock]");
+    if (dock) {
+      this._setDock(dock.dataset.action === "dock");
+      return;
+    }
+    if (event.target.closest(".dock .picture.big")) {
+      // a part of the large picture: its row comes into sight, ready to be named
+      const key = this._partAt(event);
+      if (key) {
+        this._mark(key);
+        this._reveal(key);
+        // with a mouse; a touch would only bring up the keyboard over the row
+        const mouse = event.pointerType
+          ? event.pointerType === "mouse"
+          : matchMedia("(hover: hover) and (pointer: fine)").matches;
+        if (mouse) {
+          this.shadowRoot
+            .querySelector(`.row[data-key="${CSS.escape(key)}"] [data-field=name]`)
+            ?.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
     const goto = event.target.closest("[data-goto]");
     if (goto && this._module(goto.dataset.goto)) {
       this._tab = "modules";
       this._selected = goto.dataset.goto;
       this._view = "module";
+      // from a variable: the input or output it belongs to is marked and in sight
+      this._markedOf = this._selected;
+      this._marked = goto.dataset.channel || null;
+      this._hovered = null;
       this._renderHeader();
       this._renderBody();
+      if (this._marked) this._reveal(this._marked);
       return;
     }
+    const picked = this._rowOf(event.target);
+    if (picked) this._mark(picked.channel.key);
     const item = event.target.closest("nav li[data-module]");
     if (item) {
       this._selected = item.dataset.module;

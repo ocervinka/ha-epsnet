@@ -118,26 +118,29 @@ def _channel_value(field: str, value: Any) -> tuple[str, Any]:
     raise EditError(f"`{field}` cannot be changed here")
 
 
-def _with_commands(config: ConfigFile, target: str, commands: dict[str, str]) -> ConfigFile:
-    """The variable lists after an output's command variables changed.
+def _with_linked(config: ConfigFile, target: str, channel) -> ConfigFile:
+    """The variable lists after what an input or output uses changed.
 
-    A free variable the output now uses is attached to it, by hand; one it
-    no longer uses is free again.
+    An output uses its command variables, a button the counters of its
+    events. A variable from ``other`` it now uses is linked to it, by hand;
+    one it no longer uses goes back to ``other``.
     """
-    wanted = set(commands.values())
-    released = [v for v in config.attached if v.used_by == target and v.name not in wanted]
-    attached = [v for v in config.attached if v not in released]
-    free = list(config.free)
+    wanted = set(channel.commands.values()) | {
+        source.counter for source in channel.events.values() if source.counter
+    }
+    released = [v for v in config.linked if v.channel == target and v.name not in wanted]
+    linked = [v for v in config.linked if v not in released]
+    other = list(config.other)
     for name in sorted(wanted):
-        found = next((v for v in free if v.name == name), None)
+        found = next((v for v in other if v.name == name), None)
         if found is not None:
-            free.remove(found)
-            attached.append(
-                replace(found, used_by=target, by="hand", entity_name=None, enabled=None)
+            other.remove(found)
+            linked.append(
+                replace(found, channel=target, linked_by="hand", entity_name=None, enabled=None)
             )
-    free.extend(replace(v, used_by=None, by=None) for v in released)
-    free.sort(key=lambda v: (v.name.lower(), v.name))
-    return replace(config, attached=tuple(attached), free=tuple(free))
+    other.extend(replace(v, channel=None, linked_by=None) for v in released)
+    other.sort(key=lambda v: (v.name.lower(), v.name))
+    return replace(config, linked=tuple(linked), other=tuple(other))
 
 
 def edit_config(config: ConfigFile, edits: list[dict[str, Any]]) -> ConfigFile:
@@ -172,8 +175,7 @@ def edit_config(config: ConfigFile, edits: list[dict[str, Any]]) -> ConfigFile:
             if channel.control == "commands" and not channel.commands:
                 channel = replace(channel, control=None)
             changed = replace(module, channels={**module.channels, key: channel})
-            if field == "commands":
-                config = _with_commands(config, f"{module_id}/{key}", channel.commands)
+            config = _with_linked(config, f"{module_id}/{key}", channel)
         config = replace(
             config, modules=tuple(changed if m.id == module_id else m for m in config.modules)
         )
@@ -230,7 +232,7 @@ def editor_view(
                 "label": channel_name(definition, language),
                 "role": role,
                 "name": channel.name,
-                "program_name": channel.program_name,
+                "var": channel.var,
                 "enabled": channel.enabled,
                 "enabled_default": definition.enabled_by_default and not _ROLES[role][3],
                 "placed": in_program is not None and key in in_program.channels,
@@ -271,7 +273,7 @@ def editor_view(
                 "name": module.name,
                 "cib_address": module.cib_address,
                 "position": module.position,
-                "program_name": module.program_name,
+                "var_prefix": module.var_prefix,
                 "in_program": in_program is not None,
                 "channels": channels,
             }
@@ -295,12 +297,12 @@ def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[
     from .catalog import PROGRAM_VARIABLE_KEY_PREFIX
 
     rows = []
-    for which in ("inputs_outputs", "attached", "free", "own"):
+    for which in ("io", "linked", "other", "custom"):
         for variable in getattr(config, which):
             # on a module: the entity of its input or output; else the variable's own
             key = (
-                variable.used_by.replace("/", "_", 1)
-                if variable.used_by is not None
+                variable.channel.replace("/", "_", 1)
+                if variable.channel is not None
                 else PROGRAM_VARIABLE_KEY_PREFIX + variable.name
             )
             rows.append(
@@ -311,10 +313,10 @@ def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[
                     "address": variable.address_text,
                     "type": variable.data_type,
                     "access": variable.access,
-                    "used_by": variable.used_by,
-                    "by": variable.by,
-                    # a command variable has no value of its own to show
-                    "entity_id": None if which == "attached" else entity_ids.get(key),
+                    "channel": variable.channel,
+                    "linked_by": variable.linked_by,
+                    # a linked variable has no value of its own to show
+                    "entity_id": None if which == "linked" else entity_ids.get(key),
                 }
             )
     return rows

@@ -138,7 +138,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
-          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
+          "names": "Podle jejich proměnných v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -158,7 +158,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
-          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
+          "names": "Podle jejich proměnných v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -178,7 +178,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
-          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
+          "names": "Podle jejich proměnných v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -198,7 +198,7 @@
         },
         "menu_option_descriptions": {
           "apply_file": "Po úpravě souboru. Ukáže chyby v souboru, nebo co se změní; dokud to nepotvrdíte, nic se nestane.",
-          "names": "Podle názvů v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
+          "names": "Podle jejich proměnných v programu PLC, nebo podle modelu a kanálu. Změny nejdřív ukáže.",
           "reimport_plc": "Po změně programu v PLC. ID entit se nezmění.",
           "reimport_file": "Když v PLC názvy nejsou, nebo jsou zastaralé.",
           "speed": "Jak často se z PLC čtou hodnoty.",
@@ -285,16 +285,16 @@
       "names": {
         "title": "Pojmenovat moduly, vstupy a výstupy",
         "menu_options": {
-          "names_from_program": "Pojmenovat moduly, vstupy a výstupy podle souboru .pub",
+          "names_from_program": "Pojmenovat moduly, vstupy a výstupy podle jejich proměnných",
           "names_generic": "Pojmenovat moduly, vstupy a výstupy podle modelu a kanálu"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Každý modul, vstup a výstup dostane název, který pro něj používá program v PLC, bez názvu svého modulu: `GARAGE_light` modulu `GARAGE` je `light`. Kde soubor .pub název nemá, zůstane ten současný.",
+          "names_from_program": "Každý vstup a výstup dostane název své proměnné v programu PLC, bez názvu svého modulu: `GARAGE_light` modulu `GARAGE` je `light`. Modul dostane to, čím názvy jeho proměnných začínají. Kde proměnná není, zůstane název současný.",
           "names_generic": "Každý modul dostane název podle modelu a adresy, například „SA2-04M 2B3C“. Každý vstup a výstup dostane obecný název, například „Relé 1“ nebo „Vstup 2“."
         }
       },
       "names_from_program": {
-        "title": "Pojmenovat moduly, vstupy a výstupy podle souboru .pub",
+        "title": "Pojmenovat moduly, vstupy a výstupy podle jejich proměnných",
         "description": "Změní se {count} názvů. {typed} z nich jste zadali sami a budou přepsány.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Přejmenovat také ID entit, kterým se změnil název"

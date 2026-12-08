@@ -354,7 +354,7 @@ def hidden_config(config, sub):
     """
     from dataclasses import replace
 
-    from .config_file import AttachPattern, EventSource, Rule
+    from .config_file import CommandPattern, EventSource, Rule
 
     numbered: dict[str, str] = {}
 
@@ -370,7 +370,7 @@ def hidden_config(config, sub):
         return replace(
             item,
             name=shown(item.name),
-            program_name=program(item.program_name),
+            var=program(item.var),
             commands={role: program(name) for role, name in item.commands.items()},
             variables=tuple(program(name) for name in item.variables),
             events={
@@ -398,20 +398,20 @@ def hidden_config(config, sub):
             replace(
                 module,
                 name=shown(module.name),
-                program_name=program(module.program_name),
+                var_prefix=program(module.var_prefix),
                 channels={key: channel(item) for key, item in module.channels.items()},
             )
             for module in config.modules
         ),
         strip=tuple(program(prefix) for prefix in config.strip),
         patterns=tuple(
-            AttachPattern({role: program(name) for role, name in pattern.roles.items()})
+            CommandPattern({role: program(name) for role, name in pattern.roles.items()})
             for pattern in config.patterns
         ),
         rules=tuple(rule(item) for item in config.rules),
         **{
             which: tuple(variable(item) for item in getattr(config, which))
-            for which in ("own", "inputs_outputs", "attached", "free")
+            for which in ("custom", "io", "linked", "other")
         },
     )
 

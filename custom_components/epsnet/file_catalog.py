@@ -207,10 +207,10 @@ def with_variable_lists(
     """``config`` with its three variable lists made from the map again.
 
     A variable at the address of an input or output of the file is that
-    one's; one an output uses stays attached, at the place the map gives it
-    now; the rest are free. The entity name and the enabled state the file
-    holds for a variable are kept. Variables the user defined (``own``) are
-    not the map's.
+    one's (``io``); one an input or output uses stays linked to it, at the
+    place the map gives it now; the rest are the others. The entity name and
+    the enabled state the file holds for a variable are kept. Variables the
+    user defined (``custom``) are not the map's.
     """
     placed_by_place: dict[tuple[str, str], PlacedModule] = {}
     for placed in place_modules(layout):
@@ -226,45 +226,45 @@ def with_variable_lists(
                 at.setdefault(
                     (item.register, item.address, item.bit), (f"{module.id}/{key}", item)
                 )
-    before = {v.name: v for v in config.inputs_outputs + config.attached + config.free}
-    own = {v.name for v in config.own}
-    attached_before = {v.name: v for v in config.attached}
-    inputs_outputs: list[VariableConfig] = []
-    attached: dict[str, VariableConfig] = {}
-    free: list[VariableConfig] = []
+    before = {v.name: v for v in config.io + config.linked + config.other}
+    custom = {v.name for v in config.custom}
+    linked_before = {v.name: v for v in config.linked}
+    io: list[VariableConfig] = []
+    linked: dict[str, VariableConfig] = {}
+    other: list[VariableConfig] = []
     seen: set[str] = set()
     for entry in entries:
-        if entry.name in seen or entry.name in own:
+        if entry.name in seen or entry.name in custom:
             continue
         old = before.get(entry.name)
         kept = (
             {"entity_name": old.entity_name, "enabled": old.enabled} if old is not None else {}
         )
-        if entry.name in attached_before:
-            old = attached_before[entry.name]
-            variable = _variable_config(entry, used_by=old.used_by, by=old.by)
+        if entry.name in linked_before:
+            old = linked_before[entry.name]
+            variable = _variable_config(entry, channel=old.channel, linked_by=old.linked_by)
             if variable is not None:
-                attached[entry.name] = variable
+                linked[entry.name] = variable
                 seen.add(entry.name)
             continue
         found = at.get((entry.register, entry.address, entry.bit))
         if found is not None and _fits(entry, found[1]):
-            variable = _variable_config(entry, used_by=found[0], **kept)
-            target = inputs_outputs
+            variable = _variable_config(entry, channel=found[0], **kept)
+            target = io
         else:
             variable = _variable_config(entry, **kept)
-            target = free
+            target = other
         if variable is not None:
             seen.add(entry.name)
             target.append(variable)
-    inputs_outputs.sort(key=lambda v: (v.register, v.address, v.bit or 0, v.name))
-    free.sort(key=lambda v: (v.name.lower(), v.name))
+    io.sort(key=lambda v: (v.register, v.address, v.bit or 0, v.name))
+    other.sort(key=lambda v: (v.name.lower(), v.name))
     return replace(
         config,
-        inputs_outputs=tuple(inputs_outputs),
-        # one the map no longer has stays as it was: the output still names it
-        attached=tuple(attached.get(v.name, v) for v in config.attached),
-        free=tuple(free),
+        io=tuple(io),
+        # one the map no longer has stays as it was: its input or output still names it
+        linked=tuple(linked.get(v.name, v) for v in config.linked),
+        other=tuple(other),
     )
 
 
@@ -427,8 +427,8 @@ def import_map(
     """``config`` after the variable names were loaded (again).
 
     - the three variable lists are made from the map;
-    - each module, input and output gets ``program_name``: the name of the
-      variable at its address as it is, and what a module's variables start
+    - each input and output gets ``var``: the name of the variable at its
+      address as it is; each module ``var_prefix``: what its variables start
       with (after the ``strip`` prefixes);
     - an output without command variables gets those the patterns find by
       its own name in the map (after the ``strip`` prefixes), exactly;
@@ -436,18 +436,18 @@ def import_map(
       ``control: commands``. Without the key an output is written directly;
 
     What a relay or an input is shown as follows the file's rules, by the
-    program name written here.
+    variable written here.
 
     Never changed: a name, command variables an output already has, a
     ``control:`` that is there.
     """
     config = with_variable_lists(config, layout, entries)
     variable_at = {}
-    for variable in config.inputs_outputs:
-        if variable.used_by is not None:
-            variable_at.setdefault(variable.used_by, variable)
-    free = {variable.name: variable for variable in config.free}
-    attached = list(config.attached)
+    for variable in config.io:
+        if variable.channel is not None:
+            variable_at.setdefault(variable.channel, variable)
+    other = {variable.name: variable for variable in config.other}
+    linked = list(config.linked)
     modules = []
     for module in config.modules:
         roles = {key: channel.role for key, channel in channels_by_key(module.info).items()}
@@ -456,46 +456,78 @@ def import_map(
         for key, channel in module.channels.items():
             variable = variable_at.get(f"{module.id}/{key}")
             # the variable's name as it is, like every other reference to a variable
-            program_name = variable.name if variable is not None else None
-            stem = _strip(program_name, config.strip) if program_name is not None else None
+            var = variable.name if variable is not None else None
+            stem = _strip(var, config.strip) if var is not None else None
             if stem is not None:
                 stems.append(stem)
             commands = channel.commands
             control = channel.control
             if roles.get(key) in OUTPUT_ROLES:
-                if not commands and program_name is not None:
+                if not commands and var is not None:
                     for pattern in config.patterns:
                         found = {}
                         for role, template in pattern.roles.items():
-                            candidate = free.get(template.replace("{name}", stem))
+                            candidate = other.get(template.replace("{name}", stem))
                             if candidate is not None and _is_command(role, candidate, roles[key]):
                                 found[role] = candidate.name
                         if ("on" in found and "off" in found) or "toggle" in found or "level" in found:
                             commands = found
                             break
                     for name in commands.values():
-                        attached.append(
+                        linked.append(
                             replace(
-                                free.pop(name),
-                                used_by=f"{module.id}/{key}",
-                                by="pattern",
+                                other.pop(name),
+                                channel=f"{module.id}/{key}",
+                                linked_by="pattern",
                                 entity_name=None,
                                 enabled=None,
                             )
                         )
                 if control is None and commands:
                     control = "commands"
-            channels[key] = replace(
-                channel, program_name=program_name, commands=commands, control=control
-            )
-        modules.append(
-            replace(module, program_name=_shared_prefix(stems), channels=channels)
+            channels[key] = replace(channel, var=var, commands=commands, control=control)
+        modules.append(replace(module, var_prefix=_shared_prefix(stems), channels=channels))
+    return link_used(
+        replace(
+            config,
+            modules=tuple(modules),
+            linked=tuple(linked),
+            other=tuple(v for v in config.other if v.name in other),
         )
+    )
+
+
+def link_used(config: ConfigFile) -> ConfigFile:
+    """Every variable from ``other`` that an input or output uses moves to ``linked``.
+
+    An output uses its command variables, a button the counters of its
+    events. One put there in the file, or before version 2 (when counters
+    stayed with the others), is linked by hand.
+    """
+    other = {variable.name: variable for variable in config.other}
+    linked = list(config.linked)
+    for module in config.modules:
+        for key, channel in module.channels.items():
+            names = [*channel.commands.values()] + [
+                source.counter for source in channel.events.values() if source.counter
+            ]
+            for name in names:
+                if name in other:
+                    linked.append(
+                        replace(
+                            other.pop(name),
+                            channel=f"{module.id}/{key}",
+                            linked_by="hand",
+                            entity_name=None,
+                            enabled=None,
+                        )
+                    )
+    if len(other) == len(config.other):
+        return config
     return replace(
         config,
-        modules=tuple(modules),
-        attached=tuple(attached),
-        free=tuple(v for v in config.free if v.name in free),
+        linked=tuple(linked),
+        other=tuple(v for v in config.other if v.name in other),
     )
 
 
@@ -514,7 +546,7 @@ def names_from_program(config: ConfigFile, only: str | None = None) -> ConfigFil
 
     def own(module: ModuleConfig, name: str) -> str:
         stem = _strip(name, config.strip)
-        prefix = f"{module.program_name}_" if module.program_name else None
+        prefix = f"{module.var_prefix}_" if module.var_prefix else None
         if prefix and stem.startswith(prefix) and len(stem) > len(prefix):
             return stem[len(prefix) :]
         return stem
@@ -526,13 +558,11 @@ def names_from_program(config: ConfigFile, only: str | None = None) -> ConfigFil
             if only not in (None, module.id)
             else replace(
                 module,
-                name=module.program_name or module.name,
+                name=module.var_prefix or module.name,
                 channels={
                     key: replace(
                         channel,
-                        name=own(module, channel.program_name)
-                        if channel.program_name
-                        else channel.name,
+                        name=own(module, channel.var) if channel.var else channel.name,
                     )
                     for key, channel in module.channels.items()
                 },
@@ -583,7 +613,7 @@ def name_changes(old: ConfigFile, new: ConfigFile) -> list[NameChange]:
             generic = module_name(before.type, before.cib_address)
             changes.append(
                 NameChange(
-                    before.name, after.name, before.name not in (generic, before.program_name)
+                    before.name, after.name, before.name not in (generic, before.var_prefix)
                 )
             )
         known = channels_by_key(before.info)
@@ -598,7 +628,7 @@ def name_changes(old: ConfigFile, new: ConfigFile) -> list[NameChange]:
                     f"{after.name} {renamed.name}",
                     channel.name not in generic_names
                     and channel.name
-                    not in (channel.program_name, _strip(channel.program_name or "", old.strip)),
+                    not in (channel.var, _strip(channel.var or "", old.strip)),
                 )
             )
     return changes
@@ -643,7 +673,7 @@ class _Builder:
         self.specs: list[EntitySpec] = []
         self.report: list[dict[str, object]] = []
         # variables an input or output uses: they get no entity of their own
-        self.used: set[str] = {v.name for v in config.attached}
+        self.used: set[str] = {v.name for v in config.linked}
         # variables shown on a module's device
         self.device_of: dict[str, str] = {}
 
@@ -839,10 +869,10 @@ class _Builder:
 
     def add_variables(self) -> None:
         for variable in sorted(
-            self.config.own + self.config.inputs_outputs + self.config.free,
+            self.config.custom + self.config.io + self.config.other,
             key=lambda v: (v.name.lower(), v.name),
         ):
-            if variable.name in self.used or variable.used_by is not None:
+            if variable.name in self.used or variable.channel is not None:
                 continue
             spec = self._variable_spec(variable)
             if spec is not None:
@@ -864,7 +894,7 @@ class _Builder:
         writable = (
             variable.access == "read_write"
             and variable.register == "R"
-            and properties.get("access") != "never_write"
+            and properties.get("access") != "read_only"
         )
         entry = self.entries[variable.name]
         # a rule's code page, else the one of the file's settings; "auto" is
@@ -984,6 +1014,6 @@ def build_file_catalog(config: ConfigFile, inventory: RuntimeInventory) -> Entit
         ),
         program_report=tuple(builder.report),
         # variables of the map that belong to an input or output of a module
-        channels_named_by_map=sum(v.used_by is not None for v in config.inputs_outputs)
-        + len(config.attached),
+        channels_named_by_map=sum(v.channel is not None for v in config.io)
+        + len(config.linked),
     )
