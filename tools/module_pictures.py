@@ -11,7 +11,11 @@ The drawings live in the editor page's script, between the comment "Front views
 of the module types" and the end of ``PICTURES``. Change a drawing here, then:
 
     python tools/module_pictures.py                  # writes them into the page's script
-    python tools/module_pictures.py --preview DIR    # DIR/preview.html and DIR/<model>.svg
+                                                     # and docs/modules/<model>.svg
+    python tools/module_pictures.py --preview DIR    # DIR/preview.html
+
+The files in docs/modules are the copies the README shows: one grey that reads
+on light and dark pages, without the terminal names.
 
 The preview shows every drawing large and small, on a light and a dark page,
 with every second input and output on, styled by the page's own rules.
@@ -22,6 +26,7 @@ import re
 import sys
 
 SCRIPT = pathlib.Path(__file__).parent.parent / "custom_components/epsnet/frontend/editor.js"
+DOCUMENTS = pathlib.Path(__file__).parent.parent / "docs/modules"
 BLOCK_START = "// Front views of the module types"
 BLOCK_END = "\n};\n"
 
@@ -278,8 +283,8 @@ def c_rc_0011r():
            rect(dx, dy, dw, dh, 2, 0.5, extra=on(also("temperature", "humidity")))]
     for i in range(5):  # the five buttons along the bottom of the display
         cx = dx + dw * (i + 0.5) / 5
-        out.append(rect(cx - 3.2, dy + dh - 9, 6.4, 5.5, 1.2, 0.0,
-                        extra=f' stroke-width="1" class="btn" data-on="button{i + 1}"'))
+        out.append(f'<rect x="{cx - 3.2:g}" y="{dy + dh - 9:g}" width="6.4" height="5.5" rx="1.2" '
+                   f'fill="none" {THIN} class="btn" data-on="button{i + 1}"/>')
     return 94, out
 
 
@@ -339,10 +344,27 @@ def in_script(text):
     return start, text.index(BLOCK_END, start) + len(BLOCK_END)
 
 
+def documents():
+    """The drawings as files for documents: {file name: its text}."""
+    files = {}
+    for key, (_name, draw) in MODELS.items():
+        width, parts = draw()
+        plain = re.sub(r"<text.*?</text>", "", "".join(parts))
+        plain = re.sub(r'<(rect|line)[^>]*class="(press|glow[^"]*)"[^>]*/>', "", plain)
+        plain = re.sub(r' (class|data-on|data-for)="[^"]*"', "", plain)
+        files[f"{key}.svg"] = svg(width, [plain], ' color="#7d8590" fill="none"') + "\n"
+    return files
+
+
 def write():
     text = SCRIPT.read_text(encoding="utf-8")
     start, end = in_script(text)
     SCRIPT.write_text(text[:start] + block() + text[end:], encoding="utf-8")
+    DOCUMENTS.mkdir(parents=True, exist_ok=True)
+    for stale in DOCUMENTS.glob("*.svg"):
+        stale.unlink()
+    for name, markup in documents().items():
+        (DOCUMENTS / name).write_text(markup, encoding="utf-8")
 
 
 def preview(out_dir):
@@ -353,11 +375,6 @@ def preview(out_dir):
     for key, (name, draw) in MODELS.items():
         width, parts = draw()
         shapes = compact("".join(parts))
-        # a copy for documents: one grey that reads on light and dark pages, no terminal names
-        plain = re.sub(r"<text.*?</text>", "", "".join(parts))
-        plain = re.sub(r'<(rect|line)[^>]*class="(press|glow[^"]*)"[^>]*/>', "", plain)
-        plain = re.sub(r' (class|data-on|data-for)="[^"]*"', "", plain)
-        (out_dir / f"{key}.svg").write_text(svg(width, [plain], ' color="#7d8590"') + "\n")
         seen = {}
 
         def light(match):  # every second input and output on, to see the lit look

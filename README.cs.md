@@ -39,21 +39,25 @@ v upozornění v **Opravách**, takže víte, co chybí.
 
 ## Podporované moduly a centrální jednotky
 
-| Centrální jednotka | Vyzkoušeno |
-| --- | --- |
-| iNELS 2 CU2-01M (firmware 7.2) | ano, instalace, na které integrace vzniká |
-| Foxtrot CP-1049 | ano, druhá instalace |
-| Jiné jednotky Foxtrot první generace | ne; měly by fungovat |
-| Foxtrot 2 (CP-20xx) | ne |
-
-| Modul | Vyzkoušeno | Poznámka |
+|  | Centrální jednotka | Vyzkoušeno |
 | --- | --- | --- |
-| `SA2-04M`, `SA2-012M`, `DA2-22M` | ano | |
-| `WSB2-20`, `WSB2-40` | ano | |
-| `IM2-40B`, `IM2-140M` | ano | |
-| `C-IT-0200I` | ano | |
-| `C-RC-0011R` | ano: teplota, vlhkost, tlačítka | Tlačítko 1 až Tlačítko 5 jsou tlačítka pod displejem, počítáno zleva; co které dělá, určuje program PLC. Externí teplota (nevyzkoušená) je zpočátku zakázaná: povolte ji tam, kde je připojené externí čidlo. |
-| `C-IR-0303M` | entity se vytvoří, hodnoty neověřené | 3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy, podle popisu modulu |
+| ![CU2-01M](docs/modules/cu2-01m.svg) | iNELS 2 CU2-01M (firmware 7.2) | ano, instalace, na které integrace vzniká |
+| ![Foxtrot](docs/modules/foxtrot-cp.svg) | Foxtrot CP-1049 | ano, druhá instalace |
+|  | Jiné jednotky Foxtrot první generace | ne; měly by fungovat |
+|  | Foxtrot 2 (CP-20xx) | ne |
+
+|  | Modul | Vyzkoušeno | Poznámka |
+| --- | --- | --- | --- |
+| ![SA2-04M](docs/modules/sa2-04m.svg) | `SA2-04M` | ano | |
+| ![SA2-012M](docs/modules/sa2-012m.svg) | `SA2-012M` | ano | |
+| ![DA2-22M](docs/modules/da2-22m.svg) | `DA2-22M` | ano | |
+| ![WSB2-20](docs/modules/wsb2-20.svg) | `WSB2-20` | ano | |
+| ![WSB2-40](docs/modules/wsb2-40.svg) | `WSB2-40` | ano | |
+| ![IM2-40B](docs/modules/im2-40b.svg) | `IM2-40B` | ano | |
+| ![IM2-140M](docs/modules/im2-140m.svg) | `IM2-140M` | ano | |
+| ![C-IT-0200I](docs/modules/c-it-0200i.svg) | `C-IT-0200I` | ano | |
+| ![C-RC-0011R](docs/modules/c-rc-0011r.svg) | `C-RC-0011R` | ano: teplota, vlhkost, tlačítka | Tlačítko 1 až Tlačítko 5 jsou tlačítka pod displejem, zleva. Externí teplota (nevyzkoušená) je zpočátku zakázaná. |
+| ![C-IR-0303M](docs/modules/c-ir-0303m.svg) | `C-IR-0303M` | entity se vytvoří, hodnoty neověřené | 3 vstupy, 3 analogové vstupy zobrazené jako teploty, 3 reléové výstupy, podle popisu modulu |
 
 ## Instalace
 

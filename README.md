@@ -40,21 +40,25 @@ Modules the integration doesn't know yet are not created as devices; they are li
 
 ## Supported modules and central units
 
-| Central unit | Tried |
-| --- | --- |
-| iNELS 2 CU2-01M (firmware 7.2) | yes, the installation the integration is developed on |
-| Foxtrot CP-1049 | yes, a second installation |
-| Other first-generation Foxtrot units | not tried; expected to work |
-| Foxtrot 2 (CP-20xx) | not tried |
-
-| Module | Tried | Notes |
+|  | Central unit | Tried |
 | --- | --- | --- |
-| `SA2-04M`, `SA2-012M`, `DA2-22M` | yes | |
-| `WSB2-20`, `WSB2-40` | yes | |
-| `IM2-40B`, `IM2-140M` | yes | |
-| `C-IT-0200I` | yes | |
-| `C-RC-0011R` | yes: temperature, humidity, buttons | Button 1 to Button 5 are the buttons under the display, counted from the left; what each one does is up to the PLC program. The external temperature (not tried) starts disabled: enable it where an external sensor is connected. |
-| `C-IR-0303M` | its entities appear; values not checked | 3 inputs, 3 analog inputs shown as temperatures, 3 relay outputs, laid out from its device description |
+| ![CU2-01M](docs/modules/cu2-01m.svg) | iNELS 2 CU2-01M (firmware 7.2) | yes, the installation the integration is developed on |
+| ![Foxtrot](docs/modules/foxtrot-cp.svg) | Foxtrot CP-1049 | yes, a second installation |
+|  | Other first-generation Foxtrot units | not tried; expected to work |
+|  | Foxtrot 2 (CP-20xx) | not tried |
+
+|  | Module | Tried | Notes |
+| --- | --- | --- | --- |
+| ![SA2-04M](docs/modules/sa2-04m.svg) | `SA2-04M` | yes | |
+| ![SA2-012M](docs/modules/sa2-012m.svg) | `SA2-012M` | yes | |
+| ![DA2-22M](docs/modules/da2-22m.svg) | `DA2-22M` | yes | |
+| ![WSB2-20](docs/modules/wsb2-20.svg) | `WSB2-20` | yes | |
+| ![WSB2-40](docs/modules/wsb2-40.svg) | `WSB2-40` | yes | |
+| ![IM2-40B](docs/modules/im2-40b.svg) | `IM2-40B` | yes | |
+| ![IM2-140M](docs/modules/im2-140m.svg) | `IM2-140M` | yes | |
+| ![C-IT-0200I](docs/modules/c-it-0200i.svg) | `C-IT-0200I` | yes | |
+| ![C-RC-0011R](docs/modules/c-rc-0011r.svg) | `C-RC-0011R` | yes: temperature, humidity, buttons | Button 1 to Button 5 are the buttons under the display, from the left. The external temperature (not tried) starts disabled. |
+| ![C-IR-0303M](docs/modules/c-ir-0303m.svg) | `C-IR-0303M` | its entities appear; values not checked | 3 inputs, 3 analog inputs shown as temperatures, 3 relay outputs, laid out from its device description |
 
 ## Installation
 
