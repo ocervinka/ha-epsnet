@@ -83,11 +83,11 @@ def test_edits_change_their_keys_and_leave_the_rest_of_the_file():
         ],
     )
     assert "    name: Cellar\n" in after
-    assert "      re2:\n        name: Pump\n        as: light\n" in after
+    assert "      re2:\n        name: Pump\n        ha_type: light\n" in after
     assert "      re3:\n        name: Relay 3\n        enabled: false\n" in after
     assert (
         "      in1:\n        # the reed contact of the back door\n        name: Input 1\n"
-        "        as: door\n        inverted: true\n" in after
+        "        device_class: door\n        inverted: true\n" in after
     )
     assert (
         "        events:\n          single: scan\n          double: {counter: PumpRunHours}\n"
@@ -177,6 +177,50 @@ def test_a_relay_can_be_a_socket_and_an_input_a_smoke_detector():
     assert specs["da2-22m-1_in2"].device_class == "garage_door"
 
 
+def test_shown_as_is_written_in_the_files_two_keys():
+    """The page has one list; the file says the type of entity and its class."""
+    from dataclasses import replace
+
+    from custom_components.epsnet.config_file import Rule
+    from custom_components.epsnet.editor import shown_word
+
+    config = load_config(_text())
+
+    def keys(config, key: str, word: str | None) -> tuple:
+        channel = edit_config(config, [_edit("sa2-012m-1", key, "as", word)]).modules[1].channels[key]
+        return channel.ha_type, channel.device_class
+
+    assert config.modules[1].id == "sa2-012m-1"
+    # nothing said about it: a switch
+    assert keys(config, "re2", "light") == ("light", None)
+    assert keys(config, "re2", "outlet") == (None, "outlet")
+    assert keys(config, "re2", "switch") == keys(config, "re2", None) == (None, None)
+    # a light by the rules (its variable has "lamp" in the name)
+    assert shown_word(config, config.modules[1].channels["re1"], "relay") == "light"
+    assert keys(config, "re1", "light") == keys(config, "re1", None) == (None, None)
+    assert keys(config, "re1", "switch") == ("switch", None)
+    assert keys(config, "re1", "outlet") == (None, "outlet")
+    # a socket by the rules: a plain switch has to say so in full
+    sockets = replace(config, rules=(Rule("*lamp*", {"device_class": "outlet"}),))
+    assert keys(sockets, "re1", "outlet") == (None, None)
+    assert keys(sockets, "re1", "switch") == (None, "switch")
+    assert keys(sockets, "re1", "light") == ("light", None)
+    # an input: its class, of all that Home Assistant has for an on/off sensor
+    view = editor_view(_text(), _house().program_layout, {}, "en")
+    choices = next(c for c in view["modules"][2]["channels"] if c["key"] == "in1")["as_choices"]
+    assert choices[:3] == ["button", "battery", "battery_charging"] and "opening" in choices
+    assert "contact" not in choices and len(choices) == 29
+
+
+def test_the_page_has_a_text_for_every_choice_in_each_language():
+    from custom_components.epsnet.editor import shown_choices
+
+    script = (Path(__file__).parents[1] / "custom_components/epsnet/frontend/editor.js").read_text("utf-8")
+    for word in {"plain", *shown_choices("relay"), *shown_choices("input")}:
+        assert len(re.findall(rf"^    as_{word}: \"", script, re.MULTILINE)) == 3, word
+    assert "as_contact" not in script
+
+
 def test_what_cannot_be_is_refused():
     text = _text()
     with pytest.raises(EditError, match="cannot be empty"):
@@ -185,9 +229,11 @@ def test_what_cannot_be_is_refused():
         edited_text(text, [_edit("nothing-1", None, "name", "X")])
     with pytest.raises(EditError, match="cannot be changed here"):
         edited_text(text, [_edit("sa2-012m-1", "re2", "var", "X")])
-    # the file's own checks, with the line
-    with pytest.raises(ConfigFileError, match="cannot be shown as anything else"):
+    with pytest.raises(EditError, match="`light` is not something this input or output can be"):
         edited_text(text, [_edit("wsb2-40-1", "temperature", "as", "light")])
+    with pytest.raises(EditError, match="`contact` is not something"):
+        edited_text(text, [_edit("da2-22m-1", "in1", "as", "contact")])
+    # the file's own checks, with the line
     with pytest.raises(ConfigFileError, match="`NoSuch` is not in this file's variable lists"):
         edited_text(text, [_edit("sa2-012m-1", "re2", "commands", {"on": "NoSuch"})])
 

@@ -17,7 +17,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
 from .config_edit import Change, apply_changes, update_text
-from .config_file import ConfigFile, ConfigFileError, dump_config, load_config, migrate_text
+from .config_file import (
+    VERSION,
+    ConfigFile,
+    ConfigFileError,
+    dump_config,
+    load_config,
+    migrate_text,
+)
 from .const import CONFIG_FILE_DIRECTORY, DOMAIN
 from .file_catalog import first_config, import_map, link_used
 from .map_sources import entries_crc
@@ -136,7 +143,7 @@ async def _async_resolve_config(hass, entry, layout, entries) -> ResolvedConfig:
 
 
 def _migrated(text: str) -> str:
-    """A version 1 text as version 2; the press counters buttons use are linked.
+    """A text of an earlier version as this one; the press counters buttons use are linked.
 
     Raises ConfigFileError when it cannot be read.
     """
@@ -147,11 +154,11 @@ def _migrated(text: str) -> str:
 
 
 async def _async_migrate(hass, store, applied: dict, path: Path) -> dict:
-    """A version 1 file becomes version 2: in what is applied and on disk.
+    """A file of an earlier version becomes this one: in what is applied and on disk.
 
-    The keys of the variable lists and the version change, and the variables
-    an input or output uses move to ``linked``; the file keeps its comments
-    and any edits not applied yet.
+    The renamed words and the version change, and the variables an input or
+    output uses move to ``linked``; the file keeps its comments and any edits
+    not applied yet.
     """
     if migrate_text(applied["text"]) == applied["text"]:
         return applied
@@ -167,7 +174,7 @@ async def _async_migrate(hass, store, applied: dict, path: Path) -> dict:
             # a half-finished edit: the keys at least, the rest when it is applied
             migrated = migrate_text(on_disk)
         await hass.async_add_executor_job(_write, path, migrated)
-        LOGGER.info("%s: updated to version 2 of the config file", path)
+        LOGGER.info("%s: updated to version %d of the config file", path, VERSION)
     applied = {**applied, "text": text}
     await store.async_save(applied)
     return applied

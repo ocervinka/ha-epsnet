@@ -90,6 +90,7 @@ class EpsnetNumberEntity(EpsnetEntity, NumberEntity):
         self._attr_native_max_value = high if spec.max_value is None else spec.max_value
         self._attr_native_step = step
         self._attr_native_unit_of_measurement = spec.native_unit_of_measurement
+        self._attr_device_class = spec.device_class
 
     @property
     def native_value(self) -> float | int | None:

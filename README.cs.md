@@ -149,7 +149,7 @@ soubor přečte a zkontroluje ho celý:
   přenesou, historie začíná znovu.
 
 ```yaml
-version: 2
+version: 3
 settings:
   text_encoding: auto
 
@@ -163,7 +163,7 @@ modules:
       re1:
         name: Světlo v garáži
         var: state_GARAGE_light   # proměnná na tomto výstupu (jen informace)
-        as: light
+        ha_type: light
         control: commands
         commands:
           on: GARAGE_light_ON
@@ -198,9 +198,9 @@ variables:
   custom: []
   rules:
     - match: '*light*'
-      as: light
+      ha_type: light
     - match: 'RoomTemp_*'
-      unit: '°C'
+      device_class: temperature
       scale: 0.1
   # Rewritten by the integration (`name:` and `enabled:` are yours):
   io:
@@ -252,7 +252,8 @@ z řádku. Editor tyto řádky zobrazuje šedě.
 | `name` | název entity. Home Assistant před něj dává název modulu |
 | `var` | proměnná, kterou má program PLC na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
 | `enabled` | `false`: entita je zakázaná; `true`: povolená. Bez klíče rozhoduje typ modulu (stavové příznaky a externí teplota pokojového ovladače jsou zpočátku zakázané) |
-| `as` | co to je. Relé: `switch` (spínač), `light` (světlo) nebo `outlet` (zásuvka). Vstup: `button` (tlačítko), `motion` (pohyb), `door` (dveře), `window` (okno), `contact` (kontakt), `garage_door` (garážová vrata), `occupancy` (přítomnost), `smoke` (kouř), `moisture` (vlhkost). Bez klíče rozhodují pravidla (níže), jinak je relé spínač a vstup obyčejný binární senzor |
+| `ha_type` | typ entity v Home Assistantu tam, kde je z čeho vybírat: relé je `switch` (spínač), nebo `light` (světlo). Bez klíče rozhodují pravidla (níže), jinak je to spínač |
+| `device_class` | třída zařízení (device class) entity, tak jak ji zná Home Assistant. Vstup: kterákoli třída binárního senzoru (`motion`, `door`, `window`, `opening`, `smoke`, `moisture`…), nebo `button` pro tlačítko. Relé, které je spínač: `outlet` (zásuvka). Bez klíče rozhodují pravidla, jinak je vstup obyčejný binární senzor |
 | `inverted` | `true` u vstupu, který je sepnutý při rozpojeném kontaktu |
 | `control` | jak se výstup ovládá, viz „Ovládání výstupů“ |
 | `commands` | povelové proměnné výstupu: `on`, `off`, `toggle`, `level` |
@@ -383,7 +384,7 @@ entitu událostí („Tlačítko 1 nahoru stisky“), na kterou mohou reagovat a
   číslo změní. Nic neunikne a o tom, co je dvojitý stisk, rozhoduje program. Dvojitý stisk jde
   získat jen takto.
 
-Události může mít i vstup s `as: button`. Čidla pohybu a kontakty je nepotřebují: automatizace
+Události může mít i vstup s `device_class: button`. Čidla pohybu a kontakty je nepotřebují: automatizace
 reagují přímo na jejich binární senzory.
 
 ### Proměnné
@@ -408,7 +409,7 @@ Seznam `custom` je pro proměnné, které popíšete sami (`var`, `address`, nap
 | --- | --- |
 | `BOOL` v paměti programu (`R`) | spínač: zapnutí zapíše 1, vypnutí 0 |
 | číslo v paměti programu | číslo; výběr, když jí pravidlo dá `choices` |
-| `TIME` | číslo (doba trvání v sekundách); čas s pravidlem `as: time_of_day` |
+| `TIME` | číslo (doba trvání v sekundách); čas dne s pravidlem `ha_type: time` |
 | `TOD`, `DATE`, `DT` | čas, datum, datum a čas |
 | `STRING` | senzor: zobrazuje text |
 | zveřejněná jen pro čtení (`PUB_OUT`) nebo mimo paměť programu | binární senzor nebo senzor |
@@ -421,7 +422,8 @@ z posledního pravidla, které ji nastavuje.
 
 | Vlastnost | Význam |
 | --- | --- |
-| `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: co je relé nebo vstup s touto proměnnou (jejich vlastní `as:` má přednost). `duration` / `time_of_day` u proměnné `TIME` |
+| `ha_type` | typ entity v Home Assistantu: `light` / `switch` pro relé s touto proměnnou, `time` / `number` pro proměnnou `TIME` (čas dne, nebo doba trvání v sekundách) |
+| `device_class` | třída zařízení z Home Assistantu, pokud ji entita má: `temperature`, `humidity`, `power`, `energy`… pro číslo, `motion`, `opening`, `moisture`… pro hodnotu zapnuto/vypnuto, `outlet` pro spínač, `button` pro vstup, který je tlačítko |
 | `access: read_only` | entita hodnotu jen zobrazuje |
 | `unit` | zobrazená jednotka |
 | `scale` | hodnota v PLC vynásobená tímto číslem je zobrazená hodnota (`0.1` pro desetiny stupně) |
@@ -433,6 +435,18 @@ z posledního pravidla, které ji nastavuje.
 | `fast` | `true`: po povolení entity se čte při rychlém čtení |
 | `text_encoding` | znaková sada textu, pokud je jiná než v `settings` |
 | `end_of_day` | `true`: 23:59:59 se do PLC zapíše jako 24:00:00 |
+
+`ha_type` a `device_class` používají přímo slova z Home Assistantu, takže jejich možné hodnoty
+najdete v jeho dokumentaci: třídy zařízení [binárního senzoru](https://www.home-assistant.io/integrations/binary_sensor/#device-class),
+[senzoru](https://www.home-assistant.io/integrations/sensor/#device-class)
+a [spínače](https://www.home-assistant.io/integrations/switch/#device-class). Pravidlo se
+použije tam, kam se hodí, a jinde neudělá nic: `device_class: moisture` udělá z čísla vlhkost
+v procentech a z hodnoty zapnuto/vypnuto čidlo mokro/sucho, relé nechá být. Vlastní klíč vstupu
+nebo výstupu má před pravidlem přednost. Číslo s třídou `temperature`, `humidity`, `moisture`,
+`battery`, `illuminance` nebo `carbon_dioxide` dostane obvyklou jednotku té třídy (°C, %, lx,
+ppm), když mu žádné pravidlo nedá `unit`; u ostatních tříd jednotku uveďte. Senzor s třídou
+`energy`, `water` nebo `gas` se ukládá jako celkový stav počítadla, což potřebuje přehled
+Energie.
 
 Nový soubor začíná pravidly, podle kterých je relé světlo, když jeho proměnná obsahuje `light`,
 `lamp`, `svetl` nebo `světl`, vstup čidlo pohybu, když obsahuje `pir`, `motion` nebo `pohyb`,
@@ -483,11 +497,11 @@ i historii ponechají.
 
 ### Přechod z verze 0.8
 
-Konfigurační soubor má nově `version: 2`. Soubor zapsaný verzí 0.8 (`version: 1`) si integrace
+Konfigurační soubor má nově `version: 3`. Soubor zapsaný verzí 0.8 (`version: 1`) si integrace
 při startu upraví sama. Změní se jen přejmenovaná slova; komentáře a dosud nepoužité úpravy
-zůstanou a žádná entita se nezmění:
+zůstanou a žádná entita nepřibude, nezmizí ani se nepřejmenuje:
 
-| Verze 1 | Verze 2 |
+| Verze 1 | Verze 3 |
 | --- | --- |
 | `own`, `inputs_outputs`, `attached`, `free` | `custom`, `io`, `linked`, `other` |
 | `attach` | `find_commands` |
@@ -495,9 +509,16 @@ zůstanou a žádná entita se nezmění:
 | `program_name` u modulu | `var_prefix` |
 | `program_name` u vstupu nebo výstupu | `var` |
 | `access: never_write` v pravidle | `access: read_only` |
+| `as: switch`, `as: light` | `ha_type: switch`, `ha_type: light` |
+| `as: duration`, `as: time_of_day` | `ha_type: number`, `ha_type: time` |
+| `as: contact` | `device_class: opening` |
+| `as:` s jakýmkoli jiným slovem (`motion`, `door`, `outlet`, `button`…) | `device_class:` se stejným slovem |
 
-Počítadlo, které používá událost stisku tlačítka, se přesune z `other` do `linked`. Verze 0.8
-soubor verze 2 nepřečte: návrat k ní vyžaduje zálohu Home Assistantu z doby před aktualizací.
+`device_class` z pravidla se nově použije i u proměnných programu, nejen u vstupů modulů:
+pravidlo, které podle vzoru dělalo ze vstupů `motion` nebo `moisture`, dá tu třídu i proměnné,
+která vzoru odpovídá. Počítadlo, které používá událost stisku tlačítka, se přesune z `other`
+do `linked`. Verze 0.8 soubor verze 3 nepřečte: návrat k ní vyžaduje zálohu Home Assistantu
+z doby před aktualizací.
 
 ## Omezení
 

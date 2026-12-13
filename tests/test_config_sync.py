@@ -356,7 +356,7 @@ async def test_the_diagnostics_carry_the_config_without_the_users_own_words(
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
         good = await _config_text(hass, entry)
         await hass.async_add_executor_job(
-            path.write_text, good.replace("version: 2\n", "version: 7\n"), "utf-8"
+            path.write_text, good.replace("version: 3\n", "version: 7\n"), "utf-8"
         )
         part = (await async_get_config_entry_diagnostics(hass, entry))["config_file"]
         assert part["applied"] == good.split("\n")
@@ -391,7 +391,7 @@ async def test_a_version_1_file_becomes_version_2_at_the_start(hass: HomeAssista
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         text = await hass.async_add_executor_job(path.read_text, "utf-8")
-        assert "\nversion: 2\n" in text and "\n  other:" in text
+        assert "\nversion: 3\n" in text and "\n  other:" in text
         for word in ("free:", "attach:", "used_by:", " by:", "program_name:"):
             assert word not in text, word
         assert "      re3:\n        # mine\n        name: Fan\n" in text

@@ -1222,8 +1222,8 @@ async def test_time_date_and_text_variables_are_shown_and_set(
 
         result = await _change_config(
             hass, entry, "  rules:\n",
-            "  rules:\n    - match: WakeUp\n      as: time_of_day\n"
-            "    - match: \"pump*\"\n      as: time_of_day\n",
+            "  rules:\n    - match: WakeUp\n      ha_type: time\n"
+            "    - match: \"pump*\"\n      ha_type: time\n",
         )
         assert result["type"] == FlowResultType.CREATE_ENTRY
         # the same entity, now of another kind

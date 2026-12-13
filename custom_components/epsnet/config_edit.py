@@ -29,11 +29,12 @@ from .config_file import (
 # keys of a module and of an input or output the integration may set
 _MODULE_KEYS = ("name", "cib_address", "var_prefix")
 _CHANNEL_KEYS = (
-    "name", "var", "enabled", "as", "inverted", "events", "control", "commands",
+    "name", "var", "enabled", "ha_type", "device_class", "inverted", "events", "control",
+    "commands",
 )
 # of a variable the user listed under ``custom``; the other lists are written anew
 _VARIABLE_KEYS = ("name", "enabled")
-_ATTRIBUTES = {"as": "shown_as"}
+_ATTRIBUTES: dict[str, str] = {}
 _VARIABLE_ATTRIBUTES = {"name": "entity_name"}
 
 
@@ -217,11 +218,11 @@ def update_text(text: str, new: ConfigFile) -> str:
     """``text`` changed so that it reads as ``new``.
 
     Handles what the integration and its editor change: names, ``enabled``,
-    ``var`` and ``var_prefix``, what an input or output is shown as, ``inverted``, a
+    ``var`` and ``var_prefix``, what an input or output is in Home Assistant, ``inverted``, a
     button's events, an output's control and command variables, and the three
     variable lists.
     Anything else that differs, or a layout the edits cannot follow, gives the
-    file written anew as a whole. A version 1 text comes back as version 2.
+    file written anew as a whole. A text of an earlier version comes back as this one.
     """
     text = migrate_text(text)
     try:

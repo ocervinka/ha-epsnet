@@ -14,6 +14,10 @@ import re
 
 from .catalog import PROGRAM_VARIABLE_KEY_PREFIX, PROGRAM_VARIABLES_DEVICE_KEY
 from .config_file import (
+    BINARY_SENSOR_CLASSES,
+    BUTTON_CLASS,
+    NUMBER_CLASSES,
+    SWITCH_CLASSES,
     DEFAULT_PATTERNS,
     DEFAULT_RULES,
     DEFAULT_STRIP,
@@ -63,16 +67,16 @@ _LONGEST_READ = 0xF0
 _ACCESS = {"PUB_OUT": "read_only", "PUB_IN": "write_only", "PUB_INOUT": "read_write"}
 _PUB_ACCESS = {value: key for key, value in _ACCESS.items()}
 _REGISTERS = frozenset("XYRS")
-# what an input is, by the file's ``as:``
-_INPUT_CLASSES = {
-    "motion": "motion",
-    "door": "door",
-    "window": "window",
-    "contact": "opening",
-    "garage_door": "garage_door",
-    "occupancy": "occupancy",
-    "smoke": "smoke",
-    "moisture": "moisture",
+# a TIME variable by the type of entity a rule gives it
+_TIME_KINDS = {"number": DURATION, "time": TIME_OF_DAY}
+# the unit of a number whose rules give a device class and no unit
+_CLASS_UNITS = {
+    "temperature": "°C",
+    "humidity": "%",
+    "moisture": "%",
+    "battery": "%",
+    "illuminance": "lx",
+    "carbon_dioxide": "ppm",
 }
 # (platform when it can be set, platform when it is only shown)
 _KIND_PLATFORMS = {
@@ -769,10 +773,11 @@ class _Builder:
             from_program=True,
         )
         changes: dict[str, object] = {}
-        shown_as = self.config.shown_as(channel, role)
+        ha_type, device_class = self.config.shown(channel, role)
         if role == "input":
             changes = {
-                "device_class": _INPUT_CLASSES.get(shown_as or ""),
+                # a push button is a class of its presses, not of the input
+                "device_class": None if device_class == BUTTON_CLASS else device_class,
                 "inverted": channel.inverted,
             }
         elif role == "button":
@@ -785,8 +790,8 @@ class _Builder:
             changes = self._output(module, channel, placed, front_button)
             if role == "relay":
                 changes |= {
-                    "platform": "light" if shown_as == "light" else "switch",
-                    "device_class": "outlet" if shown_as == "outlet" else None,
+                    "platform": "light" if ha_type == "light" else "switch",
+                    "device_class": device_class,
                 }
             elif role == "led":
                 changes |= {"platform": "switch", "device_class": None}
@@ -904,8 +909,11 @@ class _Builder:
             entry = self.entries[variable.name] = replace(entry, text_encoding=str(encoding))
         kind = None
         number: dict[str, object] = {}
+        # the device class a rule gives, where the entity has such a class
+        wanted_class = properties.get("device_class")
+        device_class = None
         if kinds:
-            wanted = properties.get("as")
+            wanted = _TIME_KINDS.get(str(properties.get("ha_type")))
             kind = wanted if wanted in kinds else kinds[0]
             settable, shown = _KIND_PLATFORMS[kind]
             can_set = writable and kind != TEXT
@@ -913,6 +921,8 @@ class _Builder:
         elif is_bool:
             can_set = writable
             platform = "switch" if writable else "binary_sensor"
+            if wanted_class in (SWITCH_CLASSES if writable else BINARY_SENSOR_CLASSES):
+                device_class = wanted_class
         else:
             can_set = writable
             choices = properties.get("choices") if data_type not in ("REAL", "LREAL") else None
@@ -921,8 +931,11 @@ class _Builder:
                 number = {"choices": tuple(choices.items())}
             else:
                 platform = "number" if writable else "sensor"
+                if wanted_class in NUMBER_CLASSES:
+                    device_class = wanted_class
                 number = {
-                    "native_unit_of_measurement": properties.get("unit"),
+                    "native_unit_of_measurement": properties.get("unit")
+                    or _CLASS_UNITS.get(device_class or ""),
                     "scale": properties.get("scale"),
                     "precision": properties.get("precision"),
                     "min_value": properties.get("min"),
@@ -943,6 +956,7 @@ class _Builder:
             device_key=device_key or PROGRAM_VARIABLES_DEVICE_KEY,
             variable=True,
             variable_kind=kind,
+            device_class=device_class,
             fast=bool(properties.get("fast")),
             end_of_day=bool(properties.get("end_of_day")) and kind == TIME_OF_DAY,
             **number,

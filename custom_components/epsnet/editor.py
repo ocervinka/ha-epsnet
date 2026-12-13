@@ -21,9 +21,10 @@ from homeassistant.helpers import entity_registry as er
 
 from .config_edit import update_text
 from .config_file import (
-    AS_BY_ROLE,
+    BUTTON_CLASS,
     COMMAND_ROLES,
     CONTROLS,
+    DEVICE_CLASSES_BY_ROLE,
     EVENTS,
     OUTPUT_ROLES,
     ConfigFile,
@@ -101,10 +102,6 @@ def _channel_value(field: str, value: Any) -> tuple[str, Any]:
         if value is not None and not isinstance(value, bool):
             raise EditError("enabled: true or false is expected")
         return "enabled", value
-    if field == "as":
-        if value is not None and not isinstance(value, str):
-            raise EditError("as: a word is expected")
-        return "shown_as", value or None
     if field == "inverted":
         return "inverted", bool(value)
     if field == "events":
@@ -116,6 +113,52 @@ def _channel_value(field: str, value: Any) -> tuple[str, Any]:
     if field == "commands":
         return "commands", _commands(value)
     raise EditError(f"`{field}` cannot be changed here")
+
+
+# The page has one list, "Shown as", for what the file says in two keys. A
+# relay is a switch, a light or a socket; an input is one of its device classes.
+_RELAY_WORDS = {
+    "switch": ("switch", "switch"),  # (ha_type, device_class) that say it in full
+    "light": ("light", None),
+    "outlet": ("switch", "outlet"),
+}
+
+
+def shown_choices(role: str) -> tuple[str, ...]:
+    """What the page offers for an input or output of ``role``; () for no choice."""
+    if role == "relay":
+        return tuple(_RELAY_WORDS)
+    if role == "input":
+        return DEVICE_CLASSES_BY_ROLE["input"]
+    return ()
+
+
+def shown_word(config: ConfigFile, channel, role: str) -> str | None:
+    """The page's word for what the file and its rules make of ``channel``;
+    None for what it is with nothing said (a switch, a plain on/off sensor)."""
+    ha_type, device_class = config.shown(channel, role)
+    if role != "relay":
+        return device_class
+    if ha_type == "light":
+        return "light"
+    if device_class == "outlet":
+        return "outlet"
+    return "switch" if ha_type or device_class else None
+
+
+def _shown_as(config: ConfigFile, channel, role: str, value: Any):
+    """``channel`` with the fewest keys of its own that make it ``value``."""
+    if value is not None and value not in shown_choices(role):
+        raise EditError(f"`{value}` is not something this input or output can be shown as")
+    if role != "relay" or value is None:
+        return replace(channel, ha_type=None, device_class=value)
+    ha_type, device_class = _RELAY_WORDS[value]
+    implied = "switch"  # what a relay is with nothing said
+    for own in ((None, None), (ha_type, None), (None, device_class), (ha_type, device_class)):
+        changed = replace(channel, ha_type=own[0], device_class=own[1])
+        if (shown_word(config, changed, role) or implied) == value:
+            return changed
+    return replace(channel, ha_type=ha_type, device_class=device_class)
 
 
 def _with_linked(config: ConfigFile, target: str, channel) -> ConfigFile:
@@ -167,10 +210,13 @@ def edit_config(config: ConfigFile, edits: list[dict[str, Any]]) -> ConfigFile:
             channel = module.channels.get(key)
             if channel is None:
                 raise EditError(f"`{module_id}` has no `{key}` in the file")
-            attribute, value = _channel_value(field, edit.get("value"))
-            channel = replace(channel, **{attribute: value})
             role = channels_by_key(module.info)[key].role
-            if role == "input" and channel.shown_as != "button" and channel.events:
+            if field == "as":
+                channel = _shown_as(config, channel, role, edit.get("value") or None)
+            else:
+                attribute, value = _channel_value(field, edit.get("value"))
+                channel = replace(channel, **{attribute: value})
+            if role == "input" and channel.device_class != BUTTON_CLASS and channel.events:
                 channel = replace(channel, events={})
             if channel.control == "commands" and not channel.commands:
                 channel = replace(channel, control=None)
@@ -226,7 +272,7 @@ def editor_view(
         for key, channel in module.channels.items():
             definition = known[key]
             role = definition.role
-            choices = AS_BY_ROLE.get(role, ())
+            choices = shown_choices(role)
             item: dict[str, Any] = {
                 "key": key,
                 "label": channel_name(definition, language),
@@ -238,11 +284,14 @@ def editor_view(
                 "placed": in_program is not None and key in in_program.channels,
                 "entity_id": entity_ids.get(f"{module.id}_{key}"),
             }
-            if len(choices) > 1:
-                item["as"] = channel.shown_as
+            if choices:
+                own = channel.ha_type is not None or channel.device_class is not None
+                item["as"] = (shown_word(config, channel, role) or "switch") if own else None
                 item["as_choices"] = list(choices)
-                # what it is without its own `as:`: by the rules, else plain
-                item["as_default"] = config.shown_as(replace(channel, shown_as=None), role)
+                # what it is without keys of its own: by the rules, else plain
+                item["as_default"] = shown_word(
+                    config, replace(channel, ha_type=None, device_class=None), role
+                )
             if role == "input":
                 item["inverted"] = channel.inverted
             if role in ("input", "button"):

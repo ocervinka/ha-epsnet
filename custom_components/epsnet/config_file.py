@@ -18,16 +18,19 @@ import yaml
 from .models import ModuleChannel, RuntimeModelInfo, byte_size_for_data_type
 from .runtime_registry import RUNTIME_MODEL_INFOS_BY_CODE
 
-VERSION = 2
+VERSION = 3
 
 # The variable lists under ``variables:``, in the order the file has them.
 LIST_KEYS = ("custom", "io", "linked", "other")
 
 # What version 1 of the file called things; ``migrate_text`` renames them.
-_VERSION_1_RE = re.compile(r"^version\s*:\s*1\s*(#.*)?$", re.MULTILINE)
 _VERSION_1_LISTS = {"own": "custom", "inputs_outputs": "io", "attached": "linked", "free": "other"}
 _VERSION_1_VARIABLES_KEYS = {**_VERSION_1_LISTS, "attach": "find_commands"}
 _VERSION_1_VARIABLE_KEYS = {"used_by": "channel", "by": "linked_by"}
+# What version 2 had under ``as:``: these were types of entity, the others
+# device classes, of which one had a name of its own.
+_VERSION_2_HA_TYPES = {"switch": "switch", "light": "light", "duration": "number", "time_of_day": "time"}
+_VERSION_2_DEVICE_CLASSES = {"contact": "opening"}
 
 # the parser written in C where PyYAML has it: a file of a whole house is
 # several thousand lines, and the Python one takes most of a second for it
@@ -45,26 +48,46 @@ def _items(node: yaml.Node | None) -> list[yaml.Node]:
     return node.value if isinstance(node, yaml.SequenceNode) else []
 
 
-def migrate_text(text: str) -> str:
-    """A version 1 file as version 2: the same text with the renamed words.
-
-    Version 2 renamed the lists under ``variables:`` (``own``,
-    ``inputs_outputs``, ``attached``, ``free``) and ``attach`` there, a
-    variable's ``used_by`` and ``by``, the ``program_name`` of a module and of
-    an input or output, and a rule's ``access: never_write``. Only those
-    words change: comments and everything else stay, and every line keeps its
-    number. Any other text, and one that is not YAML, is returned as it is.
-    """
-    if _VERSION_1_RE.search(text) is None:
-        return text
+def _root_of(text: str, version: str) -> tuple[dict[str, yaml.Node], yaml.Node] | None:
+    """The top keys of a file of ``version`` and the node of its number; else None."""
+    if re.search(rf"^version\s*:\s*{version}\s*(#.*)?$", text, re.MULTILINE) is None:
+        return None
     try:
         root = yaml.compose(text, Loader=_BaseLoader)
     except yaml.YAMLError:
-        return text  # the reader says what is wrong with it
+        return None  # the reader says what is wrong with it
     top = {name: value for name, _, value in _keys(root)}
-    version = top.get("version")
-    if not isinstance(version, yaml.ScalarNode) or version.value != "1":
+    number = top.get("version")
+    if not isinstance(number, yaml.ScalarNode) or number.value != version:
+        return None
+    return top, number
+
+
+def _rewritten(text: str, changes: list[tuple[yaml.Node, str, str]]) -> str:
+    """``text`` with each node's old text replaced by the new one, in place."""
+    lines = text.split("\n")
+    # from the end of a line, so that what is before on it keeps its column
+    changes.sort(key=lambda c: (c[0].start_mark.line, c[0].start_mark.column), reverse=True)
+    for node, old, new in changes:
+        start, end = node.start_mark, node.end_mark
+        if start.line != end.line or start.line >= len(lines):
+            continue
+        line = lines[start.line]
+        written = line[start.column : end.column]
+        if old in written:  # else it stays, and the reader names the line
+            lines[start.line] = line[: start.column] + written.replace(old, new, 1) + line[end.column :]
+    return "\n".join(lines)
+
+
+def _version_1_to_2(text: str) -> str:
+    """Version 2 renamed the lists under ``variables:`` (``own``,
+    ``inputs_outputs``, ``attached``, ``free``) and ``attach`` there, a
+    variable's ``used_by`` and ``by``, the ``program_name`` of a module and of
+    an input or output, and a rule's ``access: never_write``."""
+    found = _root_of(text, "1")
+    if found is None:
         return text
+    top, version = found
     changes: list[tuple[yaml.Node, str, str]] = [(version, "1", "2")]  # (node, its text, the new one)
 
     def rename(node: yaml.Node | None, names: dict[str, str]) -> None:
@@ -89,37 +112,98 @@ def migrate_text(text: str) -> str:
                 )
             elif name in _VERSION_1_LISTS or name in LIST_KEYS:
                 rename(item, _VERSION_1_VARIABLE_KEYS)
-    lines = text.split("\n")
-    # from the end of a line, so that what is before on it keeps its column
-    changes.sort(key=lambda c: (c[0].start_mark.line, c[0].start_mark.column), reverse=True)
-    for node, old, new in changes:
-        start, end = node.start_mark, node.end_mark
-        if start.line != end.line or start.line >= len(lines):
-            continue
-        line = lines[start.line]
-        written = line[start.column : end.column]
-        if old in written:  # else it stays, and the reader names the line
-            lines[start.line] = line[: start.column] + written.replace(old, new, 1) + line[end.column :]
-    return "\n".join(lines)
+    return _rewritten(text, changes)
+
+
+def _version_2_to_3(text: str) -> str:
+    """Version 3 says what a thing is in Home Assistant's own words: ``as:``
+    became ``ha_type:`` (the type of entity) or ``device_class:``."""
+    found = _root_of(text, "2")
+    if found is None:
+        return text
+    top, version = found
+    changes: list[tuple[yaml.Node, str, str]] = [(version, "2", "3")]
+
+    def rename(node: yaml.Node | None) -> None:
+        for name, key, value in _keys(node):
+            if name != "as" or not isinstance(value, yaml.ScalarNode):
+                continue
+            ha_type = _VERSION_2_HA_TYPES.get(value.value)
+            if ha_type is not None:
+                changes.append((key, "as", "ha_type"))
+                if ha_type != value.value:
+                    changes.append((value, value.value, ha_type))
+            else:
+                changes.append((key, "as", "device_class"))
+                if value.value in _VERSION_2_DEVICE_CLASSES:
+                    changes.append((value, value.value, _VERSION_2_DEVICE_CLASSES[value.value]))
+
+    for module in _items(top.get("modules")):
+        channels = {name: value for name, _, value in _keys(module)}.get("channels")
+        for _, _, channel in _keys(channels):
+            rename(channel)
+    variables = {name: value for name, _, value in _keys(top.get("variables"))}
+    for rule in _items(variables.get("rules")):
+        rename(rule)
+    return _rewritten(text, changes)
+
+
+def migrate_text(text: str) -> str:
+    """A file of an earlier version as this one: the same text with the renamed words.
+
+    Only those words change: comments and everything else stay, and every
+    line keeps its number. Any other text, and one that is not YAML, is
+    returned as it is.
+    """
+    return _version_2_to_3(_version_1_to_2(text))
 
 
 MODEL_INFOS_BY_TYPE: dict[str, RuntimeModelInfo] = {
     info.model: info for info in RUNTIME_MODEL_INFOS_BY_CODE.values()
 }
 
-# What an input or output can be shown as (``as:``), by the role its module
-# type gives it. The first one is what an absent key means, where there is one.
-AS_BY_ROLE = {
-    "relay": ("switch", "light", "outlet"),
-    "input": (
-        "button", "motion", "door", "window", "contact",
-        "garage_door", "occupancy", "smoke", "moisture",
-    ),
-    "button": ("button",),
+# What a thing is in Home Assistant is said in Home Assistant's own words:
+# ``ha_type:`` is the type of entity where there is a choice, ``device_class:``
+# the device class of that entity. The classes are listed here, not taken
+# from Home Assistant, so that this module needs none of it; a test compares.
+BINARY_SENSOR_CLASSES = (
+    "battery", "battery_charging", "carbon_monoxide", "cold", "connectivity", "door",
+    "garage_door", "gas", "heat", "light", "lock", "moisture", "motion", "moving",
+    "occupancy", "opening", "plug", "power", "presence", "problem", "running", "safety",
+    "smoke", "sound", "tamper", "update", "vibration", "window",
+)
+# of a sensor that shows a number, and of a number that can be set
+NUMBER_CLASSES = (
+    "absolute_humidity", "apparent_power", "aqi", "area", "atmospheric_pressure", "battery",
+    "blood_glucose_concentration", "carbon_dioxide", "carbon_monoxide", "conductivity",
+    "current", "data_rate", "data_size", "distance", "duration", "energy", "energy_distance",
+    "energy_storage", "frequency", "gas", "humidity", "illuminance", "irradiance", "moisture",
+    "monetary", "nitrogen_dioxide", "nitrogen_monoxide", "nitrous_oxide", "ozone", "ph", "pm1",
+    "pm10", "pm25", "pm4", "power", "power_factor", "precipitation", "precipitation_intensity",
+    "pressure", "reactive_energy", "reactive_power", "signal_strength", "sound_pressure",
+    "speed", "sulphur_dioxide", "temperature", "temperature_delta",
+    "volatile_organic_compounds", "volatile_organic_compounds_parts", "voltage", "volume",
+    "volume_flow_rate", "volume_storage", "water", "weight", "wind_direction", "wind_speed",
+)
+SWITCH_CLASSES = ("outlet", "switch")
+# an input that is a push button: the class of the entity that tells its presses
+BUTTON_CLASS = "button"
+
+# By the role a module type gives an input or output. The first type of
+# entity is what an absent key means.
+HA_TYPES_BY_ROLE = {"relay": ("switch", "light")}
+DEVICE_CLASSES_BY_ROLE = {
+    "relay": SWITCH_CLASSES,
+    "input": (BUTTON_CLASS,) + BINARY_SENSOR_CLASSES,
+    "button": (BUTTON_CLASS,),
 }
-AS_FOR_TIME = ("duration", "time_of_day")
-# what a rule's ``as:`` can be: it acts where it fits (a relay, an input, a TIME)
-AS_IN_RULES = AS_BY_ROLE["relay"] + AS_BY_ROLE["input"] + AS_FOR_TIME
+# a TIME variable: a duration in seconds, or a time of day
+HA_TYPES_FOR_TIME = ("number", "time")
+# what a rule can say; each acts where it fits
+HA_TYPES_IN_RULES = HA_TYPES_BY_ROLE["relay"] + HA_TYPES_FOR_TIME
+DEVICE_CLASSES_IN_RULES = tuple(
+    sorted({BUTTON_CLASS, *BINARY_SENSOR_CLASSES, *NUMBER_CLASSES, *SWITCH_CLASSES})
+)
 OUTPUT_ROLES = frozenset({"relay", "dimmer", "led"})
 CONTROLS = ("commands", "direct", "front_button", "never")
 COMMAND_ROLES = ("on", "off", "toggle", "level")
@@ -170,7 +254,8 @@ class ChannelConfig:
     name: str
     var: str | None = None  # the variable the PLC program has at it
     enabled: bool | None = None  # None: the module type's default
-    shown_as: str | None = None  # the file's ``as:``
+    ha_type: str | None = None  # the type of entity, where there is a choice
+    device_class: str | None = None  # Home Assistant's device class
     inverted: bool = False
     events: dict[str, EventSource] = field(default_factory=dict)
     control: str | None = None
@@ -216,7 +301,7 @@ class VariableConfig:
 
 # What a rule can set, in the order the file is written in.
 RULE_KEYS = (
-    "as", "access", "unit", "scale", "precision", "min", "max", "choices", "no_value",
+    "ha_type", "device_class", "access", "unit", "scale", "precision", "min", "max", "choices", "no_value",
     "device", "fast", "text_encoding", "end_of_day",
 )
 
@@ -258,15 +343,24 @@ class ConfigFile:
     def variables(self) -> tuple[VariableConfig, ...]:
         return self.custom + self.io + self.linked + self.other
 
-    def shown_as(self, channel: ChannelConfig, role: str) -> str | None:
-        """What an input or output is shown as: its own ``as:``, else the
-        ``as:`` a rule gives the variable at its address, where that fits it."""
-        if channel.shown_as is not None:
-            return channel.shown_as
-        if channel.var is None:
-            return None
-        wanted = self.rule_properties(channel.var).get("as")
-        return wanted if wanted in AS_BY_ROLE.get(role, ()) else None
+    def shown(self, channel: ChannelConfig, role: str) -> tuple[str | None, str | None]:
+        """What an input or output is in Home Assistant: (type of entity,
+        device class). Each is its own key, else what a rule gives the
+        variable at its address, where that fits it. A light has no class."""
+        rules = self.rule_properties(channel.var) if channel.var is not None else {}
+
+        def of(own: str | None, key: str, possible: dict[str, tuple[str, ...]]) -> str | None:
+            if own is not None:
+                return own
+            wanted = rules.get(key)
+            return wanted if wanted in possible.get(role, ()) else None
+
+        ha_type = of(channel.ha_type, "ha_type", HA_TYPES_BY_ROLE)
+        if ha_type == "light" and channel.ha_type is None and channel.device_class is not None:
+            ha_type = None  # its own class of a switch comes before a rule's light
+        if ha_type == "light":
+            return ha_type, None
+        return ha_type, of(channel.device_class, "device_class", DEVICE_CLASSES_BY_ROLE)
 
     def rule_properties(self, name: str) -> dict[str, object]:
         """What the rules set for one variable: each property from the last rule."""
@@ -280,11 +374,11 @@ class ConfigFile:
 # The rules a new file starts with: what a relay or an input is, told by the
 # name its variable has in the PLC program (English, Czech and Slovak words).
 DEFAULT_RULES = tuple(
-    Rule(f"*{word}*", {"as": shown_as})
-    for shown_as, words in (
-        ("light", ("light", "lamp", "svetl", "světl")),
-        ("motion", ("pir", "motion", "pohyb")),
-        ("contact", ("magnet",)),
+    Rule(f"*{word}*", {key: value})
+    for key, value, words in (
+        ("ha_type", "light", ("light", "lamp", "svetl", "světl")),
+        ("device_class", "motion", ("pir", "motion", "pohyb")),
+        ("device_class", "opening", ("magnet",)),
     )
     for word in words
 )
@@ -466,7 +560,7 @@ class _Reader:
 def load_config(text: str) -> ConfigFile:
     """Read and check a whole file. Raises ConfigFileError with every problem.
 
-    A version 1 file is read as the version 2 it becomes (``migrate_text``).
+    A file of an earlier version is read as what it becomes (``migrate_text``).
     """
     loader = _Loader(migrate_text(text))
     try:
@@ -663,6 +757,25 @@ def _number(reader: _Reader, item: _Map, key: str) -> float | int | None:
     return value
 
 
+def _device_class(reader: _Reader, item: _Map, choices: tuple[str, ...]) -> str | None:
+    """A ``device_class:`` that is one of ``choices``; the long list of all
+    of them is not printed, Home Assistant's documentation has it."""
+    value = reader.text(item, "device_class")
+    if value is None or value in choices:
+        return value
+    if len(choices) > 8:
+        possible = "one of Home Assistant's device classes, such as " + ", ".join(
+            name for name in ("motion", "opening", "temperature", "humidity") if name in choices
+        )
+    else:
+        possible = ", ".join(choices)
+    reader.problem(
+        item.lines["device_class"],
+        f"`device_class: {value}` is not possible here (possible: {possible})",
+    )
+    return None
+
+
 def _read_rules(reader: _Reader, items: _Seq) -> tuple[Rule, ...]:
     rules = []
     for item, line in zip(items, items.lines):
@@ -672,7 +785,8 @@ def _read_rules(reader: _Reader, items: _Seq) -> tuple[Rule, ...]:
         reader.keys(item, ("match",) + RULE_KEYS)
         match = reader.text(item, "match", required=True)
         found: dict[str, object] = {
-            "as": reader.choice(item, "as", AS_IN_RULES),
+            "ha_type": reader.choice(item, "ha_type", HA_TYPES_IN_RULES),
+            "device_class": _device_class(reader, item, DEVICE_CLASSES_IN_RULES),
             "access": reader.choice(item, "access", ("read_only",)),
             "unit": reader.text(item, "unit"),
             "scale": _number(reader, item, "scale"),
@@ -822,7 +936,7 @@ def _read_channel(
 ) -> ChannelConfig | None:
     reader.keys(
         item,
-        ("name", "var", "enabled", "as", "inverted", "events", "control",
+        ("name", "var", "enabled", "ha_type", "device_class", "inverted", "events", "control",
          "commands", "variables"),
     )
     name = reader.text(item, "name", required=True)
@@ -836,13 +950,21 @@ def _read_channel(
             return False
         return key_ in item
 
-    shown_as = None
-    if "as" in item and role is not None:
-        choices = AS_BY_ROLE.get(role)
+    ha_type = device_class = None
+    if "ha_type" in item and role is not None:
+        choices = HA_TYPES_BY_ROLE.get(role)
         if choices is None:
-            reader.problem(item.lines["as"], f"`{key}` cannot be shown as anything else")
+            reader.problem(item.lines["ha_type"], f"`{key}` cannot be another type of entity")
         else:
-            shown_as = reader.choice(item, "as", choices)
+            ha_type = reader.choice(item, "ha_type", choices)
+    if "device_class" in item and role is not None:
+        choices = DEVICE_CLASSES_BY_ROLE.get(role)
+        if choices is None:
+            reader.problem(item.lines["device_class"], f"`{key}` has no device class to choose")
+        elif ha_type == "light":
+            reader.problem(item.lines["device_class"], "a light has no device class")
+        else:
+            device_class = _device_class(reader, item, choices)
     inverted = False
     if only_for("inverted", role == "input", "an input"):
         inverted = bool(reader.boolean(item, "inverted"))
@@ -853,8 +975,8 @@ def _read_channel(
         return name_
 
     events: dict[str, EventSource] = {}
-    is_button = role == "button" or (role == "input" and shown_as == "button")
-    if only_for("events", is_button, "a button (`as: button`)"):
+    is_button = role == "button" or (role == "input" and device_class == BUTTON_CLASS)
+    if only_for("events", is_button, "a button (`device_class: button`)"):
         group = reader.mapping(item, "events") or _Map()
         reader.keys(group, EVENTS)
         for event in EVENTS:
@@ -911,7 +1033,8 @@ def _read_channel(
         name=name,
         var=var,
         enabled=enabled,
-        shown_as=shown_as,
+        ha_type=ha_type,
+        device_class=device_class,
         inverted=inverted,
         events=events,
         control=control,
@@ -1028,8 +1151,10 @@ def module_lines(module: ModuleConfig) -> list[str]:
             lines.append(f"        var: {_scalar(channel.var)}")
         if channel.enabled is not None:
             lines.append(f"        enabled: {_scalar(channel.enabled)}")
-        if channel.shown_as is not None:
-            lines.append(f"        as: {channel.shown_as}")
+        if channel.ha_type is not None:
+            lines.append(f"        ha_type: {channel.ha_type}")
+        if channel.device_class is not None:
+            lines.append(f"        device_class: {channel.device_class}")
         if channel.inverted:
             lines.append("        inverted: true")
         if channel.events:

@@ -106,7 +106,7 @@ def _unused_rules(config: ConfigFile) -> int:
 def plan_apply(text: str, applied: ConfigFile, running: EntityCatalog) -> ApplyPlan:
     """What applying ``text`` changes. Raises ConfigFileError when it has errors.
 
-    A version 1 text is applied as the version 2 it becomes: that is what the
+    A text of an earlier version is applied as what it becomes: that is what the
     plan holds, and what is then written into the file.
     """
     text = migrate_text(text)

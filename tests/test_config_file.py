@@ -56,7 +56,7 @@ from tests.test_program_entities import (
 from tests.test_program_layout import DEVICE, MASTER, _master
 
 EXAMPLE = """\
-version: 2
+version: 3
 settings:
   text_encoding: auto
 modules:
@@ -69,7 +69,7 @@ modules:
       re1:
         name: Garage light
         var: garage_light
-        as: light
+        ha_type: light
         control: commands
         commands:
           on: garage_light_ON
@@ -84,7 +84,7 @@ modules:
     channels:
       up1:
         name: Button 1
-        as: button
+        device_class: button
         events:
           single: scan
           double: {counter: HALL_1_DOUBLE}
@@ -95,7 +95,7 @@ modules:
     channels:
       in1:
         name: Door
-        as: door
+        device_class: door
         inverted: true
 variables:
   find_commands:
@@ -110,7 +110,7 @@ variables:
       type: UINT
   rules:
     - match: "TC{n}_TIME_*"
-      as: time_of_day
+      ha_type: time
     - match: "*_setpoint"
       unit: "°C"
     - match: boiler_setpoint
@@ -158,7 +158,7 @@ def test_a_file_is_read_and_written_back_the_same():
     config = load_config(EXAMPLE)
     assert [m.id for m in config.modules] == ["sa2-012m-1", "wsb2-40-1", "da2-22m-1"]
     light = config.modules[0].channels["re1"]
-    assert (light.name, light.shown_as, light.control) == ("Garage light", "light", "commands")
+    assert (light.name, light.ha_type, light.control) == ("Garage light", "light", "commands")
     # `on` and `off` are keys, not YAML's yes and no
     assert light.commands == {"on": "garage_light_ON", "off": "garage_light_OFF"}
     assert config.modules[0].channels["re2"].enabled is False
@@ -179,7 +179,7 @@ def test_an_address_of_digits_stays_the_text_it_is(address):
 
 def test_every_problem_is_reported_with_its_line():
     bad = (
-        EXAMPLE.replace("as: light", "as: lamp")
+        EXAMPLE.replace("ha_type: light", "ha_type: lamp")
         .replace("cib_address: 1A2B", "cib_address: 1A")
         .replace("on: garage_light_ON", "on: no_such_variable")
         .replace("single: scan", "double: scan")
@@ -195,7 +195,7 @@ def test_every_problem_is_reported_with_its_line():
     lines = bad.split("\n")
     found = _problems(bad)
     by_text = {lines[line - 1].strip(): message for line, message in found}
-    assert "not possible here (possible: switch, light, outlet)" in by_text["as: lamp"]
+    assert "not possible here (possible: switch, light)" in by_text["ha_type: lamp"]
     assert "four characters printed on the module" in by_text["cib_address: 1A"]
     assert "`no_such_variable` is not in this file's variable lists" in by_text["on: no_such_variable"]
     assert "a double press cannot be scanned" in by_text["double: scan"]
@@ -208,7 +208,7 @@ def test_every_problem_is_reported_with_its_line():
 
 def test_what_is_not_a_config_file_is_refused():
     assert _problems("modules: [")[0][0] >= 1
-    assert "`version: 2` is expected" in _problems("version: 3\nmodules: []\n")[0][1]
+    assert "`version: 3` is expected" in _problems("version: 4\nmodules: []\n")[0][1]
     assert "must start with" in _problems("- a list\n")[0][1]
     unknown = EXAMPLE.replace("type: WSB2-40", "type: WSB9-99")
     assert "is not a module type this integration supports" in _problems(unknown)[0][1]
@@ -227,7 +227,7 @@ def test_rules_match_whole_names_and_the_last_one_sets():
     # every other sign is itself
     assert Rule("a.b[1]~x").matches("a.b[1]~x") == {}
     assert Rule("a.b[1]~x").matches("aXb[1]~x") is None
-    assert config.rule_properties("TC1_TIME_start") == {"as": "time_of_day"}
+    assert config.rule_properties("TC1_TIME_start") == {"ha_type": "time"}
     assert config.rule_properties("boiler_setpoint") == {"unit": "°C", "access": "read_only"}
     assert config.rule_properties("other") == {}
 
@@ -415,7 +415,7 @@ def test_lists_are_made_again_and_the_users_part_stays_as_written():
     assert {v.name: v.channel for v in again.io}["BalconyLamp"] == "sa2-012m-1/re2"
 
     # lists not at the end: the whole file is written anew
-    rearranged = "version: 2\nvariables:\n  other: []\n  custom: []\nmodules: []\n"
+    rearranged = "version: 3\nvariables:\n  other: []\n  custom: []\nmodules: []\n"
     assert replace_variable_lists(rearranged, updated) == dump_config(updated)
 
 
@@ -539,19 +539,19 @@ async def test_a_file_with_errors_changes_nothing_and_says_where(hass: HomeAssis
         entry = await _set_up(hass)
         result = await _change_config(
             hass, entry, "      re1:\n        name: Relay 1\n",
-            "      re1:\n        name: Relay 1\n        as: lamp\n      re99:\n        name: x\n",
+            "      re1:\n        name: Relay 1\n        ha_type: lamp\n      re99:\n        name: x\n",
         )
         assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "apply_file")
         errors = result["description_placeholders"]["errors"]
         text = (await _config_text(hass, entry)).split("\n")
-        line = text.index("        as: lamp") + 1
-        assert f"- line {line}: `as: lamp` is not possible here (possible: switch, light, outlet)" in errors
+        line = text.index("        ha_type: lamp") + 1
+        assert f"- line {line}: `ha_type: lamp` is not possible here (possible: switch, light)" in errors
         assert f"- line {line + 1}: a SA2-012M has no `re99`" in errors
         assert hass.states.get("switch.sa2_012m_2b3c_relay_1") is not None
 
         # corrected, "Try again" takes it
         path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
-        fixed = "\n".join(text).replace("        as: lamp\n      re99:\n        name: x\n", "        as: light\n")
+        fixed = "\n".join(text).replace("        ha_type: lamp\n      re99:\n        name: x\n", "        ha_type: light\n")
         await hass.async_add_executor_job(path.write_text, fixed, "utf-8")
         result = await hass.config_entries.options.async_configure(result["flow_id"], {})
         assert result["step_id"] == "apply_confirm"
@@ -730,8 +730,8 @@ def test_the_import_links_command_variables_by_the_exact_patterns():
     stairs = relays.channels["re1"]
     assert stairs.var == "state_HALL_light_stairs"
     # what it is shown as is left to the rules: the program calls it a light
-    assert (stairs.shown_as, stairs.control) == (None, "commands")
-    assert config.shown_as(stairs, "relay") == "light"
+    assert (stairs.ha_type, stairs.device_class, stairs.control) == (None, None, "commands")
+    assert config.shown(stairs, "relay") == ("light", None)
     assert config.rules[0].match == "*light*"
     assert stairs.commands == {
         "on": "HALL_light_stairs_ON",
@@ -748,10 +748,10 @@ def test_the_import_links_command_variables_by_the_exact_patterns():
     assert relays.var_prefix == "HALL"
     # inputs the program calls a motion sensor and a magnetic contact
     inputs = config.modules[2].channels
-    assert (config.shown_as(inputs["in1"], "input"), config.shown_as(inputs["in2"], "input")) == (
-        "motion", "contact")
+    assert (config.shown(inputs["in1"], "input"), config.shown(inputs["in2"], "input")) == (
+        (None, "motion"), (None, "opening"))
     # a rule's `as:` acts only where it fits: "light" makes no input a light
-    assert config.shown_as(replace(inputs["in1"], var="DIM_light_x"), "input") is None
+    assert config.shown(replace(inputs["in1"], var="DIM_light_x"), "input") == (None, None)
     # a dimmer output also takes its level: the variable of its own name
     table = config.modules[2].channels["out1"]
     assert table.commands == {
@@ -792,7 +792,7 @@ def test_names_loaded_later_change_no_name_or_assignment_made_by_hand():
     after = import_map(before, layout, parse_pub_text(COMMANDS))
     stairs = after.modules[1].channels["re1"]
     # the name and the kind stay; the commands are found, the control the user set stays
-    assert (stairs.name, stairs.shown_as, stairs.control) == ("Stairs", None, "direct")
+    assert (stairs.name, stairs.ha_type, stairs.control) == ("Stairs", None, "direct")
     assert stairs.commands["on"] == "HALL_light_stairs_ON"
     pump = after.modules[1].channels["re2"]
     assert (pump.control, pump.commands) == ("never", {"toggle": "HALL_pump_TRIG"})
@@ -902,7 +902,7 @@ async def test_apply_removes_enables_and_renames_as_the_file_says(hass: HomeAssi
                      "      sw11:\n        name: Front button 11\n        enabled: false\n")
             .replace("      re2:\n        name: Relay 2\n", "      re2:\n        name: Pump\n")
             .replace("      re3:\n        name: Relay 3\n",
-                     "      re3:\n        name: Relay 3\n        as: light\n")
+                     "      re3:\n        name: Relay 3\n        ha_type: light\n")
             .replace("  rules:\n", "  rules:\n    - match: \"NoSuch*\"\n      unit: h\n")
         )
         await hass.async_add_executor_job(path.write_text, changed, "utf-8")
@@ -1081,11 +1081,11 @@ async def test_a_button_fires_the_events_the_file_switches_on(hass: HomeAssistan
 
 
 def test_events_are_for_buttons_and_inputs_shown_as_buttons():
-    text = EXAMPLE.replace("        as: door\n        inverted: true\n", "        events:\n          single: scan\n")
+    text = EXAMPLE.replace("        device_class: door\n        inverted: true\n", "        events:\n          single: scan\n")
     assert "`events:` is only for a button" in _problems(text)[0][1]
     text = EXAMPLE.replace(
-        "        as: door\n        inverted: true\n",
-        "        as: button\n        events:\n          long: {counter: HALL_1_DOUBLE}\n",
+        "        device_class: door\n        inverted: true\n",
+        "        device_class: button\n        events:\n          long: {counter: HALL_1_DOUBLE}\n",
     )
     specs = _specs(build_file_catalog(load_config(text), _house()))
     assert specs["da2-22m-1_in1_event"].events == (("long", "counter", "HALL_1_DOUBLE"),)
@@ -1166,7 +1166,7 @@ RULES = """\
         0: Stopped
         1: Running
     - match: "Schedule_*"
-      as: time_of_day
+      ha_type: time
       end_of_day: true
     - match: Note
       text_encoding: cp852
@@ -1306,6 +1306,181 @@ async def test_ruled_variables_in_home_assistant(hass: HomeAssistant) -> None:
         flow = load_config(await _config_text(hass, entry))
         assert {v.name: v.enabled for v in flow.variables}["FlowPulse"] is True
         assert "FlowPulse" in {e.name for e in fast_lane_entries(runtime.catalog)}
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -- what a thing is in Home Assistant: ha_type and device_class ---------------
+
+
+def test_the_device_classes_are_home_assistants_own():
+    """The file takes Home Assistant's names; the lists follow its own."""
+    from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+    from homeassistant.components.event import EventDeviceClass
+    from homeassistant.components.number import NumberDeviceClass
+    from homeassistant.components.sensor import SensorDeviceClass
+    from homeassistant.components.switch import SwitchDeviceClass
+
+    from custom_components.epsnet import config_file
+
+    def names(classes) -> set[str]:
+        return {item.value for item in classes}
+
+    assert set(config_file.BINARY_SENSOR_CLASSES) == names(BinarySensorDeviceClass)
+    # a number that is shown is a sensor, one that is set a number: both know the class
+    assert set(config_file.NUMBER_CLASSES) == names(NumberDeviceClass)
+    assert set(config_file.NUMBER_CLASSES) <= names(SensorDeviceClass)
+    assert set(config_file.SWITCH_CLASSES) == names(SwitchDeviceClass)
+    assert config_file.BUTTON_CLASS in names(EventDeviceClass)
+
+
+def test_an_input_or_output_takes_only_what_fits_it():
+    def problem(old: str, new: str) -> str:
+        return _problems(EXAMPLE.replace(old, new))[0][1]
+
+    relay = "        ha_type: light\n"
+    assert "a light has no device class" in problem(relay, relay + "        device_class: outlet\n")
+    assert "`device_class: motion` is not possible here (possible: outlet, switch)" in problem(
+        relay, "        device_class: motion\n")
+    door = "        device_class: door\n"
+    assert "`in1` cannot be another type of entity" in problem(door, "        ha_type: light\n")
+    # the long list is Home Assistant's; a few of it are named
+    assert "one of Home Assistant's device classes, such as motion, opening" in problem(
+        door, "        device_class: contact\n")
+    assert "`temperature` has no device class to choose" in problem(
+        "      up1:\n",
+        "      temperature:\n        name: Temperature\n        device_class: humidity\n      up1:\n")
+    # in a rule: any class of any entity, and the four types
+    rule = "      ha_type: time\n"
+    assert "possible: switch, light, number, time" in problem(rule, "      ha_type: sensor\n")
+    assert "`device_class: time_of_day` is not possible here" in problem(
+        rule, "      device_class: time_of_day\n")
+    for device_class in ("temperature", "opening", "outlet", "button"):
+        load_config(EXAMPLE.replace(rule, f"      device_class: {device_class}\n"))
+
+
+def test_its_own_key_comes_before_a_rule():
+    config = load_config(EXAMPLE)
+    relay = replace(config.modules[0].channels["re1"], ha_type=None, var="Hall_lamp_socket")
+    rules = (Rule("*lamp*", {"ha_type": "light"}), Rule("*socket*", {"device_class": "outlet"}))
+    config = replace(config, rules=rules)
+    # a light has no class, whatever a rule says
+    assert config.shown(relay, "relay") == ("light", None)
+    assert config.shown(replace(relay, ha_type="switch"), "relay") == ("switch", "outlet")
+    # its own class of a switch: no light by a rule then
+    assert config.shown(replace(relay, device_class="switch"), "relay") == (None, "switch")
+    # a class that is none of an input's or a relay's is not taken from a rule
+    config = replace(config, rules=(Rule("*", {"device_class": "temperature", "ha_type": "time"}),))
+    assert config.shown(relay, "relay") == (None, None)
+    assert config.shown(relay, "input") == (None, None)
+
+
+CLASSED = """
+RoomTemp R W 300 INT PUB_INOUT
+OutsideTemp R F 304 REAL PUB_OUT
+Humidity R F 308 REAL PUB_OUT
+EnergyTotal R F 312 REAL PUB_OUT
+Pressure R F 316 REAL PUB_OUT
+BoilerMode R B 320 USINT PUB_OUT
+LeakDetected R B 340 .0 BOOL PUB_OUT
+PumpSocket R B 340 .1 BOOL PUB_INOUT
+Delay R L 344 TIME PUB_INOUT
+"""
+CLASS_RULES = """\
+  rules:
+    - match: "*Temp"
+      device_class: temperature
+    - match: RoomTemp
+      scale: 0.1
+    - match: Humidity
+      device_class: humidity
+    - match: EnergyTotal
+      device_class: energy
+      unit: kWh
+    - match: Pressure
+      device_class: pressure
+      unit: hPa
+    - match: BoilerMode
+      device_class: temperature
+      choices:
+        0: "Off"
+        1: "On"
+    - match: LeakDetected
+      device_class: moisture
+    - match: PumpSocket
+      device_class: outlet
+    - match: Delay
+      device_class: temperature
+"""
+
+
+def _classed_config():
+    text = dump_config(first_config(_house().program_layout, parse_pub_text(CLASSED), "en"))
+    return load_config(text.replace("  rules:\n", CLASS_RULES))
+
+
+def test_a_rule_gives_a_variable_its_device_class():
+    specs = _specs(build_file_catalog(_classed_config(), _house()))
+
+    def of(name: str) -> tuple:
+        spec = specs[f"var:{name}"]
+        return spec.platform, spec.device_class, spec.native_unit_of_measurement
+
+    # a number that can be set and one that is shown; the unit follows the class
+    assert of("RoomTemp") == ("number", "temperature", "°C")
+    assert of("OutsideTemp") == ("sensor", "temperature", "°C")
+    assert of("Humidity") == ("sensor", "humidity", "%")
+    # the unit a rule gives stays
+    assert of("EnergyTotal") == ("sensor", "energy", "kWh")
+    assert of("Pressure") == ("sensor", "pressure", "hPa")
+    # an on/off value: the same word is a class of its own there
+    assert of("LeakDetected") == ("binary_sensor", "moisture", None)
+    assert of("PumpSocket") == ("switch", "outlet", None)
+    # where the entity has no such class the rule does nothing: texts for
+    # values, a duration, and a class of numbers on an on/off value
+    assert of("BoilerMode") == ("sensor", None, None)
+    assert of("Delay") == ("number", None, None)
+    moved = replace(
+        _classed_config(), rules=(Rule("LeakDetected", {"device_class": "temperature"}),))
+    assert _specs(build_file_catalog(moved, _house()))["var:LeakDetected"].device_class is None
+
+
+async def test_classed_variables_in_home_assistant(hass: HomeAssistant) -> None:
+    from tests.test_integration import _enable
+
+    values = {"RoomTemp": 215, "OutsideTemp": -3.5, "Humidity": 61.0, "EnergyTotal": 1234.5,
+              "Pressure": 1013.0, "LeakDetected": True, "PumpSocket": False}
+
+    async def _get_values(entries, *_a, **_k):
+        return {e.name: values.get(e.name, 0) for e in entries}
+
+    with _patch_plc_with_a_program_layout(CLASSED), patch(
+        f"{_CLIENT}.get_values", AsyncMock(side_effect=_get_values)
+    ):
+        entry = await _set_up(hass)
+        await _change_config(hass, entry, "  rules:\n", CLASS_RULES)
+        await _enable(
+            hass, entry, "number.cpu_roomtemp", "sensor.cpu_outsidetemp", "sensor.cpu_humidity",
+            "sensor.cpu_energytotal", "sensor.cpu_pressure", "binary_sensor.cpu_leakdetected",
+            "switch.cpu_pumpsocket",
+        )
+
+        def shown(entity_id: str) -> tuple:
+            state = hass.states.get(entity_id)
+            return (
+                state.state,
+                state.attributes.get("device_class"),
+                state.attributes.get("unit_of_measurement"),
+                state.attributes.get("state_class"),
+            )
+
+        assert shown("number.cpu_roomtemp") == ("21.5", "temperature", "°C", None)
+        assert shown("sensor.cpu_outsidetemp") == ("-3.5", "temperature", "°C", "measurement")
+        assert shown("sensor.cpu_humidity") == ("61.0", "humidity", "%", "measurement")
+        # a meter's reading is a total, which is what the energy dashboard takes
+        assert shown("sensor.cpu_energytotal") == ("1234.5", "energy", "kWh", "total_increasing")
+        assert shown("sensor.cpu_pressure") == ("1013.0", "pressure", "hPa", "measurement")
+        assert shown("binary_sensor.cpu_leakdetected")[:2] == ("on", "moisture")
+        assert shown("switch.cpu_pumpsocket")[:2] == ("off", "outlet")
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -1489,7 +1664,7 @@ e_tod R L 153 TOD PUB_INOUT
 
 
 def as_version_1(text: str) -> str:
-    """A version 2 text, laid out as the integration writes it, as version 1 had it."""
+    """A text of this version, laid out as the integration writes it, as version 1 had it."""
     lists = {
         "find_commands": "attach", "custom": "own", "io": "inputs_outputs",
         "linked": "attached", "other": "free",
@@ -1497,8 +1672,11 @@ def as_version_1(text: str) -> str:
     out = []
     under = ""  # the key of `variables:` the line is under
     for line in text.split("\n"):
-        if line.startswith("version: 2"):
-            line = line.replace("2", "1", 1)
+        if line.startswith("version: 3"):
+            line = line.replace("3", "1", 1)
+        elif found := re.match(r"\s+(ha_type|device_class): (\w+)$", line):
+            old = {"number": "duration", "time": "time_of_day", "opening": "contact"}
+            line = line.replace(found.group(0).strip(), f"as: {old.get(found.group(2), found.group(2))}")
         elif line.startswith("    var_prefix:"):
             line = line.replace("var_prefix", "program_name", 1)
         elif line.startswith("        var:"):
@@ -1535,6 +1713,8 @@ modules:
     re2:
         name: program_name   # the name, not the key
         program_name: state_x
+        as: light   # as it is
+    re3: {name: as, as: outlet}
 variables:
     attach:
         strip: [state_]
@@ -1545,6 +1725,9 @@ variables:
       access: never_write   # shown only
     - match: never_write
       unit: by
+    - {match: "*_start", as: time_of_day}
+    - match: "*magnet*"
+      as: contact
     inputs_outputs:
     - var: state_x
       address: Y 1.1
@@ -1562,9 +1745,9 @@ variables:
       address: R 120
       type: REAL
 """
-VERSION_2 = """\
+MIGRATED = """\
 # my house
-version: 2   # the first format
+version: 3   # the first format
 settings:
   text_encoding: auto
 modules:
@@ -1578,6 +1761,8 @@ modules:
     re2:
         name: program_name   # the name, not the key
         var: state_x
+        ha_type: light   # as it is
+    re3: {name: as, device_class: outlet}
 variables:
     find_commands:
         strip: [state_]
@@ -1588,6 +1773,9 @@ variables:
       access: read_only   # shown only
     - match: never_write
       unit: by
+    - {match: "*_start", ha_type: time}
+    - match: "*magnet*"
+      device_class: opening
     io:
     - var: state_x
       address: Y 1.1
@@ -1607,10 +1795,10 @@ variables:
 """
 
 
-def test_a_version_1_file_reads_as_version_2():
-    assert migrate_text(VERSION_1) == VERSION_2
+def test_a_version_1_file_reads_as_this_version():
+    assert migrate_text(VERSION_1) == MIGRATED
     config = load_config(VERSION_1)
-    assert config == load_config(VERSION_2)
+    assert config == load_config(MIGRATED)
     relays = config.modules[0]
     assert (relays.var_prefix, relays.channels["re1"].var, relays.channels["re2"].name) == (
         "GARAGE", "garage_light", "program_name")
@@ -1620,8 +1808,11 @@ def test_a_version_1_file_reads_as_version_2():
     ]
     assert config.rule_properties("boiler_setpoint") == {"access": "read_only"}
     assert config.rule_properties("never_write") == {"unit": "by"}
+    assert config.rule_properties("x_start") == {"ha_type": "time"}
+    assert config.rule_properties("magnet_1") == {"device_class": "opening"}
+    assert (relays.channels["re2"].ha_type, relays.channels["re3"].device_class) == ("light", "outlet")
     # the lines of a file edited on Windows end otherwise, and stay so
-    assert migrate_text(VERSION_1.replace("\n", "\r\n")) == VERSION_2.replace("\n", "\r\n")
+    assert migrate_text(VERSION_1.replace("\n", "\r\n")) == MIGRATED.replace("\n", "\r\n")
     # as the integration writes it: every line of version 1 comes back
     old = as_version_1(EXAMPLE)
     for word in ("version: 1", "program_name: GARAGE", "program_name: garage_light", "  attach:",
@@ -1632,10 +1823,38 @@ def test_a_version_1_file_reads_as_version_2():
     assert load_config(old) == load_config(EXAMPLE)
 
 
-def test_only_a_version_1_file_is_changed():
+def test_a_version_2_file_reads_as_this_version():
+    """Version 2 said what a thing is under `as:`, partly in words of its own."""
+    old = (
+        MIGRATED.replace("version: 3 ", "version: 2 ")
+        .replace("ha_type: light   #", "as: light   #")
+        .replace("device_class: outlet}", "as: outlet}")
+        .replace("ha_type: time}", "as: time_of_day}")
+        .replace("device_class: opening", "as: contact")
+    )
+    assert "ha_type" not in old and "device_class" not in old
+    assert migrate_text(old) == MIGRATED
+    assert load_config(old) == load_config(MIGRATED)
+    # every word version 2 had, on an input and in a rule
+    words = {
+        "switch": "ha_type: switch", "light": "ha_type: light", "duration": "ha_type: number",
+        "time_of_day": "ha_type: time", "outlet": "device_class: outlet",
+        "button": "device_class: button", "motion": "device_class: motion",
+        "door": "device_class: door", "window": "device_class: window",
+        "contact": "device_class: opening", "garage_door": "device_class: garage_door",
+        "occupancy": "device_class: occupancy", "smoke": "device_class: smoke",
+        "moisture": "device_class: moisture",
+    }
+    for word, new in words.items():
+        rule = f"version: 2\nvariables:\n  rules:\n    - match: x\n      as: {word}\n"
+        assert migrate_text(rule) == rule.replace("version: 2", "version: 3").replace(f"as: {word}", new)
+        assert load_config(rule).rules[0].properties == dict([new.split(": ")])
+
+
+def test_only_a_file_of_an_earlier_version_is_changed():
     assert migrate_text(EXAMPLE) == EXAMPLE
-    assert migrate_text(VERSION_2) == VERSION_2
-    # version 2 with a word of version 1: the reader names it, nothing renames it
+    assert migrate_text(MIGRATED) == MIGRATED
+    # this version with a word of version 1: the reader names it, nothing renames it
     mixed = EXAMPLE.replace("      linked_by: pattern\n", "      by: pattern\n", 1)
     assert migrate_text(mixed) == mixed
     assert any("`by` is not a key here" in message for _, message in _problems(mixed))
@@ -1647,6 +1866,8 @@ def test_only_a_version_1_file_is_changed():
     assert migrate_text("modules: []\n") == "modules: []\n"
     assert migrate_text(VERSION_1.replace("version: 1 ", "version: 3 ")) == VERSION_1.replace(
         "version: 1 ", "version: 3 ")
+    assert any("`as` is not a key here" in message for _, message in _problems(
+        EXAMPLE.replace("        ha_type: light\n", "        as: light\n", 1)))
 
 
 def test_a_counter_a_button_uses_is_linked_to_it():

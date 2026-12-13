@@ -151,7 +151,7 @@ the file and checks it as a whole:
   state are carried over, its history starts again.
 
 ```yaml
-version: 2
+version: 3
 settings:
   text_encoding: auto
 
@@ -165,7 +165,7 @@ modules:
       re1:
         name: Garage light
         var: state_GARAGE_light   # the variable at this output (information)
-        as: light
+        ha_type: light
         control: commands
         commands:
           on: GARAGE_light_ON
@@ -200,9 +200,9 @@ variables:
   custom: []
   rules:
     - match: '*light*'
-      as: light
+      ha_type: light
     - match: 'RoomTemp_*'
-      unit: '°C'
+      device_class: temperature
       scale: 0.1
   # Rewritten by the integration (`name:` and `enabled:` are yours):
   io:
@@ -255,7 +255,8 @@ the name the line has. The editor shows these lines greyed.
 | `name` | the entity's name. Home Assistant shows the module's name in front of it |
 | `var` | the variable the PLC program has at this input or output; written by the integration, changes nothing by itself |
 | `enabled` | `false`: the entity is disabled; `true`: enabled. Without the key the module type decides (status flags and a room controller's external temperature start disabled) |
-| `as` | what it is. A relay: `switch`, `light` or `outlet` (a socket). An input: `button`, `motion`, `door`, `window`, `contact`, `garage_door`, `occupancy`, `smoke`, `moisture`. Without the key the rules decide (below), else a relay is a switch and an input a plain on/off sensor |
+| `ha_type` | the type of entity in Home Assistant, where there is a choice: a relay is a `switch` or a `light`. Without the key the rules decide (below), else it is a switch |
+| `device_class` | Home Assistant's device class of the entity. An input: any class of a binary sensor (`motion`, `door`, `window`, `opening`, `smoke`, `moisture`…), or `button` for a push button. A relay that is a switch: `outlet` (a socket). Without the key the rules decide, else an input is a plain on/off sensor |
 | `inverted` | `true` for an input that is on when its contact is open |
 | `control` | how an output is switched, see "Controlling outputs" |
 | `commands` | the command variables of an output: `on`, `off`, `toggle`, `level` |
@@ -386,7 +387,7 @@ entity ("Button 1 up presses") that automations can trigger on:
   time the number changes. Nothing is missed, and what counts as a double press is the
   program's decision. A double press can only be had this way.
 
-An input shown `as: button` can have events too. Motion sensors and contacts need none: their
+An input with `device_class: button` can have events too. Motion sensors and contacts need none: their
 binary sensors already trigger automations.
 
 ### Variables
@@ -412,7 +413,7 @@ kept:
 | --- | --- |
 | `BOOL` in the program's memory (`R`) | switch: on writes 1, off writes 0 |
 | a number in the program's memory | number; a select when a rule gives it `choices` |
-| `TIME` | number (a duration in seconds); a time with the rule `as: time_of_day` |
+| `TIME` | number (a duration in seconds); a time of day with the rule `ha_type: time` |
 | `TOD`, `DATE`, `DT` | time, date, date and time |
 | `STRING` | sensor: shows the text |
 | published for reading only (`PUB_OUT`), or outside the program's memory | binary sensor or sensor |
@@ -426,7 +427,8 @@ it.
 
 | Property | Meaning |
 | --- | --- |
-| `as` | `light` / `switch` / `outlet`, `motion` / `door` / `window` / `contact` / `garage_door` / `occupancy` / `smoke` / `moisture` / `button`: what the relay or the input with this variable is (its own `as:` comes first). `duration` / `time_of_day` for a `TIME` |
+| `ha_type` | the type of entity in Home Assistant: `light` / `switch` for the relay with this variable, `time` / `number` for a `TIME` (a time of day, or a duration in seconds) |
+| `device_class` | Home Assistant's device class, where the entity has it: `temperature`, `humidity`, `power`, `energy`… for a number, `motion`, `opening`, `moisture`… for an on/off value, `outlet` for a switch, `button` for an input that is a push button |
 | `access: read_only` | the entity only shows the value |
 | `unit` | the unit shown |
 | `scale` | the value in the PLC times this is the value shown (`0.1` for tenths of a degree) |
@@ -438,6 +440,17 @@ it.
 | `fast` | `true`: read on the fast lane once the entity is enabled |
 | `text_encoding` | the code page of a text, when it is not the one of `settings` |
 | `end_of_day` | `true`: 23:59:59 is written to the PLC as 24:00:00 |
+
+`ha_type` and `device_class` take Home Assistant's own words, so its documentation lists what
+they can be: the device classes of a [binary sensor](https://www.home-assistant.io/integrations/binary_sensor/#device-class),
+a [sensor](https://www.home-assistant.io/integrations/sensor/#device-class) and a
+[switch](https://www.home-assistant.io/integrations/switch/#device-class). A rule acts where it
+fits and does nothing elsewhere: `device_class: moisture` makes a number a moisture in percent
+and an on/off value a wet/dry sensor, and leaves a relay alone. An input's or output's own key
+comes before a rule. A number with `temperature`, `humidity`, `moisture`, `battery`,
+`illuminance` or `carbon_dioxide` gets that class's usual unit (°C, %, lx, ppm) when no rule
+gives a `unit`; other classes need one. A sensor of `energy`, `water` or `gas` is kept as a
+total, which is what the energy dashboard takes.
 
 A new file starts with rules that make a relay a light when its variable contains `light`,
 `lamp`, `svetl` or `světl`, an input a motion sensor with `pir`, `motion` or `pohyb`, and a
@@ -481,11 +494,11 @@ entities of the program's other variables keep their IDs and history.
 
 ### Updating from 0.8
 
-The config file is now `version: 2`. A file written by 0.8 (`version: 1`) is updated by itself
+The config file is now `version: 3`. A file written by 0.8 (`version: 1`) is updated by itself
 when the integration starts. Only the renamed words change; comments and edits not applied yet
-stay, and no entity changes:
+stay, and no entity is added, removed or renamed:
 
-| Version 1 | Version 2 |
+| Version 1 | Version 3 |
 | --- | --- |
 | `own`, `inputs_outputs`, `attached`, `free` | `custom`, `io`, `linked`, `other` |
 | `attach` | `find_commands` |
@@ -493,9 +506,15 @@ stay, and no entity changes:
 | `program_name` of a module | `var_prefix` |
 | `program_name` of an input or output | `var` |
 | `access: never_write` in a rule | `access: read_only` |
+| `as: switch`, `as: light` | `ha_type: switch`, `ha_type: light` |
+| `as: duration`, `as: time_of_day` | `ha_type: number`, `ha_type: time` |
+| `as: contact` | `device_class: opening` |
+| `as:` with any other word (`motion`, `door`, `outlet`, `button`…) | `device_class:` with the same word |
 
-The counter a button's press event uses moves from `other` to `linked`. Version 0.8 cannot read
-a version 2 file: going back to it needs a Home Assistant backup from before the update.
+A rule's `device_class` now acts on the program's variables too, not only on a module's inputs:
+a rule that made inputs `motion` or `moisture` by a pattern gives that class to a matching
+variable as well. The counter a button's press event uses moves from `other` to `linked`. Version 0.8 cannot read
+a version 3 file: going back to it needs a Home Assistant backup from before the update.
 
 ## Languages
 

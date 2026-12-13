@@ -270,7 +270,7 @@ async def test_a_relay_shown_as_a_light_is_written_as_a_relay(
     plc = _Plc()
     with _patch_plc_with_a_program_layout(), _patch_plc(plc):
         entry = await _set_up_without_a_map(hass, plc)
-        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        as: light\n")
+        await _change_config(hass, entry, _RELAY_5, _RELAY_5 + "        ha_type: light\n")
         registry = er.async_get(hass)
         # another kind of entity: the switch is gone, the light is new
         assert registry.async_get("switch.sa2_012m_2b3c_relay_5") is None

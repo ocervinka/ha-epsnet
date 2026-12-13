@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor.const import DEVICE_CLASS_STATE_CLASSES
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -151,6 +152,21 @@ class EpsnetTemperatureSensorEntity(EpsnetEntity, SensorEntity):
         return value
 
 
+def _state_class(device_class: str | None) -> str:
+    """How a number's history is kept: a measurement, unless Home Assistant
+    takes its device class for a total only (energy, water, gas)."""
+    if device_class is None:
+        return "measurement"
+    try:
+        allowed = {str(item) for item in DEVICE_CLASS_STATE_CLASSES[SensorDeviceClass(device_class)]}
+    except (KeyError, ValueError):
+        return "measurement"
+    for state_class in ("measurement", "total_increasing", "total"):
+        if state_class in allowed:
+            return state_class
+    return sorted(allowed)[0] if allowed else "measurement"
+
+
 class EpsnetVariableSensorEntity(EpsnetEntity, SensorEntity):
     """A variable of the PLC program that is only shown.
 
@@ -177,8 +193,9 @@ class EpsnetVariableSensorEntity(EpsnetEntity, SensorEntity):
                 self._attr_options = list(self._choices.values())
             else:
                 self._attr_native_unit_of_measurement = spec.native_unit_of_measurement
-                if spec.native_unit_of_measurement:
-                    self._attr_state_class = "measurement"
+                self._attr_device_class = spec.device_class
+                if spec.native_unit_of_measurement or spec.device_class:
+                    self._attr_state_class = _state_class(spec.device_class)
                 self._attr_suggested_display_precision = spec.precision
 
     @property
