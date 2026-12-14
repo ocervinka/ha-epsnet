@@ -254,8 +254,26 @@ def _entity_ids(hass: HomeAssistant, entry) -> dict[str, str]:
     }
 
 
+@callback
+def _entity_facts(hass: HomeAssistant, entry) -> dict[str, dict[str, Any]]:
+    """What each entity is in Home Assistant now, by its entity ID."""
+    return {
+        item.entity_id: {
+            "type": item.domain,
+            "device_class": item.device_class or item.original_device_class,
+            "unit": item.unit_of_measurement,
+            "disabled": item.disabled_by is not None,
+        }
+        for item in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    }
+
+
 def editor_view(
-    text: str, layout, entity_ids: dict[str, str], language: str | None
+    text: str,
+    layout,
+    entity_ids: dict[str, str],
+    language: str | None,
+    entity_facts: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The modules of the file's ``text`` as the page shows them."""
     from .file_catalog import _NUMBER_TYPES, _ROLES, place_modules
@@ -337,14 +355,30 @@ def editor_view(
         "numbers": sorted({v.name for v in variables if v.data_type in _NUMBER_TYPES}),
         # what the file holds besides the modules: it is edited in the file only
         "rules": len(config.rules),
-        "variables": _variable_rows(config, entity_ids),
+        "variables": _variable_rows(config, entity_ids, entity_facts or {}),
     }
 
 
-def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[str, Any]]:
+def _linked_as(config: ConfigFile) -> dict[str, dict[str, str]]:
+    """What each linked variable is to its input or output: a command or a press counter."""
+    found: dict[str, dict[str, str]] = {}
+    for module in config.modules:
+        for channel in module.channels.values():
+            for command, name in channel.commands.items():
+                found[name] = {"command": command}
+            for event, source in channel.events.items():
+                if source.counter is not None:
+                    found[source.counter] = {"event": event}
+    return found
+
+
+def _variable_rows(
+    config: ConfigFile, entity_ids: dict[str, str], entity_facts: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     """The file's variables as the page lists them, each with the list it is in."""
     from .catalog import PROGRAM_VARIABLE_KEY_PREFIX
 
+    linked_as = _linked_as(config)
     rows = []
     for which in ("io", "linked", "other", "custom"):
         for variable in getattr(config, which):
@@ -354,6 +388,8 @@ def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[
                 if variable.channel is not None
                 else PROGRAM_VARIABLE_KEY_PREFIX + variable.name
             )
+            # a linked variable has no value of its own to show
+            entity_id = None if which == "linked" else entity_ids.get(key)
             rows.append(
                 {
                     "name": variable.name,
@@ -364,8 +400,16 @@ def _variable_rows(config: ConfigFile, entity_ids: dict[str, str]) -> list[dict[
                     "access": variable.access,
                     "channel": variable.channel,
                     "linked_by": variable.linked_by,
-                    # a linked variable has no value of its own to show
-                    "entity_id": None if which == "linked" else entity_ids.get(key),
+                    "linked_as": linked_as.get(variable.name) if which == "linked" else None,
+                    "entity_id": entity_id,
+                    # what that entity is in Home Assistant now
+                    "entity": entity_facts.get(entity_id) if entity_id else None,
+                    # the rules whose pattern takes this variable, in the file's order
+                    "rules": [
+                        {"match": rule.match, "sets": dict(rule.properties)}
+                        for rule in config.rules
+                        if rule.properties and rule.matches(variable.name) is not None
+                    ],
                 }
             )
     return rows
@@ -484,6 +528,7 @@ async def _ws_load(hass: HomeAssistant, connection, msg) -> None:
             runtime.catalog.runtime_inventory.program_layout,
             _entity_ids(hass, entry),
             msg.get("language"),
+            _entity_facts(hass, entry),
         )
     except ConfigFileError as err:
         result["problems"] = _problems(err)

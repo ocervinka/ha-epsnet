@@ -162,6 +162,27 @@ const TEXTS = {
     vAccess_write_only: "write only",
     vByHand: "linked by hand",
     vShown: "Showing {n} of {m}. Narrow it with the search or a filter.",
+    vCustomTag: "custom",
+    vDetails: "Show the details of the variable",
+    dList: "List in the file",
+    vListWhat_io: "The input or output of a module.",
+    vListWhat_linked: "Linked to an input or output; it has no entity of its own.",
+    vListWhat_other: "No module uses it. It has an entity of its own, disabled until you enable it.",
+    vListWhat_custom: "Described by hand in the file.",
+    vAs_command: "Command: {what}",
+    vAs_event: "Press counter: {what}",
+    vByPattern: "found by a pattern",
+    dHa: "In Home Assistant",
+    dEntityType: "Entity type",
+    dClass: "Device class",
+    dUnit: "Unit",
+    dEntity: "Entity",
+    vDisabled: "disabled",
+    vNoEntity: "No entity",
+    dRules: "Rules that match it",
+    vRulesNone: "No rule matches this variable.",
+    vRulesLater: "Where two rules set the same thing, the later one counts.",
+    vShowInModule: "Show in the module",
     ovPlc: "PLC",
     ovConnected: "connected",
     ovNotConnected: "not connected",
@@ -334,6 +355,27 @@ const TEXTS = {
     vAccess_write_only: "jen k zápisu",
     vByHand: "navázáno ručně",
     vShown: "Zobrazeno {n} z {m}. Zužte výběr hledáním nebo filtrem.",
+    vCustomTag: "vlastní",
+    vDetails: "Zobrazit podrobnosti proměnné",
+    dList: "Seznam v souboru",
+    vListWhat_io: "Vstup nebo výstup modulu.",
+    vListWhat_linked: "Navázaná na vstup nebo výstup; vlastní entitu nemá.",
+    vListWhat_other: "Žádný modul ji nepoužívá. Má vlastní entitu, která je zakázaná, dokud ji nepovolíte.",
+    vListWhat_custom: "Popsaná ručně v souboru.",
+    vAs_command: "Povel: {what}",
+    vAs_event: "Počítadlo stisků: {what}",
+    vByPattern: "nalezeno podle vzoru",
+    dHa: "V Home Assistantu",
+    dEntityType: "Typ entity",
+    dClass: "Třída zařízení",
+    dUnit: "Jednotka",
+    dEntity: "Entita",
+    vDisabled: "zakázaná",
+    vNoEntity: "Nemá entitu",
+    dRules: "Pravidla, která pro ni platí",
+    vRulesNone: "Žádné pravidlo pro ni neplatí.",
+    vRulesLater: "Když dvě pravidla nastavují totéž, platí to pozdější.",
+    vShowInModule: "Zobrazit v modulu",
     ovPlc: "PLC",
     ovConnected: "připojeno",
     ovNotConnected: "nepřipojeno",
@@ -506,6 +548,27 @@ const TEXTS = {
     vAccess_write_only: "len na zápis",
     vByHand: "naviazané ručne",
     vShown: "Zobrazených {n} z {m}. Zúžte výber hľadaním alebo filtrom.",
+    vCustomTag: "vlastná",
+    vDetails: "Zobraziť podrobnosti premennej",
+    dList: "Zoznam v súbore",
+    vListWhat_io: "Vstup alebo výstup modulu.",
+    vListWhat_linked: "Naviazaná na vstup alebo výstup; vlastnú entitu nemá.",
+    vListWhat_other: "Žiadny modul ju nepoužíva. Má vlastnú entitu, ktorá je zakázaná, kým ju nepovolíte.",
+    vListWhat_custom: "Popísaná ručne v súbore.",
+    vAs_command: "Povel: {what}",
+    vAs_event: "Počítadlo stlačení: {what}",
+    vByPattern: "nájdené podľa vzoru",
+    dHa: "V Home Assistante",
+    dEntityType: "Typ entity",
+    dClass: "Trieda zariadenia",
+    dUnit: "Jednotka",
+    dEntity: "Entita",
+    vDisabled: "zakázaná",
+    vNoEntity: "Nemá entitu",
+    dRules: "Pravidlá, ktoré pre ňu platia",
+    vRulesNone: "Žiadne pravidlo pre ňu neplatí.",
+    vRulesLater: "Keď dve pravidlá nastavujú to isté, platí to neskoršie.",
+    vShowInModule: "Zobraziť v module",
     ovPlc: "PLC",
     ovConnected: "pripojené",
     ovNotConnected: "nepripojené",
@@ -593,6 +656,18 @@ const firstLess = (a, b) => {
   return at >= 0 && a[at] < b[at];
 };
 // a name from the PLC program, in the one look such names have; it may break after "_"
+// A rule's words as the file has them.
+const yamlWord = (text) => (/^[A-Za-z0-9_][A-Za-z0-9_ .\-/%°]*$/.test(text) ? text : `'${String(text).replace(/'/g, "''")}'`);
+const yamlValue = (value) =>
+  Array.isArray(value)
+    ? `[${value.map(yamlValue).join(", ")}]`
+    : value !== null && typeof value === "object"
+      ? `{${Object.entries(value)
+          .map(([name, item]) => `${name}: ${yamlValue(item)}`)
+          .join(", ")}}`
+      : typeof value === "string"
+        ? yamlWord(value)
+        : String(value);
 const plcName = (name) => `<code class="plc">${esc(name).replace(/_/g, "_<wbr>")}</code>`;
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const editKey = (module, key, field) => JSON.stringify([module, key ?? null, field]);
@@ -738,6 +813,20 @@ nav li.absent .name { color: var(--secondary-text-color); }
 .vaddr { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .link { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: var(--primary-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
+.vrow { cursor: pointer; }
+.vrow:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+.vname { min-width: 0; }
+.vname .open { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; max-width: 100%; }
+.vname .open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
+.vname .tag { margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: var(--secondary-background-color); color: var(--secondary-text-color); white-space: nowrap; }
+dialog .vfacts { display: grid; grid-template-columns: 120px 1fr; gap: 6px 16px; margin: 0 0 4px; }
+dialog .vfacts dt { color: var(--secondary-text-color); }
+dialog .vfacts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+dialog .vfacts .sub { color: var(--secondary-text-color); font-size: 12px; display: block; }
+dialog h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 500; }
+dialog .vrules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+dialog .vrules pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--secondary-background-color); font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+dialog .actions { flex-wrap: wrap; }
 .vrows .empty { padding: 16px; color: var(--secondary-text-color); }
 :host([narrow]) .vgrid.vrow { grid-template-columns: 1fr auto; gap: 2px 12px; grid-template-areas: "name value" "addr type" "owner owner"; }
 :host([narrow]) .vrow .vname { grid-area: name; }
@@ -904,7 +993,7 @@ dialog {
   box-shadow: 0 10px 40px rgba(0,0,0,.4);
 }
 dialog::backdrop { background: rgba(0,0,0,.45); }
-dialog h2 { margin: 0; padding: 20px 24px 8px; font-size: 20px; font-weight: 400; }
+dialog h2 { margin: 0; padding: 20px 24px 8px; font-size: 20px; font-weight: 400; overflow-wrap: anywhere; }
 dialog .body { padding: 4px 24px 8px; line-height: 1.5; max-height: 60vh; overflow-y: auto; }
 dialog ul { margin: 8px 0; padding-left: 20px; }
 dialog .problems { font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 13px; }
@@ -1648,8 +1737,10 @@ class EpsnetEditorPanel extends HTMLElement {
             }
             const access =
               variable.access === "read_write" ? "" : ` <span class="sub">${esc(this._t("vAccess_" + variable.access))}</span>`;
-            return `<div class="vgrid vrow">
-              <div class="vname">${plcName(variable.name)}</div>
+            return `<div class="vgrid vrow" data-var="${esc(variable.name)}">
+              <div class="vname"><button class="open" title="${esc(this._t("vDetails"))}">${plcName(variable.name)}</button>${
+                variable.list === "custom" ? `<span class="tag">${esc(this._t("vCustomTag"))}</span>` : ""
+              }</div>
               <div class="vaddr">${esc(variable.address)}</div>
               <div class="vtype">${esc(variable.type)}${access}</div>
               <div class="vowner">${owner}</div>
@@ -1666,6 +1757,119 @@ class EpsnetEditorPanel extends HTMLElement {
           : "")
       : `<div class="empty">${esc(this._t("nothingFound"))}</div>`;
     this._updateStates();
+  }
+
+  // One variable in full: where it is in the file, what it belongs to, what it is in Home
+  // Assistant now, and the rules whose pattern takes it. Nothing is changed here.
+  _showVariable(name) {
+    const variable = this._data.variables.find((item) => item.name === name);
+    if (!variable) return;
+    const code = (text) => `<code>${esc(text)}</code>`;
+    const fact = (label, value) => `<dt>${esc(this._t(label))}</dt><dd>${value}</dd>`;
+    const access = variable.access === "read_write" ? "" : ` · ${esc(this._t("vAccess_" + variable.access))}`;
+    const facts = [
+      fact("colAddress", `${esc(variable.address)} · ${esc(variable.type)}${access}`),
+      fact(
+        "dList",
+        `${code(variable.list)} <span class="sub">${esc(this._t("vListWhat_" + variable.list))}</span>`
+      ),
+    ];
+    let moduleId = null;
+    let key = null;
+    if (variable.channel) {
+      [moduleId, key] = variable.channel.split("/");
+      const module = this._module(moduleId);
+      const channel = module?.channels.find((item) => item.key === key);
+      const how = [];
+      if (variable.linked_as?.command) {
+        how.push(this._t("vAs_command", { what: this._t("command_" + variable.linked_as.command) }));
+      } else if (variable.linked_as?.event) {
+        how.push(this._t("vAs_event", { what: this._t("event_" + variable.linked_as.event) }));
+      }
+      if (variable.linked_by) how.push(this._t(variable.linked_by === "hand" ? "vByHand" : "vByPattern"));
+      facts.push(
+        fact(
+          "colUsedBy",
+          `${esc(module?.name ?? moduleId)} · ${esc(channel?.label ?? key)}${
+            how.length ? `<span class="sub">${esc(how.join(" · "))}</span>` : ""
+          }`
+        )
+      );
+    }
+    const entity = variable.entity;
+    const state = variable.entity_id ? this._hass.states[variable.entity_id] : null;
+    const inHa = entity
+      ? [
+          fact("dEntity", `${code(variable.entity_id)}${entity.disabled ? ` · ${esc(this._t("vDisabled"))}` : ""}`),
+          fact("dEntityType", code(entity.type)),
+          fact("dClass", entity.device_class ? code(entity.device_class) : "–"),
+          fact("dUnit", entity.unit ? esc(entity.unit) : "–"),
+        ]
+      : [fact("dEntity", esc(this._t("vNoEntity")))];
+    if (state) {
+      const shown = this._hass.formatEntityState ? this._hass.formatEntityState(state) : state.state;
+      inHa.push(fact("colValue", esc(shown)));
+    }
+    const rules = variable.rules.length
+      ? `<ul class="vrules">${variable.rules
+          .map(
+            (rule) =>
+              `<li><pre>${esc(
+                [`- match: ${yamlWord(rule.match)}`]
+                  .concat(Object.entries(rule.sets).map(([name, value]) => `  ${name}: ${yamlValue(value)}`))
+                  .join("\n")
+              )}</pre></li>`
+          )
+          .join("")}</ul>${
+          variable.rules.length > 1 ? `<div class="note" style="margin-left:0">${esc(this._t("vRulesLater"))}</div>` : ""
+        }`
+      : `<div>${esc(this._t("vRulesNone"))}</div>`;
+    const actions = [];
+    if (moduleId && this._module(moduleId)) {
+      actions.push({
+        text: this._t("vShowInModule"),
+        run: (dialog) => {
+          dialog.close();
+          this._goto(moduleId, key);
+        },
+      });
+    }
+    if (state) {
+      actions.push({
+        text: this._t("showEntity"),
+        run: (dialog) => {
+          dialog.close();
+          this._moreInfo(variable.entity_id);
+        },
+      });
+    }
+    actions.push({ text: this._t("close"), primary: true, run: (dialog) => dialog.close() });
+    this._dialog(
+      variable.name,
+      `<dl class="vfacts">${facts.join("")}</dl>
+       <h3>${esc(this._t("dHa"))}</h3><dl class="vfacts">${inHa.join("")}</dl>
+       <h3>${esc(this._t("dRules"))}</h3>${rules}`,
+      actions
+    );
+  }
+
+  // The module's page with one input or output marked and in sight.
+  _goto(moduleId, key) {
+    this._tab = "modules";
+    this._selected = moduleId;
+    this._view = "module";
+    this._markedOf = this._selected;
+    this._marked = key || null;
+    this._hovered = null;
+    this._renderHeader();
+    this._renderBody();
+    if (this._marked) this._reveal(this._marked);
+  }
+
+  _moreInfo(entityId) {
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true })
+    );
   }
 
   _hasDetails(channel) {
@@ -1968,16 +2172,8 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     const goto = event.target.closest("[data-goto]");
     if (goto && this._module(goto.dataset.goto)) {
-      this._tab = "modules";
-      this._selected = goto.dataset.goto;
-      this._view = "module";
       // from a variable: the input or output it belongs to is marked and in sight
-      this._markedOf = this._selected;
-      this._marked = goto.dataset.channel || null;
-      this._hovered = null;
-      this._renderHeader();
-      this._renderBody();
-      if (this._marked) this._reveal(this._marked);
+      this._goto(goto.dataset.goto, goto.dataset.channel);
       return;
     }
     const picked = this._rowOf(event.target);
@@ -1994,13 +2190,13 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     const state = event.target.closest(".state[data-entity]");
     if (state) {
-      this.dispatchEvent(
-        new CustomEvent("hass-more-info", {
-          detail: { entityId: state.dataset.entity },
-          bubbles: true,
-          composed: true,
-        })
-      );
+      this._moreInfo(state.dataset.entity);
+      return;
+    }
+    // anywhere else on a variable's row: its details
+    const variable = event.target.closest(".vrow[data-var]");
+    if (variable) {
+      this._showVariable(variable.dataset.var);
       return;
     }
     const more = event.target.closest("[data-action=more]");

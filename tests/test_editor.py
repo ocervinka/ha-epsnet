@@ -221,6 +221,16 @@ def test_the_page_has_a_text_for_every_choice_in_each_language():
     assert "as_contact" not in script
 
 
+def test_the_page_has_every_text_in_each_language():
+    script = (Path(__file__).parents[1] / "custom_components/epsnet/frontend/editor.js").read_text("utf-8")
+    texts = script[script.index("const TEXTS = {"):]
+    by_language = {}
+    for language in ("en", "cs", "sk"):
+        start = texts.index(f"\n  {language}: {{")
+        by_language[language] = set(re.findall(r"^    (\w+):", texts[start:texts.index("\n  },", start)], re.MULTILINE))
+    assert by_language["en"] and by_language["cs"] == by_language["en"] == by_language["sk"]
+
+
 def test_what_cannot_be_is_refused():
     text = _text()
     with pytest.raises(EditError, match="cannot be empty"):
@@ -240,7 +250,10 @@ def test_what_cannot_be_is_refused():
 
 def test_the_page_is_shown_what_each_input_and_output_can_be():
     text = edited_text(_text(), [_edit("sa2-012m-1", "re2", "as", "light")])
-    view = editor_view(text, _house().program_layout, {"sa2-012m-1_re1": "light.lamp"}, "cs")
+    lamp_entity = {"type": "light", "device_class": None, "unit": None, "disabled": False}
+    view = editor_view(
+        text, _house().program_layout, {"sa2-012m-1_re1": "light.lamp"}, "cs", {"light.lamp": lamp_entity}
+    )
     wall, relays, dimmer = view["modules"]
     assert (relays["id"], relays["type"], relays["cib_address"], relays["in_program"]) == (
         "sa2-012m-1", "SA2-012M", "2B3C", True,
@@ -259,13 +272,21 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     button = wall["channels"][0]
     # a wall button is a button and nothing else; it can have events
     assert "as_choices" not in button and button["events"] == {}
-    # the variables: each with its list, and the entity of the output it sits on
+    # the variables: each with its list, the entity of the output it sits on and what that is
+    # in Home Assistant, and the rules whose pattern takes it
     lamp_variable = next(row for row in view["variables"] if row["name"] == "BalconyLamp")
     assert lamp_variable == {
         "name": "BalconyLamp", "list": "io", "register": "Y", "address": "Y 1.0",
         "type": "BOOL", "access": "read_only", "channel": "sa2-012m-1/re1", "linked_by": None,
-        "entity_id": "light.lamp",
+        "linked_as": None, "entity_id": "light.lamp", "entity": lamp_entity,
+        "rules": [{"match": "*lamp*", "sets": {"ha_type": "light"}}],
     }
+    # a linked variable says what it is to its output; it has no entity of its own
+    text = edited_text(text, [_edit("sa2-012m-1", "re2", "commands", {"toggle": "PartyMode"})])
+    with_command = editor_view(text, _house().program_layout, {}, "cs")
+    party = next(row for row in with_command["variables"] if row["name"] == "PartyMode")
+    assert (party["list"], party["linked_by"], party["linked_as"]) == ("linked", "hand", {"command": "toggle"})
+    assert party["entity_id"] is None and party["entity"] is None and party["rules"] == []
     temperature = next(c for c in wall["channels"] if c["key"] == "temperature")
     assert "events" not in temperature and "inverted" not in temperature
     led = next(c for c in wall["channels"] if c["key"] == "green1")
