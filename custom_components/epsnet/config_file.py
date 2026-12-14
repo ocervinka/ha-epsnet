@@ -625,7 +625,7 @@ def load_config(text: str) -> ConfigFile:
         for variable, line in items:
             if variable.channel is not None and variable.channel not in channels:
                 reader.problem(
-                    line, f"`channel: {variable.channel}` is not an input or output in this file"
+                    line, f"`channel: {variable.channel}` is not a channel in this file"
                 )
 
     if reader.problems:
@@ -693,7 +693,7 @@ def _read_variables(reader: _Reader, items: _Seq, which: str) -> list[tuple[Vari
                         else f"a {data_type} has no bit in its address",
                     )
         if channel is not None and _CHANNEL_RE.match(channel) is None:
-            reader.problem(item.lines["channel"], "`channel:` is `<module id>/<input or output>`")
+            reader.problem(item.lines["channel"], "`channel:` is `<module id>/<channel key>`")
         if len(reader.problems) == before:
             out.append(
                 (

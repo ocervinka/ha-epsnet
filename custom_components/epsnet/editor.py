@@ -149,7 +149,7 @@ def shown_word(config: ConfigFile, channel, role: str) -> str | None:
 def _shown_as(config: ConfigFile, channel, role: str, value: Any):
     """``channel`` with the fewest keys of its own that make it ``value``."""
     if value is not None and value not in shown_choices(role):
-        raise EditError(f"`{value}` is not something this input or output can be shown as")
+        raise EditError(f"`{value}` is not something this channel can be shown as")
     if role != "relay" or value is None:
         return replace(channel, ha_type=None, device_class=value)
     ha_type, device_class = _RELAY_WORDS[value]

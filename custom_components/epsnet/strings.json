@@ -72,7 +72,7 @@
       },
       "file_no_match": {
         "title": "The file matches none of the modules",
-        "description": "{modules} modules were found, but no variable in the file belongs to any of them: none is an input or an output of a module. It is most likely the `.pub` of another project, or of a program that publishes only its internal variables.",
+        "description": "{modules} modules were found, but no variable in the file belongs to any of them: none is a channel (an input or an output) of a module. It is most likely the `.pub` of another project, or of a program that publishes only its internal variables.",
         "menu_options": {
           "upload": "Upload another file",
           "use_file": "Use this file anyway"
@@ -113,10 +113,10 @@
       "with_names_unsupported": "{modules} modules and {variables} variables are set up.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
       "with_names_spare": "{modules} modules and {variables} variables are set up.\n\n{spare} of the program's variables are used by no module. They are on the device \"{plc}\" as disabled entities: enable the ones you want to see or set.",
       "with_names_spare_unsupported": "{modules} modules and {variables} variables are set up.\n\n{spare} of the program's variables are used by no module. They are on the device \"{plc}\" as disabled entities: enable the ones you want to see or set.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
-      "names_only": "{modules} modules are set up. {named} of the program's {variables} variables belong to their inputs and outputs. The config file records those names; Configure → Name modules, inputs and outputs puts them on the entities.\n\nThe program publishes no command variables (`NAME_ON`, `NAME_OFF`), so Home Assistant controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone. The integration's README describes the command variables that let Home Assistant switch and dim through the program.",
-      "names_only_unsupported": "{modules} modules are set up. {named} of the program's {variables} variables belong to their inputs and outputs. The config file records those names; Configure → Name modules, inputs and outputs puts them on the entities.\n\nThe program publishes no command variables (`NAME_ON`, `NAME_OFF`), so Home Assistant controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone. The integration's README describes the command variables that let Home Assistant switch and dim through the program.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
-      "names_only_spare": "{modules} modules are set up. {named} of the program's {variables} variables belong to their inputs and outputs. The config file records those names; Configure → Name modules, inputs and outputs puts them on the entities.\n\nThe program publishes no command variables for the outputs (`NAME_ON`, `NAME_OFF`), so Home Assistant controls them only as far as the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nThe program's other variables ({spare} in total) are on the device \"{plc}\" as disabled entities: enable the ones the program takes commands from, and Home Assistant can set them.",
-      "names_only_spare_unsupported": "{modules} modules are set up. {named} of the program's {variables} variables belong to their inputs and outputs. The config file records those names; Configure → Name modules, inputs and outputs puts them on the entities.\n\nThe program publishes no command variables for the outputs (`NAME_ON`, `NAME_OFF`), so Home Assistant controls them only as far as the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nThe program's other variables ({spare} in total) are on the device \"{plc}\" as disabled entities: enable the ones the program takes commands from, and Home Assistant can set them.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
+      "names_only": "{modules} modules are set up. {named} of the program's {variables} variables belong to their channels. The config file records those names; Configure → Name modules and channels puts them on the entities.\n\nThe program publishes no command variables (`NAME_ON`, `NAME_OFF`), so Home Assistant controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone. The integration's README describes the command variables that let Home Assistant switch and dim through the program.",
+      "names_only_unsupported": "{modules} modules are set up. {named} of the program's {variables} variables belong to their channels. The config file records those names; Configure → Name modules and channels puts them on the entities.\n\nThe program publishes no command variables (`NAME_ON`, `NAME_OFF`), so Home Assistant controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone. The integration's README describes the command variables that let Home Assistant switch and dim through the program.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
+      "names_only_spare": "{modules} modules are set up. {named} of the program's {variables} variables belong to their channels. The config file records those names; Configure → Name modules and channels puts them on the entities.\n\nThe program publishes no command variables for the outputs (`NAME_ON`, `NAME_OFF`), so Home Assistant controls them only as far as the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nThe program's other variables ({spare} in total) are on the device \"{plc}\" as disabled entities: enable the ones the program takes commands from, and Home Assistant can set them.",
+      "names_only_spare_unsupported": "{modules} modules are set up. {named} of the program's {variables} variables belong to their channels. The config file records those names; Configure → Name modules and channels puts them on the entities.\n\nThe program publishes no command variables for the outputs (`NAME_ON`, `NAME_OFF`), so Home Assistant controls them only as far as the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nThe program's other variables ({spare} in total) are on the device \"{plc}\" as disabled entities: enable the ones the program takes commands from, and Home Assistant can set them.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
       "read_only": "{modules} modules are set up, named by module type and bus address. Home Assistant shows their states and controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nFor the program's names and control through the program's command variables, add the program's `.pub` file: Configure → Load variable names from a .pub file. Entities keep their history.",
       "read_only_unsupported": "{modules} modules are set up, named by module type and bus address. Home Assistant shows their states and controls only what the PLC program allows: it can press a wall button, and it switches a relay, a dimmer output or an indicator LED by writing a value into the output. That works when the PLC program leaves the output alone.\n\nFor the program's names and control through the program's command variables, add the program's `.pub` file: Configure → Load variable names from a .pub file. Entities keep their history.\n\n{unsupported_count} of the modules are not supported yet ({unsupported_codes}) and have no entities. Settings → Repairs explains how to help add them.",
       "read_only_spare": "{modules} modules are set up. The file names none of them: Home Assistant shows their states under names by module type and bus address, and controls them only as far as the PLC program allows.\n\n{spare} of the file's variables are on the device \"{plc}\" as disabled entities: enable the ones you want to see or set.",
@@ -130,7 +130,7 @@
         "description": "{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
           "apply_file": "Apply the config file",
-          "names": "Name modules, inputs and outputs",
+          "names": "Name modules and channels",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
@@ -150,7 +150,7 @@
         "description": "⚠️ The PLC is in use: another program is connected to it. Close it and try again.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
           "apply_file": "Apply the config file",
-          "names": "Name modules, inputs and outputs",
+          "names": "Name modules and channels",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
@@ -170,7 +170,7 @@
         "description": "⚠️ No answer from the PLC, so the variable names were not reloaded.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
           "apply_file": "Apply the config file",
-          "names": "Name modules, inputs and outputs",
+          "names": "Name modules and channels",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
@@ -190,7 +190,7 @@
         "description": "⚠️ The PLC stores no variable names; the current ones were kept. Load them from a .pub file instead.\n\n{modules} modules · {variables} variables\n\nConfig file: {file}",
         "menu_options": {
           "apply_file": "Apply the config file",
-          "names": "Name modules, inputs and outputs",
+          "names": "Name modules and channels",
           "reimport_plc": "Reload variable names from the PLC",
           "reimport_file": "Load variable names from a .pub file",
           "speed": "Update speed",
@@ -283,18 +283,18 @@
         "submit": "Apply"
       },
       "names": {
-        "title": "Name modules, inputs and outputs",
+        "title": "Name modules and channels",
         "menu_options": {
-          "names_from_program": "Name modules, inputs and outputs by their variables",
-          "names_generic": "Name modules, inputs and outputs by model and channel"
+          "names_from_program": "Name modules and channels by their variables",
+          "names_generic": "Name modules and channels by model and channel"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Each input and output gets the name of its variable in the PLC program, without the part that is its module's name: `GARAGE_light` of the module `GARAGE` is `light`. A module gets what the names of its variables start with. Those without a variable keep their names.",
-          "names_generic": "Each module is named by its model and address, for example \"SA2-04M 2B3C\". Each input and output gets a generic name such as \"Relay 1\" or \"Input 2\"."
+          "names_from_program": "Each channel gets the name of its variable in the PLC program, without the part that is its module's name: `GARAGE_light` of the module `GARAGE` is `light`. A module gets what the names of its variables start with. Those without a variable keep their names.",
+          "names_generic": "Each module is named by its model and address, for example \"SA2-04M 2B3C\". Each channel gets a generic name such as \"Relay 1\" or \"Input 2\"."
         }
       },
       "names_from_program": {
-        "title": "Name modules, inputs and outputs by their variables",
+        "title": "Name modules and channels by their variables",
         "description": "{count} names will change. {typed} of them are names you typed; they will be replaced.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Also rename the entity IDs of the entities whose names changed"
@@ -305,7 +305,7 @@
         "submit": "Rename"
       },
       "names_generic": {
-        "title": "Name modules, inputs and outputs by model and channel",
+        "title": "Name modules and channels by model and channel",
         "description": "{count} names will change. {typed} of them are names you typed; they will be replaced.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Also rename the entity IDs of the entities whose names changed"
@@ -317,7 +317,7 @@
       },
       "names_nothing": {
         "title": "No name would change",
-        "description": "Every module, input and output already has that name.",
+        "description": "Every module and channel already has that name.",
         "submit": "Close"
       },
       "names_unapplied": {
@@ -336,7 +336,7 @@
           "module": "Name"
         },
         "data_description": {
-          "module": "Every module, or one with its inputs and outputs."
+          "module": "Every module, or one with its channels."
         },
         "submit": "Next"
       }

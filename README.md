@@ -19,10 +19,10 @@ Modules the integration doesn't know yet are not created as devices; they are li
 ## Current capabilities
 
 - direct EPSNET UDP transport; PLCComS is not required
-- live discovery of the installed CIB modules during setup, and every input and output of the
-  supported modules read from the PLC program's own I/O configuration
+- live discovery of the installed CIB modules during setup, and every channel (an input or an
+  output) of the supported modules read from the PLC program's own I/O configuration
 - one **config file** per PLC (YAML) that says how the PLC is shown in Home Assistant: names, what
-  each input and output is, how each output is controlled, which variables get entities. You edit
+  each channel is, how each output is controlled, which variables get entities. You edit
   it and apply it; nothing changes before that
 - the published-variable map (the program's `.pub`) read straight from the PLC, or uploaded: it
   gives the program's names and the command variables the outputs are switched through
@@ -93,8 +93,8 @@ or *EPSNET*.
    stored in the PLC. The screen shows the PLC type and the number of modules as soon as they are
    known.
 3. **Done.** Home Assistant lists the modules and lets you assign them to rooms. Everything is
-   named by module type and input or output ("SA2-012M 2B3C Relay 1"). To use the names of your
-   PLC program instead, choose **Configure → Name modules, inputs and outputs** afterwards.
+   named by module type and channel ("SA2-012M 2B3C Relay 1"). To use the names of your
+   PLC program instead, choose **Configure → Name modules and channels** afterwards.
 
 Home Assistant may also notice a PLC by itself: it then appears under *Discovered* on the
 integrations page, and **Add** starts at step 2.
@@ -102,12 +102,12 @@ integrations page, and **Add** starts at step 2.
 A question is asked only when the PLC cannot answer it:
 
 - **The PLC stores no variable names** (see "The variable map" below): upload the program's
-  `.pub` file, or continue without it. Without the names every input and output still gets its
+  `.pub` file, or continue without it. Without the names every channel still gets its
   entity; outputs are then written directly, and the program's other variables are not known.
 - **Another program is connected to the PLC** (for example the programming tool): close it and
   try again, or upload the `.pub` file instead.
-- **The uploaded file matches none of the modules** (none of its variables is an input or an
-  output of a module): it is probably from another project. Upload another one, or use it anyway
+- **The uploaded file matches none of the modules** (none of its variables is a channel of a
+  module): it is probably from another project. Upload another one, or use it anyway
   when the program really publishes only its internal variables; they become the disabled
   entities described below.
 
@@ -127,7 +127,7 @@ your confirmation.
 **Configure** on the integration offers:
 
 - *Apply the config file* (next section);
-- *Name modules, inputs and outputs* (see "Names" below);
+- *Name modules and channels* (see "Names" below);
 - *Reload variable names from the PLC*, or *Load variable names from a .pub file* when the PLC
   stores none or an old version (a program loaded with Mosaic). A file that pairs with none of
   the PLC's modules is refused as a file of another project, with two exceptions: a file made of
@@ -143,7 +143,8 @@ your confirmation.
 
 At the first start the integration writes one file per PLC into Home Assistant's config folder:
 `epsnet/<name of the PLC>.yaml` (Configure shows the exact path). It lists every module the PLC
-program uses, every input and output of it, and the program's variables. It is yours to edit,
+program uses, every channel of it (each input and output), and the program's variables. It is
+yours to edit,
 with any editor (the *File editor* or *Studio Code Server* add-on, or over Samba or SSH). Names and
 the most common settings can also be changed on a page in Home Assistant, see "The editor".
 
@@ -154,7 +155,7 @@ the file and checks it as a whole:
 - A file that reads well is compared with what runs now. You see how many entities are added,
   changed, removed and replaced by one of another kind, and how many are enabled and disabled.
   Only after you confirm does anything change.
-- An entity the file no longer provides is removed. An input or output that becomes another kind
+- An entity the file no longer provides is removed. A channel that becomes another kind
   of entity (a relay from switch to light) is a new entity: its area, labels, icon and hidden
   state are carried over, its history starts again.
 
@@ -238,7 +239,7 @@ variables:
       enabled: true
 ```
 
-### Modules, inputs and outputs
+### Modules and channels
 
 A module is found on the PLC by its type and `cib_address`. Its `id` (type and a counter) is part
 of the identity of its entities, so a module that is replaced by another of the same type keeps
@@ -248,12 +249,13 @@ module, give it `channels: {}`; a module deleted from the file is added again. `
 what the names of the module's variables start with in the PLC program; the integration writes
 it, and it changes nothing by itself.
 
-Each input and output has a key given by the module type: `re1` (relay), `sw1` (front button of a
+A channel is one input or output of a module. Each has a key given by the module type: `re1`
+(relay), `sw1` (front button of a
 relay or dimmer module), `in1` (input), `out1` (dimmer output), `up1` / `down1` and `green1` /
 `red1` (buttons and LEDs of a wall switch), `ai1` (analog input), `temperature`, `humidity` and
-so on. An input or output deleted from the file has no entity.
+so on. A channel deleted from the file has no entity.
 
-A new module is written with every input and output its type has, also a part the PLC program
+A new module is written with every channel its type has, also a part the PLC program
 does not use now (a wall switch's thermometer switched off in the project, for example). Such a
 line gives no entity and waits: when the program starts using the part, its entity appears with
 the name the line has. The editor shows these lines greyed.
@@ -261,7 +263,7 @@ the name the line has. The editor shows these lines greyed.
 | Key | Meaning |
 | --- | --- |
 | `name` | the entity's name. Home Assistant shows the module's name in front of it |
-| `var` | the variable the PLC program has at this input or output; written by the integration, changes nothing by itself |
+| `var` | the variable the PLC program has at this channel; written by the integration, changes nothing by itself |
 | `enabled` | `false`: the entity is disabled; `true`: enabled. Without the key the module type decides (status flags and a room controller's external temperature start disabled) |
 | `ha_type` | the type of entity in Home Assistant, where there is a choice: a relay is a `switch` or a `light`. Without the key the rules decide (below), else it is a switch |
 | `device_class` | Home Assistant's device class of the entity. An input: any class of a binary sensor (`motion`, `door`, `window`, `opening`, `smoke`, `moisture`…), or `button` for a push button. A relay that is a switch: `outlet` (a socket). Without the key the rules decide, else an input is a plain on/off sensor |
@@ -272,16 +274,16 @@ the name the line has. The editor shows these lines greyed.
 
 ### Names
 
-Only `name:` is shown in Home Assistant. At the first start every module, input and output gets a
+Only `name:` is shown in Home Assistant. At the first start every module and channel gets a
 generic name in Home Assistant's language at that moment: "SA2-012M 2B3C", "Relay 1", "Button 1
 up". Names change only when you change them:
 
 - in the file (and apply it);
 - in Home Assistant's dialog of the entity or the device (see "The file follows Home Assistant");
-- with **Configure → Name modules, inputs and outputs**, for all modules or for one:
-  - *by their variables*: each input and output gets the name of its variable in the PLC
-    program (`var:`), a module what the names of its variables start with (`var_prefix:`). An
-    input or output drops what its module is called, because Home Assistant shows the module's
+- with **Configure → Name modules and channels**, for all modules or for one:
+  - *by their variables*: each channel gets the name of its variable in the PLC
+    program (`var:`), a module what the names of its variables start with (`var_prefix:`). A
+    channel drops what its module is called, because Home Assistant shows the module's
     name before it: `GARAGE_light` of the module `GARAGE` is `light`. Those without a variable
     keep theirs;
   - *by model and channel*: the generic names again.
@@ -320,9 +322,9 @@ variables of the file to look things up in: search by name or address, filter by
 variable is in and by its register, and see the module it belongs to and its value. A click on a
 variable shows the rest: what it is linked as, the entity it has in Home Assistant with its type,
 device class, unit and what else the rules set for it, and the rules that match it. From there
-you get to its input or output in the module and to its entity. Nothing is changed there.
+you get to its channel in the module and to its entity. Nothing is changed there.
 **Modules** lists the modules of the file. For
-each input and output you can change its name, what it is shown as and whether its entity is
+each channel you can change its name, what it is shown as and whether its entity is
 enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
 how an output is switched and its command variables. Each row also shows its variable in the
 PLC program and its value now; clicking the value opens the entity.
@@ -407,9 +409,9 @@ The program's variables are in four lists under `variables:`. The integration wr
 them anew whenever the names are loaded; only `name:` and `enabled:` in them are yours and are
 kept:
 
-- `io`: variables that are an input or output of a module (`channel:` says which); they have no
+- `io`: variables that are a channel of a module (`channel:` says which); they have no
   entity of their own;
-- `linked`: variables an input or output uses besides its own: an output's command variables and
+- `linked`: variables a channel uses besides its own: an output's command variables and
   the counter of a button's presses (`channel:` says which, `linked_by:` whether a pattern found
   it or it was set by hand); no entity of their own;
 - `other`: all the others. Each is offered as an entity that is **disabled** until you enable it,
@@ -457,7 +459,7 @@ they can be: the device classes of a [binary sensor](https://www.home-assistant.
 a [sensor](https://www.home-assistant.io/integrations/sensor/#device-class) and a
 [switch](https://www.home-assistant.io/integrations/switch/#device-class). A rule acts where it
 fits and does nothing elsewhere: `device_class: moisture` makes a number a moisture in percent
-and an on/off value a wet/dry sensor, and leaves a relay alone. An input's or output's own key
+and an on/off value a wet/dry sensor, and leaves a relay alone. A channel's own key
 comes before a rule. A number with `temperature`, `humidity`, `moisture`, `battery`,
 `illuminance` or `carbon_dioxide` gets that class's usual unit (°C, %, lx, ppm) when no rule
 gives a `unit`; other classes need one. A sensor of `energy`, `water` or `gas` is kept as a
@@ -475,7 +477,7 @@ valid UTF-8, otherwise in the Central European code page (Windows-1250); `text_e
 ### The variable map
 
 The map is the program's `.pub` file: the list of published variables with their names and
-addresses in the PLC. From it come the three variable lists, the `var` of each input and output
+addresses in the PLC. From it come the three variable lists, the `var` of each channel
 (the variable lying at its address, whatever it is called), the `var_prefix` of each module and
 the command variables. It never changes a `name:`.
 
@@ -497,7 +499,7 @@ taken only during the few minutes of a map fetch).
 
 ### Updating from 0.7
 
-With the config file an entity is identified by its module and its input or output, no longer by
+With the config file an entity is identified by its module and its channel, no longer by
 a variable's name. At the first start of 0.8 the entities of the modules are therefore created
 again, **with new entity IDs and without their history**, and the old ones are removed.
 Automations, dashboards and scripts that use them must be pointed at the new entities. The
@@ -515,7 +517,7 @@ stay, and no entity is added, removed or renamed:
 | `attach` | `find_commands` |
 | `used_by`, `by` of a variable | `channel`, `linked_by` |
 | `program_name` of a module | `var_prefix` |
-| `program_name` of an input or output | `var` |
+| `program_name` of a channel | `var` |
 | `access: never_write` in a rule | `access: read_only` |
 | `as: switch`, `as: light` | `ha_type: switch`, `ha_type: light` |
 | `as: duration`, `as: time_of_day` | `ha_type: number`, `ha_type: time` |
@@ -531,7 +533,7 @@ a version 3 file: going back to it needs a Home Assistant backup from before the
 
 The setup screens, options, repair notices and diagnostic sensor names are translated into
 **English**, **Czech** and **Slovak**; Home Assistant picks the language from your user profile.
-The generic names of modules, inputs and outputs ("Relay 1", "Relé 1") are written into the
+The generic names of modules and channels ("Relay 1", "Relé 1") are written into the
 config file once, in the language Home Assistant has at the first start; the naming action *by
 model and channel* writes them again in the current language.
 

@@ -202,7 +202,7 @@ def test_every_problem_is_reported_with_its_line():
     assert "`bogus` is not a key here" in by_text["bogus: 1"]
     assert "a REAL has no bit" in by_text["address: R 120.1"]
     assert by_text["- id: da2-22m-1"] == "`name` is missing"
-    assert "is not an input or output in this file" in by_text["- var: garage_light_ON"]
+    assert "is not a channel in this file" in by_text["- var: garage_light_ON"]
     assert len(found) == 9  # and the second `double:` of the button
 
 

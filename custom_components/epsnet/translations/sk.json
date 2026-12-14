@@ -72,7 +72,7 @@
       },
       "file_no_match": {
         "title": "Súbor nezodpovedá žiadnemu z modulov",
-        "description": "Nájdené moduly: {modules}. Žiadna premenná zo súboru však k žiadnemu z nich nepatrí: žiadna nie je vstupom ani výstupom modulu. Najskôr ide o súbor `.pub` z iného projektu, alebo program zverejňuje len svoje vnútorné premenné.",
+        "description": "Nájdené moduly: {modules}. Žiadna premenná zo súboru však k žiadnemu z nich nepatrí: žiadna nie je kanálom (vstupom ani výstupom) modulu. Najskôr ide o súbor `.pub` z iného projektu, alebo program zverejňuje len svoje vnútorné premenné.",
         "menu_options": {
           "upload": "Nahrať iný súbor",
           "use_file": "Použiť tento súbor aj tak"
@@ -113,10 +113,10 @@
       "with_names_unsupported": "Načítané moduly: {modules}, premenné: {variables}.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
       "with_names_spare": "Načítané moduly: {modules}, premenné: {variables}.\n\nPremenné programu, ktoré žiadny modul nepoužíva: {spare}. Nájdete ich pri zariadení „{plc}“ ako zakázané entity. Povoľte tie, ktoré chcete zobrazovať alebo nastavovať.",
       "with_names_spare_unsupported": "Načítané moduly: {modules}, premenné: {variables}.\n\nPremenné programu, ktoré žiadny modul nepoužíva: {spare}. Nájdete ich pri zariadení „{plc}“ ako zakázané entity. Povoľte tie, ktoré chcete zobrazovať alebo nastavovať.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
-      "names_only": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly, vstupy a výstupy.\n\nProgram nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto Home Assistant ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi. Ktoré povelové premenné program potrebuje, aby cez neho Home Assistant mohol spínať a stmievať, popisuje README integrácie.",
-      "names_only_unsupported": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly, vstupy a výstupy.\n\nProgram nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto Home Assistant ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi. Ktoré povelové premenné program potrebuje, aby cez neho Home Assistant mohol spínať a stmievať, popisuje README integrácie.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
-      "names_only_spare": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly, vstupy a výstupy.\n\nProgram k výstupom nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto ich Home Assistant ovláda len tak, ako to program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nOstatné premenné programu (spolu {spare}) nájdete pri zariadení „{plc}“ ako zakázané entity: povoľte tie, cez ktoré program prijíma povely, a Home Assistant ich potom môže nastavovať.",
-      "names_only_spare_unsupported": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly, vstupy a výstupy.\n\nProgram k výstupom nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto ich Home Assistant ovláda len tak, ako to program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nOstatné premenné programu (spolu {spare}) nájdete pri zariadení „{plc}“ ako zakázané entity: povoľte tie, cez ktoré program prijíma povely, a Home Assistant ich potom môže nastavovať.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
+      "names_only": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly a kanály.\n\nProgram nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto Home Assistant ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi. Ktoré povelové premenné program potrebuje, aby cez neho Home Assistant mohol spínať a stmievať, popisuje README integrácie.",
+      "names_only_unsupported": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly a kanály.\n\nProgram nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto Home Assistant ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi. Ktoré povelové premenné program potrebuje, aby cez neho Home Assistant mohol spínať a stmievať, popisuje README integrácie.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
+      "names_only_spare": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly a kanály.\n\nProgram k výstupom nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto ich Home Assistant ovláda len tak, ako to program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nOstatné premenné programu (spolu {spare}) nájdete pri zariadení „{plc}“ ako zakázané entity: povoľte tie, cez ktoré program prijíma povely, a Home Assistant ich potom môže nastavovať.",
+      "names_only_spare_unsupported": "Načítané moduly: {modules}. Premenných programu, ktoré patria k vstupom a výstupom modulov: {named} (premenných celkom: {variables}). Ich názvy sú zapísané v konfiguračnom súbore; na entity ich prenesie Konfigurovať → Pomenovať moduly a kanály.\n\nProgram k výstupom nezverejňuje povelové premenné (`NAZOV_ON`, `NAZOV_OFF`), preto ich Home Assistant ovláda len tak, ako to program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nOstatné premenné programu (spolu {spare}) nájdete pri zariadení „{plc}“ ako zakázané entity: povoľte tie, cez ktoré program prijíma povely, a Home Assistant ich potom môže nastavovať.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
       "read_only": "Načítané moduly: {modules}. Home Assistant ich pomenoval podľa typu modulu a adresy na zbernici. Zobrazuje ich stavy a ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nNázvy z programu a ovládanie cez povelové premenné programu získate, keď doplníte súbor `.pub` k programu: Konfigurovať → Načítať názvy premenných zo súboru .pub. História entít zostane.",
       "read_only_unsupported": "Načítané moduly: {modules}. Home Assistant ich pomenoval podľa typu modulu a adresy na zbernici. Zobrazuje ich stavy a ovláda len to, čo program v PLC dovolí: vie stlačiť tlačidlo nástenného ovládača a relé, výstup stmievača alebo signalizačnú LED prepne zápisom hodnoty priamo do výstupu. Funguje to, ak program v PLC výstup sám neriadi.\n\nNázvy z programu a ovládanie cez povelové premenné programu získate, keď doplníte súbor `.pub` k programu: Konfigurovať → Načítať názvy premenných zo súboru .pub. História entít zostane.\n\nZatiaľ nepodporované moduly: {unsupported_count} ({unsupported_codes}). Nemajú žiadne entity. Ako pomôcť s ich doplnením, nájdete v Nastavenia → Opravy.",
       "read_only_spare": "Načítané moduly: {modules}. Súbor žiadny z nich nepomenoval: Home Assistant zobrazuje ich stavy pod názvami podľa typu modulu a adresy na zbernici a ovláda ich len tak, ako to program v PLC dovolí.\n\nPremenné zo súboru, ktoré sa dajú použiť ako entity: {spare}. Nájdete ich pri zariadení „{plc}“ ako zakázané entity. Povoľte tie, ktoré chcete zobrazovať alebo nastavovať.",
@@ -130,7 +130,7 @@
         "description": "Moduly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
           "apply_file": "Použiť konfiguračný súbor",
-          "names": "Pomenovať moduly, vstupy a výstupy",
+          "names": "Pomenovať moduly a kanály",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
@@ -150,7 +150,7 @@
         "description": "⚠️ PLC práve používa iný program. Zatvorte ho a skúste to znova.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
           "apply_file": "Použiť konfiguračný súbor",
-          "names": "Pomenovať moduly, vstupy a výstupy",
+          "names": "Pomenovať moduly a kanály",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
@@ -170,7 +170,7 @@
         "description": "⚠️ PLC neodpovedá, názvy premenných sa preto nenačítali.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
           "apply_file": "Použiť konfiguračný súbor",
-          "names": "Pomenovať moduly, vstupy a výstupy",
+          "names": "Pomenovať moduly a kanály",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
@@ -190,7 +190,7 @@
         "description": "⚠️ V PLC nie sú názvy premenných uložené, zostali preto tie doterajšie. Načítajte ich zo súboru .pub.\n\nModuly: {modules} · premenné: {variables}\n\nKonfiguračný súbor: {file}",
         "menu_options": {
           "apply_file": "Použiť konfiguračný súbor",
-          "names": "Pomenovať moduly, vstupy a výstupy",
+          "names": "Pomenovať moduly a kanály",
           "reimport_plc": "Znovu načítať názvy premenných z PLC",
           "reimport_file": "Načítať názvy premenných zo súboru .pub",
           "speed": "Rýchlosť čítania",
@@ -283,18 +283,18 @@
         "submit": "Použiť"
       },
       "names": {
-        "title": "Pomenovať moduly, vstupy a výstupy",
+        "title": "Pomenovať moduly a kanály",
         "menu_options": {
-          "names_from_program": "Pomenovať moduly, vstupy a výstupy podľa ich premenných",
-          "names_generic": "Pomenovať moduly, vstupy a výstupy podľa modelu a kanála"
+          "names_from_program": "Pomenovať moduly a kanály podľa ich premenných",
+          "names_generic": "Pomenovať moduly a kanály podľa modelu a kanála"
         },
         "menu_option_descriptions": {
-          "names_from_program": "Každý vstup a výstup dostane názov svojej premennej v programe PLC, bez názvu svojho modulu: `GARAGE_light` modulu `GARAGE` je `light`. Modul dostane to, čím sa názvy jeho premenných začínajú. Kde premenná nie je, zostane názov súčasný.",
-          "names_generic": "Každý modul dostane názov podľa modelu a adresy, napríklad „SA2-04M 2B3C“. Každý vstup a výstup dostane všeobecný názov, napríklad „Relé 1“ alebo „Vstup 2“."
+          "names_from_program": "Každý kanál dostane názov svojej premennej v programe PLC, bez názvu svojho modulu: `GARAGE_light` modulu `GARAGE` je `light`. Modul dostane to, čím sa názvy jeho premenných začínajú. Kde premenná nie je, zostane názov súčasný.",
+          "names_generic": "Každý modul dostane názov podľa modelu a adresy, napríklad „SA2-04M 2B3C“. Každý kanál dostane všeobecný názov, napríklad „Relé 1“ alebo „Vstup 2“."
         }
       },
       "names_from_program": {
-        "title": "Pomenovať moduly, vstupy a výstupy podľa ich premenných",
+        "title": "Pomenovať moduly a kanály podľa ich premenných",
         "description": "Zmení sa {count} názvov. {typed} z nich ste zadali sami a budú prepísané.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Premenovať aj ID entít, ktorým sa zmenil názov"
@@ -305,7 +305,7 @@
         "submit": "Premenovať"
       },
       "names_generic": {
-        "title": "Pomenovať moduly, vstupy a výstupy podľa modelu a kanála",
+        "title": "Pomenovať moduly a kanály podľa modelu a kanála",
         "description": "Zmení sa {count} názvov. {typed} z nich ste zadali sami a budú prepísané.\n\n{changes}",
         "data": {
           "rename_entity_ids": "Premenovať aj ID entít, ktorým sa zmenil názov"
@@ -317,7 +317,7 @@
       },
       "names_nothing": {
         "title": "Žiadny názov by sa nezmenil",
-        "description": "Všetky moduly, vstupy a výstupy sa tak už volajú.",
+        "description": "Všetky moduly a kanály sa tak už volajú.",
         "submit": "Zavrieť"
       },
       "names_unapplied": {
@@ -336,7 +336,7 @@
           "module": "Pomenovať"
         },
         "data_description": {
-          "module": "Všetky moduly, alebo jeden aj s jeho vstupmi a výstupmi."
+          "module": "Všetky moduly, alebo jeden aj s jeho kanálmi."
         },
         "submit": "Ďalej"
       }

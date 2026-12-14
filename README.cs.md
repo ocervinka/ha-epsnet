@@ -20,9 +20,9 @@ v upozornění v **Opravách**, takže víte, co chybí.
 
 - komunikuje přímo protokolem EPSNET přes UDP, PLCComS není potřeba
 - při nastavení zjistí, které moduly CIB jsou připojené, a z konfigurace I/O uložené v programu
-  PLC načte všechny vstupy a výstupy podporovaných modulů
+  PLC načte všechny kanály (vstupy a výstupy) podporovaných modulů
 - pro každé PLC vede jeden **konfigurační soubor** (YAML), který říká, jak se PLC v Home
-  Assistantu zobrazuje: názvy, co který vstup a výstup je, jak se který výstup ovládá a které
+  Assistantu zobrazuje: názvy, co který kanál je, jak se který výstup ovládá a které
   proměnné mají entity. Soubor upravíte a použijete; do té doby se nic nemění
 - mapu publikovaných proměnných (soubor `.pub` k programu) načte přímo z PLC, nebo z nahraného
   souboru: z ní jsou názvy z programu a povelové proměnné, přes které se výstupy ovládají
@@ -92,8 +92,8 @@ Zkopírujte složku `custom_components/epsnet` do konfigurační složky Home As
 2. **Počkejte.** Integrace se připojí, projde připojené moduly a načte názvy proměnných uložené
    v PLC. Typ PLC a počet modulů ukáže hned, jakmile je zjistí.
 3. **Hotovo.** Home Assistant vypíše moduly a nabídne jejich přiřazení do místností. Všechno se
-   jmenuje podle typu modulu a vstupu nebo výstupu („SA2-012M 2B3C Relé 1“). Pokud chcete názvy
-   z programu PLC, zvolte potom **Nastavit → Pojmenovat moduly, vstupy a výstupy**.
+   jmenuje podle typu modulu a kanálu („SA2-012M 2B3C Relé 1“). Pokud chcete názvy
+   z programu PLC, zvolte potom **Nastavit → Pojmenovat moduly a kanály**.
 
 Home Assistant může PLC najít i sám: objeví se pak na stránce integrací pod *Zjištěno*
 a po zvolení **Přidat** začne nastavení krokem 2.
@@ -101,11 +101,11 @@ a po zvolení **Přidat** začne nastavení krokem 2.
 Na další věci se nastavení ptá jen tehdy, když je z PLC samo nezjistí:
 
 - **V PLC nejsou uložené názvy proměnných** (viz „Mapa proměnných“ níže): nahrajte soubor `.pub`
-  k programu, nebo pokračujte bez něj. I bez názvů dostane každý vstup a výstup svou entitu;
+  k programu, nebo pokračujte bez něj. I bez názvů dostane každý kanál svou entitu;
   do výstupů se pak zapisuje přímo a ostatní proměnné programu integrace nezná.
 - **PLC právě používá jiný program** (například programovací nástroj): zavřete ho a zkuste to
   znovu, nebo raději nahrajte soubor `.pub`.
-- **Nahraný soubor neodpovídá žádnému z modulů** (žádná jeho proměnná není vstupem ani výstupem
+- **Nahraný soubor neodpovídá žádnému z modulů** (žádná jeho proměnná není kanálem
   modulu): nejspíš je z jiného projektu. Nahrajte jiný, nebo ho použijte i tak, pokud program
   opravdu zveřejňuje jen své vnitřní proměnné. Budou z nich zakázané entity popsané níže.
 
@@ -124,7 +124,7 @@ a počká na potvrzení.
 **Nastavit** u integrace nabízí:
 
 - *Použít konfigurační soubor* (další kapitola);
-- *Pojmenovat moduly, vstupy a výstupy* (viz „Názvy“ níže);
+- *Pojmenovat moduly a kanály* (viz „Názvy“ níže);
 - *Znovu načíst názvy proměnných z PLC*, nebo *Načíst názvy proměnných ze souboru .pub*, když
   v PLC názvy nejsou nebo jsou zastaralé (program nahraný z Mosaicu). Soubor, který neodpovídá
   žádnému modulu PLC, integrace odmítne jako soubor z jiného projektu. Platí dvě výjimky: soubor,
@@ -140,7 +140,7 @@ Adresu a porty změníte v nabídce integrace volbou pro změnu připojení (ang
 
 Při prvním spuštění zapíše integrace pro každé PLC jeden soubor do konfigurační složky Home
 Assistantu: `epsnet/<název PLC>.yaml` (přesnou cestu ukazuje **Nastavit**). Jsou v něm všechny
-moduly, které program PLC používá, všechny jejich vstupy a výstupy a proměnné programu. Soubor
+moduly, které program PLC používá, všechny jejich kanály (vstupy a výstupy) a proměnné programu. Soubor
 je váš a upravíte ho v čemkoli (doplněk *File editor* nebo *Studio Code Server*, Samba, SSH). Názvy
 a nejběžnější nastavení jdou měnit i na stránce v Home Assistantu, viz „Editor“.
 
@@ -151,7 +151,7 @@ soubor přečte a zkontroluje ho celý:
 - Soubor bez chyb se porovná s tím, co právě běží. Uvidíte, kolik entit přibude, kolik se změní,
   kolik se odebere a kolik se nahradí entitou jiného typu a kolik se jich povolí a zakáže. Teprve
   po potvrzení se něco změní.
-- Entita, kterou soubor už neobsahuje, se odebere. Vstup nebo výstup, ze kterého se stane entita
+- Entita, kterou soubor už neobsahuje, se odebere. Kanál, ze kterého se stane entita
   jiného typu (z relé, které bylo spínač, se stane světlo), je nová entita: oblast, štítky, ikona a skrytí se
   přenesou, historie začíná znovu.
 
@@ -235,7 +235,7 @@ variables:
       enabled: true
 ```
 
-### Moduly, vstupy a výstupy
+### Moduly a kanály
 
 Modul se v PLC hledá podle typu a `cib_address`. Jeho `id` (typ a pořadové číslo) je součástí
 identity jeho entit, takže modul vyměněný za jiný stejného typu si entity ponechá: použití
@@ -244,12 +244,13 @@ použití souboru a upozorní na něj Opravy. Pokud u modulu nechcete žádné e
 `channels: {}`; modul smazaný ze souboru se do něj doplní znovu. `var_prefix` říká, čím
 v programu PLC začínají názvy proměnných modulu; zapisuje ho integrace a sám o sobě nic nemění.
 
-Každý vstup a výstup má klíč daný typem modulu: `re1` (relé), `sw1` (tlačítko přímo na modulu
+Kanál je jeden vstup nebo výstup modulu. Každý má klíč daný typem modulu: `re1` (relé), `sw1`
+(tlačítko přímo na modulu
 relé nebo stmívače), `in1` (vstup), `out1` (výstup stmívače), `up1` / `down1` a `green1` / `red1`
 (tlačítka a LED nástěnného ovladače), `ai1` (analogový vstup), `temperature`, `humidity` a další.
-Vstup nebo výstup smazaný ze souboru entitu nemá.
+Kanál smazaný ze souboru entitu nemá.
 
-Nový modul se zapíše se všemi vstupy a výstupy, které jeho typ má, tedy i s částí, kterou
+Nový modul se zapíše se všemi kanály, které jeho typ má, tedy i s částí, kterou
 program PLC teď nepoužívá (například teploměr nástěnného ovladače vypnutý v projektu). Takový
 řádek entitu nedává a čeká: až program tu část začne používat, entita se objeví se jménem
 z řádku. Editor tyto řádky zobrazuje šedě.
@@ -257,7 +258,7 @@ z řádku. Editor tyto řádky zobrazuje šedě.
 | Klíč | Význam |
 | --- | --- |
 | `name` | název entity. Home Assistant před něj dává název modulu |
-| `var` | proměnná, kterou má program PLC na tomto vstupu nebo výstupu; zapisuje ji integrace a sama o sobě nic nemění |
+| `var` | proměnná, kterou má program PLC na tomto kanálu; zapisuje ji integrace a sama o sobě nic nemění |
 | `enabled` | `false`: entita je zakázaná; `true`: povolená. Bez klíče rozhoduje typ modulu (stavové příznaky a externí teplota pokojového ovladače jsou zpočátku zakázané) |
 | `ha_type` | typ entity v Home Assistantu tam, kde je z čeho vybírat: relé je `switch` (spínač), nebo `light` (světlo). Bez klíče rozhodují pravidla (níže), jinak je to spínač |
 | `device_class` | třída zařízení (device class) entity, tak jak ji zná Home Assistant. Vstup: kterákoli třída binárního senzoru (`motion`, `door`, `window`, `opening`, `smoke`, `moisture`…), nebo `button` pro tlačítko. Relé, které je spínač: `outlet` (zásuvka). Bez klíče rozhodují pravidla, jinak je vstup obyčejný binární senzor |
@@ -268,15 +269,15 @@ z řádku. Editor tyto řádky zobrazuje šedě.
 
 ### Názvy
 
-V Home Assistantu se zobrazuje jen `name:`. Při prvním spuštění dostane každý modul, vstup
-a výstup obecný název v jazyce, který má Home Assistant v tu chvíli nastavený: „SA2-012M 2B3C“,
+V Home Assistantu se zobrazuje jen `name:`. Při prvním spuštění dostane každý modul
+a kanál obecný název v jazyce, který má Home Assistant v tu chvíli nastavený: „SA2-012M 2B3C“,
 „Relé 1“, „Tlačítko 1 nahoru“. Názvy se mění jen tehdy, když je změníte vy:
 
 - v souboru (a soubor použijete);
 - v dialogu entity nebo zařízení v Home Assistantu (viz „Soubor se řídí Home Assistantem“);
-- volbou **Nastavit → Pojmenovat moduly, vstupy a výstupy**, pro všechny moduly nebo pro jeden:
-  - *podle jejich proměnných*: každý vstup a výstup dostane název své proměnné v programu PLC
-    (`var:`), modul to, čím názvy jeho proměnných začínají (`var_prefix:`). U vstupu a výstupu
+- volbou **Nastavit → Pojmenovat moduly a kanály**, pro všechny moduly nebo pro jeden:
+  - *podle jejich proměnných*: každý kanál dostane název své proměnné v programu PLC
+    (`var:`), modul to, čím názvy jeho proměnných začínají (`var_prefix:`). U kanálu
     se vynechá název modulu, protože ho Home Assistant zobrazuje před ním: `GARAGE_light` modulu
     `GARAGE` je `light`. Kde proměnná není, zůstane název současný;
   - *podle modelu a kanálu*: znovu obecné názvy.
@@ -315,10 +316,10 @@ konfigurační soubor a co obsahuje. **Proměnné** jsou seznam proměnných ze 
 hledáte podle názvu nebo adresy, filtrujete podle seznamu, ve kterém proměnná je, a podle
 registru, a vidíte modul, ke kterému patří, a její hodnotu. Kliknutí na proměnnou ukáže zbytek:
 jako co je navázaná, jakou má entitu v Home Assistantu, její typ, třídu zařízení, jednotku a co
-dalšího jí nastavují pravidla, a pravidla, která pro ni platí. Odtud se dostanete na její vstup
-nebo výstup v modulu a na její entitu. Nic se tam nemění. **Moduly** jsou
+dalšího jí nastavují pravidla, a pravidla, která pro ni platí. Odtud se dostanete na její kanál
+v modulu a na její entitu. Nic se tam nemění. **Moduly** jsou
 seznam modulů ze souboru.
-U každého vstupu a výstupu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
+U každého kanálu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
 šipka na konci řádku otevře zbytek: `inverted`, události stisků tlačítka, způsob ovládání
 výstupu a jeho povelové proměnné. V řádku je i jeho proměnná v programu PLC a aktuální
 hodnota; kliknutím na hodnotu otevřete entitu.
@@ -402,9 +403,9 @@ reagují přímo na jejich binární senzory.
 Proměnné programu jsou pod `variables:` ve čtyřech seznamech. Tři z nich integrace zapisuje
 znovu při každém načtení názvů; vaše jsou v nich jen `name:` a `enabled:`, a ty zůstávají:
 
-- `io`: proměnné, které jsou vstupem nebo výstupem některého modulu (kterého, říká `channel:`);
+- `io`: proměnné, které jsou kanálem některého modulu (kterým, říká `channel:`);
   vlastní entitu nemají;
-- `linked`: proměnné, které vstup nebo výstup používá vedle své vlastní: povelové proměnné výstupu
+- `linked`: proměnné, které kanál používá vedle své vlastní: povelové proměnné výstupu
   a počítadlo stisků tlačítka (kterého, říká `channel:`, a `linked_by:`, zda ji našel vzor, nebo
   byla nastavena ručně); vlastní entitu nemají;
 - `other`: všechny ostatní. Každá se nabízí jako entita, která je **zakázaná**, dokud ji
@@ -451,8 +452,8 @@ najdete v jeho dokumentaci: třídy zařízení [binárního senzoru](https://ww
 [senzoru](https://www.home-assistant.io/integrations/sensor/#device-class)
 a [spínače](https://www.home-assistant.io/integrations/switch/#device-class). Pravidlo se
 použije tam, kam se hodí, a jinde neudělá nic: `device_class: moisture` udělá z čísla vlhkost
-v procentech a z hodnoty zapnuto/vypnuto čidlo mokro/sucho, relé nechá být. Vlastní klíč vstupu
-nebo výstupu má před pravidlem přednost. Číslo s třídou `temperature`, `humidity`, `moisture`,
+v procentech a z hodnoty zapnuto/vypnuto čidlo mokro/sucho, relé nechá být. Vlastní klíč kanálu
+má před pravidlem přednost. Číslo s třídou `temperature`, `humidity`, `moisture`,
 `battery`, `illuminance` nebo `carbon_dioxide` dostane obvyklou jednotku té třídy (°C, %, lx,
 ppm), když mu žádné pravidlo nedá `unit`; u ostatních tříd jednotku uveďte. Senzor s třídou
 `energy`, `water` nebo `gas` se ukládá jako celkový stav počítadla, což potřebuje přehled
@@ -470,7 +471,7 @@ jednu znakovou sadu pro všechny. `STRING` delší než 239 znaků entitu nemá.
 ### Mapa proměnných
 
 Mapa je soubor `.pub` k programu: seznam publikovaných proměnných s jejich názvy a adresami
-v PLC. Z ní jsou tři seznamy proměnných, `var` každého vstupu a výstupu (proměnná, která leží
+v PLC. Z ní jsou tři seznamy proměnných, `var` každého kanálu (proměnná, která leží
 na jeho adrese, ať se jmenuje jakkoli), `var_prefix` každého modulu a povelové proměnné. Žádný
 `name:` nikdy nemění.
 
@@ -499,7 +500,7 @@ názvy. Volba se zapamatuje.
 
 ### Přechod z verze 0.7
 
-S konfiguračním souborem je entita určená svým modulem a vstupem nebo výstupem, už ne názvem
+S konfiguračním souborem je entita určená svým modulem a kanálem, už ne názvem
 proměnné. Při prvním spuštění verze 0.8 se proto entity modulů vytvoří znovu, **s novými ID
 a bez historie**, a ty původní se odeberou. Automatizace, dashboardy a skripty, které je
 používají, je potřeba přepsat na nové entity. Entity ostatních proměnných programu si ID
@@ -517,7 +518,7 @@ zůstanou a žádná entita nepřibude, nezmizí ani se nepřejmenuje:
 | `attach` | `find_commands` |
 | `used_by`, `by` u proměnné | `channel`, `linked_by` |
 | `program_name` u modulu | `var_prefix` |
-| `program_name` u vstupu nebo výstupu | `var` |
+| `program_name` u kanálu | `var` |
 | `access: never_write` v pravidle | `access: read_only` |
 | `as: switch`, `as: light` | `ha_type: switch`, `ha_type: light` |
 | `as: duration`, `as: time_of_day` | `ha_type: number`, `ha_type: time` |
@@ -544,8 +545,8 @@ z doby před aktualizací.
 ## Jazyky
 
 Obrazovky nastavení, volby, upozornění a názvy diagnostických senzorů jsou anglicky, česky
-a slovensky; Home Assistant použije jazyk z vašeho uživatelského profilu. Obecné názvy modulů,
-vstupů a výstupů („Relé 1“, „Relay 1“) se do konfiguračního souboru zapíšou jednou, v jazyce,
+a slovensky; Home Assistant použije jazyk z vašeho uživatelského profilu. Obecné názvy modulů
+a kanálů („Relé 1“, „Relay 1“) se do konfiguračního souboru zapíšou jednou, v jazyce,
 který má Home Assistant při prvním spuštění; pojmenování *podle modelu a kanálu* je zapíše znovu
 v aktuálním jazyce.
 

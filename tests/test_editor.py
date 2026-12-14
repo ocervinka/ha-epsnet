@@ -239,7 +239,7 @@ def test_what_cannot_be_is_refused():
         edited_text(text, [_edit("nothing-1", None, "name", "X")])
     with pytest.raises(EditError, match="cannot be changed here"):
         edited_text(text, [_edit("sa2-012m-1", "re2", "var", "X")])
-    with pytest.raises(EditError, match="`light` is not something this input or output can be"):
+    with pytest.raises(EditError, match="`light` is not something this channel can be"):
         edited_text(text, [_edit("wsb2-40-1", "temperature", "as", "light")])
     with pytest.raises(EditError, match="`contact` is not something"):
         edited_text(text, [_edit("da2-22m-1", "in1", "as", "contact")])
