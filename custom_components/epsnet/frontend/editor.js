@@ -176,6 +176,16 @@ const TEXTS = {
     dEntityType: "Entity type",
     dClass: "Device class",
     dUnit: "Unit",
+    dScale: "Scale",
+    dPrecision: "Decimal places",
+    dMin: "Minimum",
+    dMax: "Maximum",
+    dChoices: "Choices",
+    dNoValue: "Means no value",
+    dDevice: "Device",
+    dFast: "Fast reading",
+    dEncoding: "Text encoding",
+    dEndOfDay: "End of day as 24:00",
     dPlcVar: "PLC variable",
     dModule: "Module",
     dChannel: "Channel",
@@ -377,6 +387,16 @@ const TEXTS = {
     dEntityType: "Typ entity",
     dClass: "Třída zařízení",
     dUnit: "Jednotka",
+    dScale: "Měřítko",
+    dPrecision: "Desetinná místa",
+    dMin: "Minimum",
+    dMax: "Maximum",
+    dChoices: "Volby",
+    dNoValue: "Znamená „bez hodnoty“",
+    dDevice: "Zařízení",
+    dFast: "Rychlé čtení",
+    dEncoding: "Kódování textu",
+    dEndOfDay: "Konec dne jako 24:00",
     dPlcVar: "Proměnná PLC",
     dModule: "Modul",
     dChannel: "Kanál",
@@ -578,6 +598,16 @@ const TEXTS = {
     dEntityType: "Typ entity",
     dClass: "Trieda zariadenia",
     dUnit: "Jednotka",
+    dScale: "Mierka",
+    dPrecision: "Desatinné miesta",
+    dMin: "Minimum",
+    dMax: "Maximum",
+    dChoices: "Voľby",
+    dNoValue: "Znamená „bez hodnoty“",
+    dDevice: "Zariadenie",
+    dFast: "Rýchle čítanie",
+    dEncoding: "Kódovanie textu",
+    dEndOfDay: "Koniec dňa ako 24:00",
     dPlcVar: "Premenná PLC",
     dModule: "Modul",
     dChannel: "Kanál",
@@ -1842,6 +1872,29 @@ class EpsnetEditorPanel extends HTMLElement {
           fact("dUnit", entity.unit ? esc(entity.unit) : "–"),
         ]
       : [];
+    // what else the rules set for it: only what is set
+    const set = (entity && variable.settings) || {};
+    const lines = {
+      scale: ["dScale", (value) => esc(value)],
+      precision: ["dPrecision", (value) => esc(value)],
+      min: ["dMin", (value) => esc(value)],
+      max: ["dMax", (value) => esc(value)],
+      choices: [
+        "dChoices",
+        (value) =>
+          Object.entries(value)
+            .map(([number, text]) => `<div>${esc(number)}: ${esc(text)}</div>`)
+            .join(""),
+      ],
+      no_value: ["dNoValue", (value) => esc(value.join(", "))],
+      device: ["dDevice", (value) => esc(value)],
+      fast: ["dFast", () => esc(this._t("dYes"))],
+      text_encoding: ["dEncoding", (value) => code(value)],
+      end_of_day: ["dEndOfDay", () => esc(this._t("dYes"))],
+    };
+    for (const [key, [label, show]] of Object.entries(lines)) {
+      if (key in set) inHa.push(fact(label, show(set[key])));
+    }
     if (state) {
       const shown = this._hass.formatEntityState ? this._hass.formatEntityState(state) : state.state;
       inHa.push(fact("colValue", esc(shown)));

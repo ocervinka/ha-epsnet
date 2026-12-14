@@ -884,6 +884,8 @@ class _Builder:
                 self.specs.append(spec)
 
     def _variable_spec(self, variable: VariableConfig) -> EntitySpec | None:
+        # applied_settings() below tells the page which of the rules' settings
+        # this takes: keep the two in step
         data_type = variable.data_type
         if variable.access == "write_only":
             return None  # cannot be read: nothing to show
@@ -1031,3 +1033,32 @@ def build_file_catalog(config: ConfigFile, inventory: RuntimeInventory) -> Entit
         channels_named_by_map=sum(v.channel is not None for v in config.io)
         + len(config.linked),
     )
+
+
+def applied_settings(variable: VariableConfig, properties: dict[str, object]) -> dict[str, object]:
+    """Which of the rules' settings the entity of a program variable takes,
+    by the variable's type; the type of entity, class, unit and access apart."""
+    data_type = variable.data_type
+    kinds = KINDS_BY_DATA_TYPE.get(data_type, ())
+    if string_length(data_type) is not None:
+        keys: tuple[str, ...] = ("text_encoding",)
+    elif kinds:
+        wanted = _TIME_KINDS.get(str(properties.get("ha_type")))
+        keys = ("end_of_day",) if (wanted if wanted in kinds else kinds[0]) == TIME_OF_DAY else ()
+    elif data_type == "BOOL" or data_type not in _NUMBER_TYPES:
+        keys = ()
+    elif properties.get("choices") and data_type not in ("REAL", "LREAL"):
+        keys = ("choices",)
+    else:
+        keys = ("scale", "precision", "min", "max", "no_value")
+    found: dict[str, object] = {}
+    for key in (*keys, "device", "fast"):
+        value = properties.get(key)
+        if value is None or value is False or value == () or value == []:
+            continue
+        if key == "choices":
+            value = {str(number): text for number, text in dict(value).items()}
+        elif key == "no_value":
+            value = list(value)
+        found[key] = value
+    return found

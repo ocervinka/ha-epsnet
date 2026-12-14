@@ -278,7 +278,7 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     assert lamp_variable == {
         "name": "BalconyLamp", "list": "io", "register": "Y", "address": "Y 1.0",
         "type": "BOOL", "access": "read_only", "channel": "sa2-012m-1/re1", "linked_by": None,
-        "linked_as": None, "entity_id": "light.lamp", "entity": lamp_entity,
+        "linked_as": None, "entity_id": "light.lamp", "entity": lamp_entity, "settings": {},
         "rules": [{"match": "*lamp*", "sets": {"ha_type": "light"}}],
     }
     # a linked variable says what it is to its output; it has no entity of its own
@@ -289,6 +289,24 @@ def test_the_page_is_shown_what_each_input_and_output_can_be():
     assert party["entity_id"] is None and party["entity"] is None and party["rules"] == []
     temperature = next(c for c in wall["channels"] if c["key"] == "temperature")
     assert "events" not in temperature and "inverted" not in temperature
+    # what else the rules set for a variable's own entity: each from the last rule that sets
+    # it, and only what an entity of that type takes
+    rules = (
+        "  rules:\n"
+        "    - match: '*'\n      scale: 0.1\n      precision: 1\n      min: 5\n      no_value: [-40]\n"
+        "      device: Heating\n      fast: true\n      text_encoding: cp1250\n      end_of_day: true\n"
+        "    - match: 'Heating*'\n      max: 30\n      scale: 0.5\n"
+        "    - match: 'Pump*'\n      choices:\n        0: 'Off'\n        1: Auto\n"
+    )
+    assert text.count("  rules:\n") == 1
+    with_rules = editor_view(text.replace("  rules:\n", rules), _house().program_layout, {}, "cs")
+    settings = {row["name"]: row["settings"] for row in with_rules["variables"]}
+    assert settings["HeatingSetpoint"] == {
+        "scale": 0.5, "precision": 1, "min": 5, "max": 30, "no_value": [-40], "device": "Heating", "fast": True,
+    }
+    assert settings["PumpRunHours"] == {"choices": {"0": "Off", "1": "Auto"}, "device": "Heating", "fast": True}
+    # an input or output has its entity from its module, a linked variable has none
+    assert settings["HallTemperature"] == {} and settings["PartyMode"] == {}
     led = next(c for c in wall["channels"] if c["key"] == "green1")
     assert led["control_choices"] == ["commands", "direct", "never"]
     out = next(c for c in dimmer["channels"] if c["key"] == "out1")

@@ -378,6 +378,7 @@ def _variable_rows(
 ) -> list[dict[str, Any]]:
     """The file's variables as the page lists them, each with the list it is in."""
     from .catalog import PROGRAM_VARIABLE_KEY_PREFIX
+    from .file_catalog import applied_settings
 
     linked_as = _linked_as(config)
     rows = []
@@ -405,6 +406,12 @@ def _variable_rows(
                     "entity_id": entity_id,
                     # what that entity is in Home Assistant now
                     "entity": entity_facts.get(entity_id) if entity_id else None,
+                    # what else the rules set for an entity of the variable's own
+                    "settings": (
+                        applied_settings(variable, config.rule_properties(variable.name))
+                        if which in ("other", "custom")
+                        else {}
+                    ),
                     # the rules whose pattern takes this variable, in the file's order
                     "rules": [
                         {"match": rule.match, "sets": dict(rule.properties)}
