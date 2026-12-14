@@ -144,9 +144,9 @@ your confirmation.
 At the first start the integration writes one file per PLC into Home Assistant's config folder:
 `epsnet/<name of the PLC>.yaml` (Configure shows the exact path). It lists every module the PLC
 program uses, every channel of it (each input and output), and the program's variables. It is
-yours to edit,
-with any editor (the *File editor* or *Studio Code Server* add-on, or over Samba or SSH). Names and
-the most common settings can also be changed on a page in Home Assistant, see "The editor".
+yours to edit: on a page in Home Assistant, which has fields for names and the most common
+settings and an editor for the file's whole text (see "The editor"), or with any other editor
+(the *File editor* or *Studio Code Server* add-on, or over Samba or SSH).
 
 **A changed file does nothing until you apply it.** **Configure → Apply the config file** reads
 the file and checks it as a whole:
@@ -315,7 +315,7 @@ entity: they have no keys of their own in the file.
 
 ### The editor
 
-The sidebar has an **EPSNET** page for administrators. It has three tabs. **Overview**
+The sidebar has an **EPSNET** page for administrators. It has four tabs. **Overview**
 shows the PLC, its type and whether it is connected, where its variable names come from, how many
 modules and entities it has, where the config file is and what it holds. **Variables** lists the
 variables of the file to look things up in: search by name or address, filter by the list a
@@ -327,17 +327,23 @@ you get to its channel in the module and to its entity. Nothing is changed there
 each channel you can change its name, what it is shown as and whether its entity is
 enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
 how an output is switched and its command variables. Each row also shows its variable in the
-PLC program and its value now; clicking the value opens the entity.
+PLC program and its value now; clicking the value opens the entity. **File** is the file's whole
+text to edit, with its lines numbered: rules, the variable lists and everything else the other
+tabs have no fields for.
 
 **Save** shows what will change, as **Apply the config file** does, and after you confirm writes
-the changes into the file and applies it. Only the changed keys are written: your comments and
-the rest of the file stay as they are.
+the changes into the file and applies it. From **Modules** only the changed keys are written:
+your comments and the rest of the file stay as they are. From **File** the text is written as
+you typed it.
 
 - Changes you made in the file by hand and did not apply yet are applied along. The page says so
   before you save.
-- A file with errors is shown with its errors. Nothing can be changed on the page until the file
-  is corrected.
-- Rules, the variable lists and a module's type and address are changed in the file only.
+- A text with errors is not saved: the errors are listed with their lines, and a click on one
+  goes to its line.
+- A file that already has errors (changed elsewhere) is shown as text only, with its errors,
+  until it is corrected and saved.
+- Changes on **Modules** and in the text are saved separately: while one of them has unsaved
+  changes, the other cannot be edited.
 
 ### Controlling outputs
 

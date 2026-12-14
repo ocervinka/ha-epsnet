@@ -141,8 +141,9 @@ Adresu a porty změníte v nabídce integrace volbou pro změnu připojení (ang
 Při prvním spuštění zapíše integrace pro každé PLC jeden soubor do konfigurační složky Home
 Assistantu: `epsnet/<název PLC>.yaml` (přesnou cestu ukazuje **Nastavit**). Jsou v něm všechny
 moduly, které program PLC používá, všechny jejich kanály (vstupy a výstupy) a proměnné programu. Soubor
-je váš a upravíte ho v čemkoli (doplněk *File editor* nebo *Studio Code Server*, Samba, SSH). Názvy
-a nejběžnější nastavení jdou měnit i na stránce v Home Assistantu, viz „Editor“.
+je váš. Upravíte ho na stránce v Home Assistantu, která má pole pro názvy a nejběžnější
+nastavení a editor celého textu souboru (viz „Editor“), nebo v čemkoli jiném (doplněk
+*File editor* nebo *Studio Code Server*, Samba, SSH).
 
 **Změněný soubor nic nedělá, dokud ho nepoužijete.** **Nastavit → Použít konfigurační soubor**
 soubor přečte a zkontroluje ho celý:
@@ -310,7 +311,7 @@ vlastní klíče nemají.
 
 ### Editor
 
-V postranním panelu je stránka **EPSNET**, kterou vidí jen správci. Má tři záložky. **Přehled** ukazuje
+V postranním panelu je stránka **EPSNET**, kterou vidí jen správci. Má čtyři záložky. **Přehled** ukazuje
 PLC, jeho typ a jestli je připojené, odkud jsou názvy proměnných, kolik má modulů a entit, kde je
 konfigurační soubor a co obsahuje. **Proměnné** jsou seznam proměnných ze souboru k nahlédnutí:
 hledáte podle názvu nebo adresy, filtrujete podle seznamu, ve kterém proměnná je, a podle
@@ -324,14 +325,22 @@ U každého kanálu změníte název, jako co se zobrazuje a jestli je jeho enti
 výstupu a jeho povelové proměnné. V řádku je i jeho proměnná v programu PLC a aktuální
 hodnota; kliknutím na hodnotu otevřete entitu.
 
+**Soubor** je celý text souboru k úpravám, s číslovanými řádky: pravidla, seznamy proměnných
+a všechno ostatní, pro co ostatní záložky nemají pole.
+
 **Uložit** nejdřív ukáže, co se změní, stejně jako **Použít konfigurační soubor**, a po
-potvrzení změny zapíše do souboru a soubor použije. Zapisují se jen změněné klíče: vaše
-komentáře a zbytek souboru zůstanou beze změny.
+potvrzení změny zapíše do souboru a soubor použije. Ze záložky **Moduly** se zapisují jen
+změněné klíče: vaše komentáře a zbytek souboru zůstanou beze změny. Ze záložky **Soubor** se
+text zapíše tak, jak jste ho napsali.
 
 - Změny, které jste v souboru udělali ručně a ještě nepoužili, se použijí zároveň. Stránka na
   to před uložením upozorní.
-- Soubor s chybami se zobrazí i s chybami. Dokud ho neopravíte, nejde na stránce nic měnit.
-- Pravidla, seznamy proměnných a typ a adresa modulu se mění jen v souboru.
+- Text s chybami se neuloží: chyby se vypíšou s čísly řádků a kliknutím na chybu se dostanete
+  na její řádek.
+- Soubor, který už chyby obsahuje (změněný jinde), se zobrazí jen jako text i s chybami, dokud
+  ho neopravíte a neuložíte.
+- Změny na záložce **Moduly** a v textu se ukládají zvlášť: dokud jedno z nich má neuložené
+  změny, druhé nejde upravovat.
 
 ### Ovládání výstupů
 

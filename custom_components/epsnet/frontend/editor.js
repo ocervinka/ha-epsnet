@@ -84,8 +84,20 @@ const TEXTS = {
     discard: "Discard",
     unapplied:
       "The file has changes made outside this page that are not applied yet. Saving applies them too.",
+    tabFile: "File",
+    fileHint:
+      "The whole config file as text. Save checks it, shows what will change and applies it.",
+    fileLocked:
+      "The Modules tab has unsaved changes ({n}). Save or discard them first; until then the text cannot be edited.",
+    textUnsaved:
+      "The File tab has unsaved text. Save or discard it first; until then nothing can be changed here.",
+    textProblems: "This text cannot be saved. Click a line to go to it.",
+    caret: "Line {l}, column {c}",
+    savedOnly: "Saved. Nothing changes in Home Assistant.",
+    fileChangedText:
+      "The config file changed in the meantime. Your text is kept: Save writes it over those changes, Discard shows the file as it is now.",
     fileErrors:
-      "The config file has errors. Correct it and load it again; until then nothing can be changed here.",
+      "The config file has errors, so the other tabs cannot be shown. Correct them in the text below and save.",
     line: "line {n}",
     reload: "Load again",
     noFile:
@@ -295,8 +307,21 @@ const TEXTS = {
     discard: "Zahodit",
     unapplied:
       "Soubor obsahuje změny provedené mimo tuto stránku, které ještě nejsou použité. Uložením se použijí také.",
+    tabFile: "Soubor",
+    fileHint:
+      "Celý konfigurační soubor jako text. Uložení ho zkontroluje, ukáže, co se změní, a použije ho.",
+    fileLocked:
+      "Na záložce Moduly máte neuložené změny ({n}). Nejdřív je uložte nebo zahoďte; do té doby text nejde upravovat.",
+    textUnsaved:
+      "Na záložce Soubor je neuložený text. Nejdřív ho uložte nebo zahoďte; do té doby tu nejde nic měnit.",
+    textProblems:
+      "Tento text nejde uložit. Kliknutím na řádek se na něj dostanete.",
+    caret: "Řádek {l}, sloupec {c}",
+    savedOnly: "Uloženo. V Home Assistantu se nic nemění.",
+    fileChangedText:
+      "Konfigurační soubor se mezitím změnil. Váš text zůstal: Uložit jím ty změny přepíše, Zahodit ukáže soubor, jak vypadá teď.",
     fileErrors:
-      "Konfigurační soubor obsahuje chyby. Opravte ho a načtěte znovu; do té doby tu nejde nic měnit.",
+      "Konfigurační soubor obsahuje chyby, proto se ostatní záložky nezobrazují. Opravte je v textu níže a uložte.",
     line: "řádek {n}",
     reload: "Načíst znovu",
     noFile:
@@ -506,8 +531,21 @@ const TEXTS = {
     discard: "Zahodiť",
     unapplied:
       "Súbor obsahuje zmeny vykonané mimo tejto stránky, ktoré ešte nie sú použité. Uložením sa použijú tiež.",
+    tabFile: "Súbor",
+    fileHint:
+      "Celý konfiguračný súbor ako text. Uloženie ho skontroluje, ukáže, čo sa zmení, a použije ho.",
+    fileLocked:
+      "Na záložke Moduly máte neuložené zmeny ({n}). Najprv ich uložte alebo zahoďte; dovtedy sa text nedá upravovať.",
+    textUnsaved:
+      "Na záložke Súbor je neuložený text. Najprv ho uložte alebo zahoďte; dovtedy sa tu nedá nič meniť.",
+    textProblems:
+      "Tento text sa nedá uložiť. Kliknutím na riadok sa naň dostanete.",
+    caret: "Riadok {l}, stĺpec {c}",
+    savedOnly: "Uložené. V Home Assistante sa nič nemení.",
+    fileChangedText:
+      "Konfiguračný súbor sa medzitým zmenil. Váš text zostal: Uložiť ním tie zmeny prepíše, Zahodiť ukáže súbor, ako vyzerá teraz.",
     fileErrors:
-      "Konfiguračný súbor obsahuje chyby. Opravte ho a načítajte znova; dovtedy sa tu nedá nič meniť.",
+      "Konfiguračný súbor obsahuje chyby, preto sa ostatné záložky nezobrazujú. Opravte ich v texte nižšie a uložte.",
     line: "riadok {n}",
     reload: "Načítať znova",
     noFile:
@@ -664,6 +702,8 @@ const DOCK_BESIDE = 760;
 const PART_REACH = 2.5;
 // what was changed and not saved yet, by PLC: it outlives a visit to another page
 const DRAFTS = new Map();
+// the file's text as typed on the File tab and not saved yet, by PLC
+const TEXT_DRAFTS = new Map();
 
 const esc = (value) =>
   String(value ?? "").replace(
@@ -769,6 +809,23 @@ header .button.primary { box-shadow: 0 0 0 1px var(--app-header-background-color
 header .button.primary:disabled { box-shadow: none; }
 .button:disabled { opacity: .45; cursor: default; }
 main { flex: 1; min-height: 0; display: flex; }
+/* the file's text: fills the page, its line numbers beside it */
+main.file section { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: 12px var(--pad); }
+.filenote { color: var(--secondary-text-color); font-size: 13px; }
+.filenote.locked { color: var(--primary-text-color); padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, var(--card-background-color)); }
+.fileproblems[hidden] { display: none; }
+.fileproblems { flex: none; max-height: 30%; overflow-y: auto; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--error-color, #db4437) 14%, var(--card-background-color)); }
+.fileproblems ul { list-style: none; margin: 6px 0 0; padding: 0; font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 13px; }
+.fileproblems button { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 3px 0; cursor: pointer; }
+.fileproblems button b { text-decoration: underline; font-weight: 500; }
+.fileeditor { flex: 1; min-height: 0; display: flex; border: 1px solid var(--divider-color); border-radius: 8px; overflow: hidden; background: var(--card-background-color); }
+.fileeditor:focus-within { border-color: var(--primary-color); }
+.fileeditor .gutter, .fileeditor textarea { margin: 0; padding: 8px; font: 13px/18px var(--ha-font-family-code, ui-monospace, monospace); tab-size: 2; }
+.fileeditor .gutter { flex: none; min-width: 3ch; overflow: hidden; text-align: right; user-select: none; color: var(--secondary-text-color); background: var(--secondary-background-color); }
+.fileeditor textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; white-space: pre; overflow: auto; color: var(--primary-text-color); background: transparent; }
+.fileeditor textarea[readonly] { opacity: .65; }
+.fileeditor ha-code-editor { flex: 1; min-width: 0; --code-mirror-height: 100%; }
+.filecaret { flex: none; text-align: right; color: var(--secondary-text-color); font-size: 12px; }
 .banner {
   flex: none; padding: 10px 16px; display: flex; gap: 12px; align-items: flex-start;
   border-bottom: 1px solid var(--divider-color);
@@ -1167,6 +1224,11 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     this._edits = DRAFTS.get(this._entryId) || new Map();
     DRAFTS.set(this._entryId, this._edits);
+    this._textProblems = null;
+    // a typed text that is what the file says by now is none
+    if (TEXT_DRAFTS.get(this._entryId) === this._data?.text) TEXT_DRAFTS.delete(this._entryId);
+    // a file that cannot be read has only its text to show
+    if (this._data?.problems) this._tab = "file";
     // an edit that is what the file says by now is none
     for (const key of [...this._edits.keys()]) {
       const [module, channel, field] = JSON.parse(key);
@@ -1179,6 +1241,11 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     this._renderHeader();
     this._renderBody();
+  }
+
+  // The file's text typed on the File tab and not saved; undefined when there is none.
+  _textDraft() {
+    return this._data?.text === undefined ? undefined : TEXT_DRAFTS.get(this._entryId);
   }
 
   _module(id) {
@@ -1300,6 +1367,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const inModule = fromVariable || (this._narrow && this._tab === "modules" && this._view === "module");
     const entries = this._entries || [];
     const count = this._edits.size;
+    const typed = this._textDraft() !== undefined;
     const canEdit = Boolean(this._data?.modules);
     const label = count
       ? `${this._t("save")} (${count})`
@@ -1326,9 +1394,9 @@ class EpsnetEditorPanel extends HTMLElement {
           : ""
       }
       <span class="file" title="${esc(this._data?.file || "")}">${esc(this._data?.file || "")}</span>
-      <button class="button" data-action="discard" ${count && !this._busy ? "" : "disabled"}>${esc(this._t("discard"))}</button>
+      <button class="button" data-action="discard" ${(count || typed) && !this._busy ? "" : "disabled"}>${esc(this._t("discard"))}</button>
       <button class="button primary" data-action="save" ${
-        canEdit && !this._busy && (count || this._data?.unapplied) ? "" : "disabled"
+        !this._busy && (typed || (canEdit && (count || this._data?.unapplied))) ? "" : "disabled"
       }>${esc(label)}</button>`;
     this._renderTabs();
   }
@@ -1345,6 +1413,7 @@ class EpsnetEditorPanel extends HTMLElement {
       ["overview", this._t("overview")],
       ["modules", `${this._t("tabModules")} (${modules.length})`],
       ["variables", `${this._t("tabVariables")} (${this._data.variables.length})`],
+      ["file", this._t("tabFile")],
     ]
       .map(
         ([tab, label]) =>
@@ -1367,17 +1436,19 @@ class EpsnetEditorPanel extends HTMLElement {
       return;
     }
     if (data.problems) {
-      banners.innerHTML = `<div class="banner error"><div class="text">${esc(this._t("fileErrors"))}
-        <ul>${data.problems
-          .slice(0, 12)
-          .map((problem) => `<li>${esc(this._t("line", { n: problem.line }))}: ${esc(problem.message)}</li>`)
-          .join("")}${data.problems.length > 12 ? `<li>… (+${data.problems.length - 12})</li>` : ""}</ul></div>
+      banners.innerHTML = `<div class="banner error"><div class="text">${esc(this._t("fileErrors"))}</div>
         <button class="button" data-action="reload">${esc(this._t("reload"))}</button></div>`;
-      main.innerHTML = "";
+      this._renderFile();
       return;
     }
-    if (data.unapplied) {
+    if (this._tab === "modules" && this._textDraft() !== undefined) {
+      banners.innerHTML = `<div class="banner"><div class="text">${esc(this._t("textUnsaved"))}</div></div>`;
+    } else if (data.unapplied) {
       banners.innerHTML = `<div class="banner"><div class="text">${esc(this._t("unapplied"))}</div></div>`;
+    }
+    if (this._tab === "file") {
+      this._renderFile();
+      return;
     }
     root.querySelector("#bits").innerHTML = data.bits.map((name) => `<option value="${esc(name)}">`).join("");
     root.querySelector("#numbers").innerHTML = data.numbers
@@ -1400,8 +1471,182 @@ class EpsnetEditorPanel extends HTMLElement {
           placeholder="${esc(this._t("search"))}" value="${esc(this._filter)}"></div>
         <ul></ul>
       </nav><section></section>`;
+    // one kind of unsaved change at a time: a typed text first
+    main.querySelector("section").inert = this._textDraft() !== undefined;
     this._renderList();
     this._renderModule();
+  }
+
+  // -- the file's text -----------------------------------------------------
+
+  // Home Assistant's own code editor where the page has it, else a plain text box (``plain``).
+  _renderFile(plain = false) {
+    const main = this.shadowRoot.querySelector("main");
+    const locked = this._edits.size > 0;
+    const text = this._textDraft() ?? this._data.text;
+    const code = !plain && Boolean(customElements.get("ha-code-editor"));
+    main.className = "file";
+    main.innerHTML = `<section>
+      <div class="filenote ${locked ? "locked" : ""}">${esc(
+        locked ? this._t("fileLocked", { n: this._edits.size }) : this._t("fileHint")
+      )}</div>
+      <div class="fileproblems" hidden></div>
+      <div class="fileeditor">${
+        code
+          ? ""
+          : `<pre class="gutter" aria-hidden="true"></pre><textarea
+        spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off"
+        aria-label="${esc(this._data.file)}" ${locked ? "readonly" : ""}></textarea>`
+      }</div>
+      <div class="filecaret"></div></section>`;
+    this._renderFileProblems();
+    const typed = (value) => {
+      const was = this._textDraft() !== undefined;
+      if (value === this._data.text) TEXT_DRAFTS.delete(this._entryId);
+      else TEXT_DRAFTS.set(this._entryId, value);
+      if (was !== (this._textDraft() !== undefined)) this._renderHeader();
+    };
+    const saveKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return false;
+      event.preventDefault();
+      if (!this._busy && this._textDraft() !== undefined) this._save();
+      return true;
+    };
+    if (code) {
+      try {
+        const editor = document.createElement("ha-code-editor");
+        editor.mode = "yaml";
+        editor.hass = this._hass;
+        editor.readOnly = locked;
+        editor.autocompleteEntities = false;
+        editor.autocompleteIcons = false;
+        editor.value = text;
+        editor.addEventListener("value-changed", (event) => {
+          event.stopPropagation();
+          typed(event.detail.value);
+        });
+        editor.addEventListener("keydown", saveKey);
+        main.querySelector(".fileeditor").append(editor);
+      } catch (_err) {
+        this._renderFile(true);
+      }
+      return;
+    }
+    const area = main.querySelector("textarea");
+    const gutter = main.querySelector(".gutter");
+    area.value = text;
+    area.setSelectionRange(0, 0);
+    let lines = 0;
+    const number = () => {
+      const count = area.value.split("\n").length;
+      if (count === lines) return;
+      lines = count;
+      gutter.textContent = Array.from({ length: count }, (_, index) => index + 1).join("\n");
+    };
+    const caret = () => {
+      const before = area.value.slice(0, area.selectionStart).split("\n");
+      main.querySelector(".filecaret").textContent = this._t("caret", {
+        l: before.length,
+        c: before[before.length - 1].length + 1,
+      });
+    };
+    number();
+    caret();
+    area.addEventListener("scroll", () => {
+      gutter.scrollTop = area.scrollTop;
+    });
+    area.addEventListener("input", () => {
+      typed(area.value);
+      number();
+      caret();
+    });
+    for (const kind of ["keyup", "click", "focus"]) area.addEventListener(kind, caret);
+    area.addEventListener("keydown", (event) => {
+      if (saveKey(event)) return;
+      if (area.readOnly || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      let insert = null;
+      if (event.key === "Tab" && !event.shiftKey) {
+        insert = "  ";
+      } else if (event.key === "Enter") {
+        // a new line starts where its line does, as YAML wants it
+        const start = area.value.lastIndexOf("\n", area.selectionStart - 1) + 1;
+        insert = "\n" + area.value.slice(start, area.selectionStart).match(/^ */)[0];
+      }
+      if (insert === null) return;
+      event.preventDefault();
+      // as typed, so that undo takes it back; where that is not offered, put in place
+      if (!document.execCommand("insertText", false, insert)) {
+        area.setRangeText(insert, area.selectionStart, area.selectionEnd, "end");
+        area.dispatchEvent(new Event("input"));
+      }
+    });
+  }
+
+  // What is wrong with the file's text, above it: the last refused save, else the file's own errors.
+  _renderFileProblems() {
+    const holder = this.shadowRoot.querySelector(".fileproblems");
+    if (!holder) return;
+    const problems = this._textProblems || this._data.problems || [];
+    holder.hidden = !problems.length;
+    holder.innerHTML = `${this._textProblems ? esc(this._t("textProblems")) : ""}<ul>${problems
+      .map((problem) =>
+        problem.line
+          ? `<li><button data-line="${problem.line}"><b>${esc(this._t("line", { n: problem.line }))}</b>: ${esc(problem.message)}</button></li>`
+          : `<li>${esc(problem.message)}</li>`
+      )
+      .join("")}</ul>`;
+  }
+
+  // Shows a line of the file's text: selected and in sight.
+  _gotoLine(line) {
+    const editor = this.shadowRoot.querySelector(".fileeditor ha-code-editor");
+    if (editor) {
+      // the editor builds itself a moment after it is put on the page
+      const show = (tries) => {
+        const view = editor.codemirror;
+        if (!view) {
+          if (tries) setTimeout(() => show(tries - 1), 100);
+          return;
+        }
+        const at = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
+        const centred = view.constructor.scrollIntoView?.(at.from, { y: "center" });
+        view.dispatch({
+          selection: { anchor: at.from, head: at.to },
+          ...(centred ? { effects: centred } : { scrollIntoView: true }),
+        });
+        view.focus();
+      };
+      show(30);
+      return;
+    }
+    const area = this.shadowRoot.querySelector(".fileeditor textarea");
+    if (!area) return;
+    const lines = area.value.split("\n");
+    const index = Math.min(Math.max(line, 1), lines.length) - 1;
+    const start = lines.slice(0, index).reduce((sum, text) => sum + text.length + 1, 0);
+    area.focus();
+    area.setSelectionRange(start, start + lines[index].length);
+    area.scrollTop = Math.max(0, index * 18 - area.clientHeight / 3);
+  }
+
+  // What the server refused: of a typed text on the File tab with its lines, else in a dialog.
+  _refused(problems, request) {
+    if (!("text" in request)) {
+      this._showProblems(problems);
+      return;
+    }
+    this.shadowRoot.querySelector("dialog").close();
+    this._textProblems = problems;
+    // the text stays as it is where it is in sight: its place and what can be undone are kept
+    if (this._tab === "file" && this.shadowRoot.querySelector("main.file .fileproblems")) {
+      this._renderFileProblems();
+    } else {
+      this._tab = "file";
+      this._renderBody();
+    }
+    this._renderHeader();
+    const first = problems.find((problem) => problem.line);
+    if (first) this._gotoLine(first.line);
   }
 
   _matches(module) {
@@ -2218,6 +2463,11 @@ class EpsnetEditorPanel extends HTMLElement {
   }
 
   _onClick(event) {
+    const line = event.target.closest("[data-line]");
+    if (line) {
+      this._gotoLine(Number(line.dataset.line));
+      return;
+    }
     if (event.target.closest("[data-action=integration]")) {
       history.pushState(null, "", "/config/integrations/integration/epsnet");
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
@@ -2309,6 +2559,8 @@ class EpsnetEditorPanel extends HTMLElement {
       this._renderHeader();
     } else if (action === "discard") {
       this._edits.clear();
+      TEXT_DRAFTS.delete(this._entryId);
+      this._textProblems = null;
       this._renderHeader();
       this._renderBody();
     } else if (action === "save") {
@@ -2357,8 +2609,9 @@ class EpsnetEditorPanel extends HTMLElement {
   async _failed(err) {
     this.shadowRoot.querySelector("dialog").close();
     if (err.code === "file_changed") {
+      const typed = this._textDraft() !== undefined;
       await this._load();
-      this._toast(this._t("fileChanged"));
+      this._toast(this._t(typed && this._textDraft() !== undefined ? "fileChangedText" : "fileChanged"));
     } else {
       this._toast(err.message || String(err));
     }
@@ -2393,7 +2646,12 @@ class EpsnetEditorPanel extends HTMLElement {
       this._showProblems(own);
       return;
     }
-    const request = { entry_id: this._entryId, version: this._data.version, edits: this._editList() };
+    const text = this._textDraft();
+    const request = {
+      entry_id: this._entryId,
+      version: this._data.version,
+      ...(text === undefined ? { edits: this._editList() } : { text }),
+    };
     this._busy = true;
     this._renderHeader();
     let result;
@@ -2408,10 +2666,27 @@ class EpsnetEditorPanel extends HTMLElement {
     this._busy = false;
     this._renderHeader();
     if (result.problems) {
-      this._showProblems(result.problems);
+      this._refused(result.problems, request);
       return;
     }
     const plan = result.plan;
+    if (!plan && text !== undefined) {
+      // the text is what runs already: only the file is written
+      try {
+        result = await this._hass.callWS({ type: "epsnet/editor/save", ...request });
+      } catch (err) {
+        await this._failed(err);
+        return;
+      }
+      if (result.problems) {
+        this._refused(result.problems, request);
+        return;
+      }
+      TEXT_DRAFTS.delete(this._entryId);
+      await this._load();
+      this._toast(this._t("savedOnly"));
+      return;
+    }
     if (!plan) {
       // what is edited is what is applied already
       this._edits.clear();
@@ -2462,12 +2737,13 @@ class EpsnetEditorPanel extends HTMLElement {
       });
       this._busy = false;
       if (result.problems) {
-        this._showProblems(result.problems);
+        this._refused(result.problems, request);
         this._renderHeader();
         return;
       }
       dialog.close();
       this._edits.clear();
+      if ("text" in request) TEXT_DRAFTS.delete(this._entryId);
       await this._load();
       this._toast(this._t("applied"));
     } catch (err) {

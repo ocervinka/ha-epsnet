@@ -422,6 +422,63 @@ async def test_a_file_with_errors_is_shown_with_them(hass: HomeAssistant, hass_w
         await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_the_files_text_is_edited_on_the_page(hass: HomeAssistant, hass_ws_client) -> None:
+    with _patch_plc_with_a_program_layout():
+        entry = await _set_up(hass)
+        client = await hass_ws_client(hass)
+
+        async def call(kind: str, **more):
+            await client.send_json_auto_id({"type": f"epsnet/editor/{kind}", **more})
+            return await client.receive_json()
+
+        loaded = (await call("load", entry_id=entry.entry_id))["result"]
+        before = await _config_text(hass, entry)
+        assert loaded["text"] == before
+        target = {"entry_id": entry.entry_id, "version": loaded["version"]}
+
+        # a text the file's reader refuses comes back with its line, and nothing is written
+        broken = before.replace("        name: Relay 2\n", "        nme: Relay 2\n")
+        for kind in ("plan", "save"):
+            refused = (await call(kind, **target, text=broken))["result"]
+            assert refused["problems"][0]["line"] == broken.split("\n").index("        nme: Relay 2") + 1
+        assert await _config_text(hass, entry) == before
+
+        # a comment and a name: one entity is renamed, the comment stays in the file
+        changed = before.replace(
+            "        name: Relay 2\n", "        name: Pump  # the cellar\n"
+        ).replace("\n", "\r\n").rstrip()
+        plan = (await call("plan", **target, text=changed))["result"]["plan"]
+        assert (plan["changed"], plan["renamed"], plan["added"], plan["removed"]) == (1, 1, 0, 0)
+        assert await _config_text(hass, entry) == before
+        assert (await call("save", **target, text=changed))["result"] == {"applied": True}
+        await hass.async_block_till_done()
+        text = await _config_text(hass, entry)
+        assert "        name: Pump  # the cellar\n" in text and "\r" not in text
+        assert hass.states.get("switch.sa2_012m_2b3c_relay_2").name.endswith("Pump")
+
+        # a text written for the file as it was is refused for the file of now
+        assert (await call("save", **target, text=before))["error"]["code"] == "file_changed"
+        # the edits of fields and a whole text do not go together
+        both = await call("plan", **target, text=before, edits=[])
+        assert both["error"]["code"] == "invalid_format"
+
+        # a file that cannot be read is still shown as text, and a text that reads well repairs it
+        from pathlib import Path
+
+        from custom_components.epsnet.const import DOMAIN
+
+        path = Path(hass.data[DOMAIN][entry.entry_id].config_path)
+        path.write_text(text.replace("        name: Pump", "        nme: Pump"), encoding="utf-8")
+        bad = (await call("load", entry_id=entry.entry_id))["result"]
+        assert bad["problems"] and "nme: Pump" in bad["text"]
+        repaired = await call("save", entry_id=entry.entry_id, version=bad["version"], text=text)
+        assert repaired["result"] == {"applied": False}
+        assert await _config_text(hass, entry) == text
+        again = (await call("load", entry_id=entry.entry_id))["result"]
+        assert "problems" not in again and again["unapplied"] is False
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
 def _pictures() -> dict[str, str]:
     """The page's drawings of the module types: type -> its shapes."""
     script = Path(__file__).parent.parent / "custom_components/epsnet/frontend/editor.js"

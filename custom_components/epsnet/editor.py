@@ -526,6 +526,8 @@ async def _ws_load(hass: HomeAssistant, connection, msg) -> None:
     result: dict[str, Any] = {
         "file": runtime.config_path,
         "version": text_version(text),
+        # the file as it is, for the tab that edits its text; also when it cannot be read
+        "text": text,
         "unapplied": text != applied,
         **_overview(hass, entry, runtime),
     }
@@ -543,10 +545,11 @@ async def _ws_load(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], result)
 
 
+# what the page changed: edits of single fields, or the file's whole text
 _EDITS = {
     vol.Required("entry_id"): str,
     vol.Required("version"): str,
-    vol.Required("edits"): [
+    vol.Exclusive("edits", "change"): [
         {
             vol.Required("module"): str,
             vol.Optional("key"): vol.Any(str, None),
@@ -554,11 +557,25 @@ _EDITS = {
             vol.Optional("value"): object,
         }
     ],
+    vol.Exclusive("text", "change"): str,
 }
 
 
+def checked_text(text: str) -> str:
+    """A whole text for the file, read and checked; with the line ends files have.
+
+    Raises ConfigFileError when it has errors.
+    """
+    text = text.replace("\r\n", "\n")
+    if text and not text.endswith("\n"):
+        text += "\n"
+    load_config(text)
+    return text
+
+
 async def _async_edited(hass: HomeAssistant, connection, msg, entry, runtime) -> str | None:
-    """The file's text with the page's edits; None when an error was sent."""
+    """The file's text with the page's edits, or the text the page sent; None when an
+    error was sent."""
     read = await _async_file(hass, entry, runtime)
     if read is None:
         connection.send_error(msg["id"], "no_file", "This PLC has no config file yet")
@@ -569,7 +586,9 @@ async def _async_edited(hass: HomeAssistant, connection, msg, entry, runtime) ->
         )
         return None
     try:
-        return await hass.async_add_executor_job(edited_text, read[0], msg["edits"])
+        if "text" in msg:
+            return await hass.async_add_executor_job(checked_text, msg["text"])
+        return await hass.async_add_executor_job(edited_text, read[0], msg.get("edits", []))
     except EditError as err:
         connection.send_result(msg["id"], {"problems": [{"line": 0, "message": str(err)}]})
     except ConfigFileError as err:
