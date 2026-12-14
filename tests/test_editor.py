@@ -250,7 +250,7 @@ def test_what_cannot_be_is_refused():
 
 def test_the_page_is_shown_what_each_input_and_output_can_be():
     text = edited_text(_text(), [_edit("sa2-012m-1", "re2", "as", "light")])
-    lamp_entity = {"type": "light", "device_class": None, "unit": None, "disabled": False}
+    lamp_entity = {"name": "Lamp", "type": "light", "device_class": None, "unit": None, "disabled": False}
     view = editor_view(
         text, _house().program_layout, {"sa2-012m-1_re1": "light.lamp"}, "cs", {"light.lamp": lamp_entity}
     )

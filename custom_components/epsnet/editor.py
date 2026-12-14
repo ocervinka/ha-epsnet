@@ -259,6 +259,7 @@ def _entity_facts(hass: HomeAssistant, entry) -> dict[str, dict[str, Any]]:
     """What each entity is in Home Assistant now, by its entity ID."""
     return {
         item.entity_id: {
+            "name": item.name or item.original_name,
             "type": item.domain,
             "device_class": item.device_class or item.original_device_class,
             "unit": item.unit_of_measurement,

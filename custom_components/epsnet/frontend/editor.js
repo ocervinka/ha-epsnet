@@ -176,8 +176,16 @@ const TEXTS = {
     dEntityType: "Entity type",
     dClass: "Device class",
     dUnit: "Unit",
-    dEntity: "Entity",
-    vDisabled: "disabled",
+    dPlcVar: "PLC variable",
+    dModule: "Module",
+    dChannel: "Input or output",
+    vShowModule: "Show the module",
+    dEntity: "Entity ID",
+    dName: "Name",
+    dEnabled: "Enabled",
+    dYes: "yes",
+    dNo: "no",
+    backToVariable: "Back to the variable",
     vNoEntity: "No entity",
     dRules: "Rules that match it",
     vRulesNone: "No rule matches this variable.",
@@ -369,8 +377,16 @@ const TEXTS = {
     dEntityType: "Typ entity",
     dClass: "Třída zařízení",
     dUnit: "Jednotka",
-    dEntity: "Entita",
-    vDisabled: "zakázaná",
+    dPlcVar: "Proměnná PLC",
+    dModule: "Modul",
+    dChannel: "Vstup nebo výstup",
+    vShowModule: "Zobrazit modul",
+    dEntity: "ID entity",
+    dName: "Název",
+    dEnabled: "Povolená",
+    dYes: "ano",
+    dNo: "ne",
+    backToVariable: "Zpět na proměnnou",
     vNoEntity: "Nemá entitu",
     dRules: "Pravidla, která pro ni platí",
     vRulesNone: "Žádné pravidlo pro ni neplatí.",
@@ -562,8 +578,16 @@ const TEXTS = {
     dEntityType: "Typ entity",
     dClass: "Trieda zariadenia",
     dUnit: "Jednotka",
-    dEntity: "Entita",
-    vDisabled: "zakázaná",
+    dPlcVar: "Premenná PLC",
+    dModule: "Modul",
+    dChannel: "Vstup alebo výstup",
+    vShowModule: "Zobraziť modul",
+    dEntity: "ID entity",
+    dName: "Názov",
+    dEnabled: "Povolená",
+    dYes: "áno",
+    dNo: "nie",
+    backToVariable: "Späť na premennú",
     vNoEntity: "Nemá entitu",
     dRules: "Pravidlá, ktoré pre ňu platia",
     vRulesNone: "Žiadne pravidlo pre ňu neplatí.",
@@ -820,10 +844,12 @@ nav li.absent .name { color: var(--secondary-text-color); }
 .vname .open { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; max-width: 100%; }
 .vname .open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }
 .vname .tag { margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: var(--secondary-background-color); color: var(--secondary-text-color); white-space: nowrap; }
-dialog .vfacts { display: grid; grid-template-columns: 120px 1fr; gap: 6px 16px; margin: 0 0 4px; }
+dialog .vfacts { display: grid; grid-template-columns: 130px 1fr; gap: 6px 16px; margin: 0 0 4px; }
 dialog .vfacts dt { color: var(--secondary-text-color); }
 dialog .vfacts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 dialog .vfacts .sub { color: var(--secondary-text-color); font-size: 12px; display: block; }
+dialog .inline { display: block; border: 0; background: transparent; padding: 0; margin-top: 2px; cursor: pointer; text-align: left; color: var(--primary-color); font: inherit; }
+dialog .inline:hover { text-decoration: underline; }
 dialog h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 500; }
 dialog .vrules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 dialog .vrules pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--secondary-background-color); font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1192,6 +1218,7 @@ class EpsnetEditorPanel extends HTMLElement {
     root.querySelector("header").addEventListener("change", (event) => {
       if (event.target.matches("select.plc")) {
         this._entryId = event.target.value;
+        this._from = null;
         this._selected = null;
         this._load();
       }
@@ -1202,6 +1229,7 @@ class EpsnetEditorPanel extends HTMLElement {
     root.querySelector(".tabs").addEventListener("click", (event) => {
       const tab = event.target.closest("[data-tab]")?.dataset.tab;
       if (!tab || tab === this._tab) return;
+      this._from = null;
       this._tab = tab;
       this._view = "list";
       this._renderHeader();
@@ -1236,7 +1264,8 @@ class EpsnetEditorPanel extends HTMLElement {
   _renderHeader() {
     const header = this.shadowRoot.querySelector("header");
     if (!header) return;
-    const inModule = this._narrow && this._tab === "modules" && this._view === "module";
+    const fromVariable = this._tab === "modules" && this._view === "module" && this._from;
+    const inModule = fromVariable || (this._narrow && this._tab === "modules" && this._view === "module");
     const entries = this._entries || [];
     const count = this._edits.size;
     const canEdit = Boolean(this._data?.modules);
@@ -1248,7 +1277,7 @@ class EpsnetEditorPanel extends HTMLElement {
     header.innerHTML = `
       ${
         inModule
-          ? `<button class="icon-button" data-action="back" title="${esc(this._t("back"))}">${icon("back")}</button>`
+          ? `<button class="icon-button" data-action="back" title="${esc(this._t(fromVariable ? "backToVariable" : "back"))}">${icon("back")}</button>`
           : this._narrow
             ? `<button class="icon-button" data-action="menu" title="${esc(this._t("menu"))}">${icon("menu")}</button>`
             : ""
@@ -1769,6 +1798,7 @@ class EpsnetEditorPanel extends HTMLElement {
     const fact = (label, value) => `<dt>${esc(this._t(label))}</dt><dd>${value}</dd>`;
     const access = variable.access === "read_write" ? "" : ` · ${esc(this._t("vAccess_" + variable.access))}`;
     const facts = [
+      fact("dPlcVar", plcName(variable.name)),
       fact("colAddress", `${esc(variable.address)} · ${esc(variable.type)}${access}`),
       fact(
         "dList",
@@ -1777,6 +1807,7 @@ class EpsnetEditorPanel extends HTMLElement {
     ];
     let moduleId = null;
     let key = null;
+    const go = (what, text) => `<button class="inline" data-go="${what}">${esc(this._t(text))}</button>`;
     if (variable.channel) {
       [moduleId, key] = variable.channel.split("/");
       const module = this._module(moduleId);
@@ -1789,9 +1820,10 @@ class EpsnetEditorPanel extends HTMLElement {
       }
       if (variable.linked_by) how.push(this._t(variable.linked_by === "hand" ? "vByHand" : "vByPattern"));
       facts.push(
+        fact("dModule", `${esc(module?.name ?? moduleId)}${module ? go("module", "vShowModule") : ""}`),
         fact(
-          "colUsedBy",
-          `${esc(module?.name ?? moduleId)} · ${esc(channel?.label ?? key)}${
+          "dChannel",
+          `${esc(channel?.label ?? key)}${module ? go("channel", "vShowInModule") : ""}${
             how.length ? `<span class="sub">${esc(how.join(" · "))}</span>` : ""
           }`
         )
@@ -1799,9 +1831,12 @@ class EpsnetEditorPanel extends HTMLElement {
     }
     const entity = variable.entity;
     const state = variable.entity_id ? this._hass.states[variable.entity_id] : null;
+    const entityName = state?.attributes.friendly_name ?? entity?.name;
     const inHa = entity
       ? [
-          fact("dEntity", `${code(variable.entity_id)}${entity.disabled ? ` · ${esc(this._t("vDisabled"))}` : ""}`),
+          fact("dEntity", `${code(variable.entity_id)}${state ? go("entity", "showEntity") : ""}`),
+          fact("dName", entityName ? esc(entityName) : "–"),
+          fact("dEnabled", esc(this._t(entity.disabled ? "dNo" : "dYes"))),
           fact("dEntityType", code(entity.type)),
           fact("dClass", entity.device_class ? code(entity.device_class) : "–"),
           fact("dUnit", entity.unit ? esc(entity.unit) : "–"),
@@ -1825,33 +1860,26 @@ class EpsnetEditorPanel extends HTMLElement {
           variable.rules.length > 1 ? `<div class="note" style="margin-left:0">${esc(this._t("vRulesLater"))}</div>` : ""
         }`
       : `<div>${esc(this._t("vRulesNone"))}</div>`;
-    const actions = [];
-    if (moduleId && this._module(moduleId)) {
-      actions.push({
-        text: this._t("vShowInModule"),
-        run: (dialog) => {
-          dialog.close();
-          this._goto(moduleId, key);
-        },
-      });
-    }
-    if (state) {
-      actions.push({
-        text: this._t("showEntity"),
-        run: (dialog) => {
-          dialog.close();
-          this._moreInfo(variable.entity_id);
-        },
-      });
-    }
-    actions.push({ text: this._t("close"), primary: true, run: (dialog) => dialog.close() });
-    this._dialog(
-      variable.name,
+    const dialog = this._dialog(
+      this._t("colVar"),
       `<dl class="vfacts">${facts.join("")}</dl>
        <h3>${esc(this._t("dHa"))}</h3><dl class="vfacts">${inHa.join("")}</dl>
        <h3>${esc(this._t("dRules"))}</h3>${rules}`,
-      actions
+      [{ text: this._t("close"), primary: true, run: (shown) => shown.close() }]
     );
+    // not the scrolling text, which the browser would pick
+    dialog.querySelector(".actions button").focus();
+    const buttons = dialog.onclick;
+    dialog.onclick = (event) => {
+      const where = event.target.closest("[data-go]")?.dataset.go;
+      if (!where) return buttons(event);
+      dialog.close();
+      if (where === "entity") return this._moreInfo(variable.entity_id);
+      this._goto(moduleId, where === "channel" ? key : null);
+      // the way back leads to this variable
+      this._from = variable.name;
+      this._renderHeader();
+    };
   }
 
   // The module's page with one input or output marked and in sight.
@@ -2181,6 +2209,7 @@ class EpsnetEditorPanel extends HTMLElement {
     if (picked) this._mark(picked.channel.key);
     const item = event.target.closest("nav li[data-module]");
     if (item) {
+      this._from = null;
       this._selected = item.dataset.module;
       this._view = "module";
       this.shadowRoot.querySelector("main").className = this._view;
@@ -2209,6 +2238,15 @@ class EpsnetEditorPanel extends HTMLElement {
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (action === "menu") {
       this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+    } else if (action === "back" && this._from) {
+      const name = this._from;
+      this._from = null;
+      this._tab = "variables";
+      this._view = "list";
+      this._renderHeader();
+      this._renderBody();
+      this.shadowRoot.querySelector(`.vrow[data-var="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "center" });
+      this._showVariable(name);
     } else if (action === "back") {
       this._view = "list";
       this.shadowRoot.querySelector("main").className = this._view;
