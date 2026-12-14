@@ -851,6 +851,7 @@ dialog .vfacts .sub { color: var(--secondary-text-color); font-size: 12px; displ
 dialog .inline { display: block; border: 0; background: transparent; padding: 0; margin-top: 2px; cursor: pointer; text-align: left; color: var(--primary-color); font: inherit; }
 dialog .inline:hover { text-decoration: underline; }
 dialog h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 500; }
+dialog .body:first-child { padding-top: 20px; max-height: 72vh; }
 dialog .body > h3:first-child { margin-top: 0; }
 dialog .vrules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 dialog .vrules pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--secondary-background-color); font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1859,8 +1860,9 @@ class EpsnetEditorPanel extends HTMLElement {
           variable.rules.length > 1 ? `<div class="note" style="margin-left:0">${esc(this._t("vRulesLater"))}</div>` : ""
         }`
       : `<div>${esc(this._t("vRulesNone"))}</div>`;
+    // no title: the first part's heading says what this is
     const dialog = this._dialog(
-      this._t("colVar"),
+      "",
       `<h3>${esc(this._t("dPlcVar"))}</h3><dl class="vfacts">${facts.join("")}</dl>
        <h3>${esc(this._t("dHa"))}</h3>${
          inHa.length ? `<dl class="vfacts">${inHa.join("")}</dl>` : `<div>${esc(this._t("vNoEntity"))}</div>`
@@ -2269,7 +2271,7 @@ class EpsnetEditorPanel extends HTMLElement {
 
   _dialog(title, body, actions) {
     const dialog = this.shadowRoot.querySelector("dialog");
-    dialog.innerHTML = `<h2>${esc(title)}</h2><div class="body">${body}</div>
+    dialog.innerHTML = `${title ? `<h2>${esc(title)}</h2>` : ""}<div class="body">${body}</div>
       <div class="actions">${actions
         .map(
           (action, index) =>
