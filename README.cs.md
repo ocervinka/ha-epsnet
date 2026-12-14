@@ -312,7 +312,7 @@ konfigurační soubor a co obsahuje. **Proměnné** jsou seznam proměnných ze 
 hledáte podle názvu nebo adresy, filtrujete podle seznamu, ve kterém proměnná je, a podle
 registru, a vidíte modul, ke kterému patří, a její hodnotu. Kliknutí na proměnnou ukáže zbytek:
 jako co je navázaná, jakou má entitu v Home Assistantu, její typ, třídu zařízení a jednotku,
-a pravidla, která pro ni platí. Nic se tam nemění. **Moduly** jsou
+a pravidla, která pro ni platí. Odtud se dostanete na její vstup nebo výstup v modulu a na její entitu. Nic se tam nemění. **Moduly** jsou
 seznam modulů ze souboru.
 U každého vstupu a výstupu změníte název, jako co se zobrazuje a jestli je jeho entita povolená;
 šipka na konci řádku otevře zbytek: `inverted`, události stisků tlačítka, způsob ovládání

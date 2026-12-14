@@ -811,9 +811,10 @@ nav li.absent .name { color: var(--secondary-text-color); }
 .vrow .sub { color: var(--secondary-text-color); font-size: 12px; }
 .vowner { min-width: 0; display: grid; }
 .vaddr { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.link { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: var(--primary-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link:hover { text-decoration: underline; }
 .vrow { cursor: pointer; }
+.vrow .state { cursor: inherit; }
+.vrow .state:hover { color: inherit; text-decoration: none; }
+.vmodule { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vrow:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
 .vname { min-width: 0; }
 .vname .open { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; max-width: 100%; }
@@ -1730,7 +1731,7 @@ class EpsnetEditorPanel extends HTMLElement {
               const [moduleId, key] = variable.channel.split("/");
               const module = this._module(moduleId);
               const channel = module?.channels.find((item) => item.key === key);
-              owner = `<button class="link" data-goto="${esc(moduleId)}" data-channel="${esc(key)}">${esc(module?.name ?? moduleId)}</button>
+              owner = `<span class="vmodule">${esc(module?.name ?? moduleId)}</span>
                 <span class="sub">${esc(channel?.label ?? key)}${
                   variable.linked_by === "hand" ? " · " + esc(this._t("vByHand")) : ""
                 }</span>`;
@@ -1746,7 +1747,7 @@ class EpsnetEditorPanel extends HTMLElement {
               <div class="vowner">${owner}</div>
               ${
                 variable.entity_id
-                  ? `<button class="state" data-entity="${esc(variable.entity_id)}" title="${esc(this._t("showEntity"))}"></button>`
+                  ? `<span class="state" data-entity="${esc(variable.entity_id)}"></span>`
                   : "<span></span>"
               }
             </div>`;
@@ -2170,10 +2171,10 @@ class EpsnetEditorPanel extends HTMLElement {
       }
       return;
     }
-    const goto = event.target.closest("[data-goto]");
-    if (goto && this._module(goto.dataset.goto)) {
-      // from a variable: the input or output it belongs to is marked and in sight
-      this._goto(goto.dataset.goto, goto.dataset.channel);
+    // anywhere on a variable's row: its details, which have the way to its module and entity
+    const variable = event.target.closest(".vrow[data-var]");
+    if (variable) {
+      this._showVariable(variable.dataset.var);
       return;
     }
     const picked = this._rowOf(event.target);
@@ -2191,12 +2192,6 @@ class EpsnetEditorPanel extends HTMLElement {
     const state = event.target.closest(".state[data-entity]");
     if (state) {
       this._moreInfo(state.dataset.entity);
-      return;
-    }
-    // anywhere else on a variable's row: its details
-    const variable = event.target.closest(".vrow[data-var]");
-    if (variable) {
-      this._showVariable(variable.dataset.var);
       return;
     }
     const more = event.target.closest("[data-action=more]");

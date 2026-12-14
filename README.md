@@ -315,7 +315,7 @@ modules and entities it has, where the config file is and what it holds. **Varia
 variables of the file to look things up in: search by name or address, filter by the list a
 variable is in and by its register, and see the module it belongs to and its value. A click on a
 variable shows the rest: what it is linked as, the entity it has in Home Assistant with its type,
-device class and unit, and the rules that match it. Nothing is changed there. **Modules** lists the modules of the file. For
+device class and unit, and the rules that match it. From there you get to its input or output in the module and to its entity. Nothing is changed there. **Modules** lists the modules of the file. For
 each input and output you can change its name, what it is shown as and whether its entity is
 enabled; the arrow at the end of the row opens the rest: `inverted`, a button's press events,
 how an output is switched and its command variables. Each row also shows its variable in the
