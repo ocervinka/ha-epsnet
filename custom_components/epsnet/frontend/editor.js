@@ -164,15 +164,15 @@ const TEXTS = {
     vShown: "Showing {n} of {m}. Narrow it with the search or a filter.",
     vCustomTag: "custom",
     vDetails: "Show the details of the variable",
-    dList: "List in the file",
-    vListWhat_io: "The input or output of a module.",
-    vListWhat_linked: "Linked to an input or output; it has no entity of its own.",
-    vListWhat_other: "No module uses it. It has an entity of its own, disabled until you enable it.",
-    vListWhat_custom: "Described by hand in the file.",
+    dList: "Category",
+    vListWhat_io: "Channel of a module",
+    vListWhat_linked: "Linked to a channel",
+    vListWhat_other: "Not used by any module",
+    vListWhat_custom: "Described by hand",
     vAs_command: "Command: {what}",
     vAs_event: "Press counter: {what}",
     vByPattern: "found by a pattern",
-    dHa: "In Home Assistant",
+    dHa: "Home Assistant entity",
     dEntityType: "Entity type",
     dClass: "Device class",
     dUnit: "Unit",
@@ -365,15 +365,15 @@ const TEXTS = {
     vShown: "Zobrazeno {n} z {m}. Zužte výběr hledáním nebo filtrem.",
     vCustomTag: "vlastní",
     vDetails: "Zobrazit podrobnosti proměnné",
-    dList: "Seznam v souboru",
-    vListWhat_io: "Vstup nebo výstup modulu.",
-    vListWhat_linked: "Navázaná na vstup nebo výstup; vlastní entitu nemá.",
-    vListWhat_other: "Žádný modul ji nepoužívá. Má vlastní entitu, která je zakázaná, dokud ji nepovolíte.",
-    vListWhat_custom: "Popsaná ručně v souboru.",
+    dList: "Kategorie",
+    vListWhat_io: "Kanál modulu",
+    vListWhat_linked: "Navázaná na kanál",
+    vListWhat_other: "Žádný modul ji nepoužívá",
+    vListWhat_custom: "Popsaná ručně",
     vAs_command: "Povel: {what}",
     vAs_event: "Počítadlo stisků: {what}",
     vByPattern: "nalezeno podle vzoru",
-    dHa: "V Home Assistantu",
+    dHa: "Entita Home Assistantu",
     dEntityType: "Typ entity",
     dClass: "Třída zařízení",
     dUnit: "Jednotka",
@@ -566,15 +566,15 @@ const TEXTS = {
     vShown: "Zobrazených {n} z {m}. Zúžte výber hľadaním alebo filtrom.",
     vCustomTag: "vlastná",
     vDetails: "Zobraziť podrobnosti premennej",
-    dList: "Zoznam v súbore",
-    vListWhat_io: "Vstup alebo výstup modulu.",
-    vListWhat_linked: "Naviazaná na vstup alebo výstup; vlastnú entitu nemá.",
-    vListWhat_other: "Žiadny modul ju nepoužíva. Má vlastnú entitu, ktorá je zakázaná, kým ju nepovolíte.",
-    vListWhat_custom: "Popísaná ručne v súbore.",
+    dList: "Kategória",
+    vListWhat_io: "Kanál modulu",
+    vListWhat_linked: "Naviazaná na kanál",
+    vListWhat_other: "Žiadny modul ju nepoužíva",
+    vListWhat_custom: "Popísaná ručne",
     vAs_command: "Povel: {what}",
     vAs_event: "Počítadlo stlačení: {what}",
     vByPattern: "nájdené podľa vzoru",
-    dHa: "V Home Assistante",
+    dHa: "Entita Home Assistanta",
     dEntityType: "Typ entity",
     dClass: "Trieda zariadenia",
     dUnit: "Jednotka",
@@ -851,6 +851,7 @@ dialog .vfacts .sub { color: var(--secondary-text-color); font-size: 12px; displ
 dialog .inline { display: block; border: 0; background: transparent; padding: 0; margin-top: 2px; cursor: pointer; text-align: left; color: var(--primary-color); font: inherit; }
 dialog .inline:hover { text-decoration: underline; }
 dialog h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 500; }
+dialog .body > h3:first-child { margin-top: 0; }
 dialog .vrules { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 dialog .vrules pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--secondary-background-color); font-family: var(--ha-font-family-code, ui-monospace, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 dialog .actions { flex-wrap: wrap; }
@@ -1798,12 +1799,10 @@ class EpsnetEditorPanel extends HTMLElement {
     const fact = (label, value) => `<dt>${esc(this._t(label))}</dt><dd>${value}</dd>`;
     const access = variable.access === "read_write" ? "" : ` · ${esc(this._t("vAccess_" + variable.access))}`;
     const facts = [
-      fact("dPlcVar", plcName(variable.name)),
-      fact("colAddress", `${esc(variable.address)} · ${esc(variable.type)}${access}`),
-      fact(
-        "dList",
-        `${code(variable.list)} <span class="sub">${esc(this._t("vListWhat_" + variable.list))}</span>`
-      ),
+      fact("dName", plcName(variable.name)),
+      fact("colAddress", esc(variable.address)),
+      fact("colType", `${esc(variable.type)}${access}`),
+      fact("dList", `${esc(this._t("vListWhat_" + variable.list))} · ${code(variable.list)}`),
     ];
     let moduleId = null;
     let key = null;
@@ -1834,14 +1833,14 @@ class EpsnetEditorPanel extends HTMLElement {
     const entityName = state?.attributes.friendly_name ?? entity?.name;
     const inHa = entity
       ? [
-          fact("dEntity", `${code(variable.entity_id)}${state ? go("entity", "showEntity") : ""}`),
           fact("dName", entityName ? esc(entityName) : "–"),
+          fact("dEntity", `${code(variable.entity_id)}${state ? go("entity", "showEntity") : ""}`),
           fact("dEnabled", esc(this._t(entity.disabled ? "dNo" : "dYes"))),
           fact("dEntityType", code(entity.type)),
           fact("dClass", entity.device_class ? code(entity.device_class) : "–"),
           fact("dUnit", entity.unit ? esc(entity.unit) : "–"),
         ]
-      : [fact("dEntity", esc(this._t("vNoEntity")))];
+      : [];
     if (state) {
       const shown = this._hass.formatEntityState ? this._hass.formatEntityState(state) : state.state;
       inHa.push(fact("colValue", esc(shown)));
@@ -1862,8 +1861,10 @@ class EpsnetEditorPanel extends HTMLElement {
       : `<div>${esc(this._t("vRulesNone"))}</div>`;
     const dialog = this._dialog(
       this._t("colVar"),
-      `<dl class="vfacts">${facts.join("")}</dl>
-       <h3>${esc(this._t("dHa"))}</h3><dl class="vfacts">${inHa.join("")}</dl>
+      `<h3>${esc(this._t("dPlcVar"))}</h3><dl class="vfacts">${facts.join("")}</dl>
+       <h3>${esc(this._t("dHa"))}</h3>${
+         inHa.length ? `<dl class="vfacts">${inHa.join("")}</dl>` : `<div>${esc(this._t("vNoEntity"))}</div>`
+       }
        <h3>${esc(this._t("dRules"))}</h3>${rules}`,
       [{ text: this._t("close"), primary: true, run: (shown) => shown.close() }]
     );
