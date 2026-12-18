@@ -436,7 +436,10 @@ async def async_setup_entry(hass, entry) -> bool:
     port = int(entry.data[CONF_PORT])
     local_port = int(entry.data.get(CONF_LOCAL_PORT, DEFAULT_LOCAL_PORT))
 
-    entries, map_source, _plc_ident = _resolve_entry_map(entry)
+    # an entry from before the names were stored reads them from a file
+    entries, map_source, _plc_ident = await hass.async_add_executor_job(
+        _resolve_entry_map, entry
+    )
     resolved_map_path: str | None = map_source if entries else None
 
     client = EpsnetUdpClient(host, port, local_port=local_port)
