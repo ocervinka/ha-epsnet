@@ -44,7 +44,7 @@
       },
       "upload": {
         "title": "Upload the .pub file",
-        "description": "Upload the `.pub` file that belongs to the program running in the PLC. A `.piz` or `.zip` that contains it works too.\n\nMosaic writes the file into the project folder when it compiles the program, provided Project manager → Sw → Export files → Assembler (.pub) is enabled.",
+        "description": "Upload the `.pub` file that belongs to the program running in the PLC.\n\nMosaic writes the file into the project folder when it compiles the program, provided Project manager → Sw → Export files → Assembler (.pub) is enabled.",
         "data": {
           "map_file": "Choose file"
         },
@@ -249,7 +249,7 @@
       },
       "reimport_file": {
         "title": "Load variable names from a file",
-        "description": "Upload the `.pub` file that belongs to the program running in the PLC now. A `.piz` or `.zip` that contains it works too. If the file cannot be used, the current names are kept.",
+        "description": "Upload the `.pub` file that belongs to the program running in the PLC now. If the file cannot be used, the current names are kept.",
         "data": {
           "map_file": "Choose file"
         },
@@ -449,7 +449,7 @@
           },
           "reimport_file": {
             "title": "Load variable names from a file",
-            "description": "Upload the `.pub` file that belongs to the program running in the PLC now. A `.piz` or `.zip` that contains it works too. If the file cannot be used, the current names are kept.",
+            "description": "Upload the `.pub` file that belongs to the program running in the PLC now. If the file cannot be used, the current names are kept.",
             "data": {
               "map_file": "Choose file"
             },

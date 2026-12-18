@@ -75,7 +75,7 @@ CONF_PLC = "plc"
 CONF_ADVANCED = "advanced"
 _MANUAL = "manual"
 
-_PUB_UPLOAD_ACCEPT = ".pub,.piz,.zip,text/plain"
+_PUB_UPLOAD_ACCEPT = ".pub,text/plain"
 _PROGRESS_POLL_SECONDS = 0.5
 # How long a finished read waits for the frontend to fetch the last text it was
 # told about, before the step ends (see ``ProgressSteps``).

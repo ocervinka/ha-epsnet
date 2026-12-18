@@ -94,5 +94,18 @@ def parse_pub_text(text: str) -> tuple[PubEntry, ...]:
 
 def load_pub_entries(path: str | Path) -> tuple[PubEntry, ...]:
     """Load and parse a `.pub` file from disk."""
-    file_path = Path(path).expanduser()
-    return parse_pub_text(file_path.read_text(encoding="utf-8"))
+    return parse_pub_text(decode_pub_bytes(Path(path).expanduser().read_bytes()))
+
+
+def decode_pub_bytes(data: bytes) -> str:
+    """The text of a `.pub` file: UTF-8, or else Windows-1250.
+
+    A file written on Windows can hold accented letters in that code page,
+    which is no valid UTF-8. A byte that is no letter there either becomes a
+    replacement character: a file that is no `.pub` at all then fails as text
+    that cannot be parsed.
+    """
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1250", errors="replace")

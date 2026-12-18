@@ -44,7 +44,7 @@
       },
       "upload": {
         "title": "Nahrát soubor .pub",
-        "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC. Můžete nahrát i archiv `.piz` nebo `.zip`, ve kterém je soubor uložený.\n\nMosaic soubor ukládá do složky projektu při každém překladu programu, pokud je v okně Manažer projektu → Sw → Exportní soubory zaškrtnutá volba Assembler (.pub).",
+        "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC.\n\nMosaic soubor ukládá do složky projektu při každém překladu programu, pokud je v okně Manažer projektu → Sw → Exportní soubory zaškrtnutá volba Assembler (.pub).",
         "data": {
           "map_file": "Vybrat soubor"
         },
@@ -249,7 +249,7 @@
       },
       "reimport_file": {
         "title": "Načíst názvy proměnných ze souboru",
-        "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC. Můžete nahrát i archiv `.piz` nebo `.zip`, ve kterém je soubor uložený. Pokud se soubor nedá použít, dosavadní názvy zůstanou.",
+        "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC. Pokud se soubor nedá použít, dosavadní názvy zůstanou.",
         "data": {
           "map_file": "Vybrat soubor"
         },
@@ -449,7 +449,7 @@
           },
           "reimport_file": {
             "title": "Načíst názvy proměnných ze souboru",
-            "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC. Můžete nahrát i archiv `.piz` nebo `.zip`, ve kterém je soubor uložený. Pokud se soubor nedá použít, dosavadní názvy zůstanou.",
+            "description": "Nahrajte soubor `.pub` k programu, který právě běží v PLC. Pokud se soubor nedá použít, dosavadní názvy zůstanou.",
             "data": {
               "map_file": "Vybrat soubor"
             },
