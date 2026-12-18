@@ -75,7 +75,28 @@ class EpsnetEntity(CoordinatorEntity):
         )
         if placed and self.coordinator.program_layout_stale:
             return False
+        # nor may a variable be written that the PLC's new program may have
+        # put elsewhere: the names are from the program before it
+        if self._writes_by_names and self.coordinator.names_outdated:
+            return False
         return super().available and self.spec.state_name in self.coordinator.data
+
+    @property
+    def _writes_by_names(self) -> bool:
+        """Whether a write goes to a variable found by its name.
+
+        Command variables and variables that are set are found in the variable
+        names; a press and a write into an output go to a place taken from the
+        program's layout, which is read again after every new program.
+        """
+        spec = self.spec
+        return bool(
+            spec.on_command_name
+            or spec.off_command_name
+            or spec.toggle_command_name
+            or spec.set_value_name
+            or (not spec.from_program and (spec.press_name or spec.direct_output))
+        )
 
     @property
     def _state_value(self) -> bool | float | int | str | None:

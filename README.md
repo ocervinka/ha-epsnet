@@ -113,12 +113,16 @@ A question is asked only when the PLC cannot answer it:
 
 The PLC's modules are always scanned live. The variable names are stored in the config entry and
 are not re-read on their own, because reading them takes the PLC's management connection. When
-the PLC gets a new program, a notice appears under **Settings → Repairs**: until the names are
-loaded again, values or switching can be wrong if the new program placed variables elsewhere in
-the PLC's memory. The notice offers to reload the names from the PLC (or to load the new `.pub`
-file, when the names came from a file or the PLC stores none), or to keep the current ones when
-the new program has exactly the same variables. Before the reloaded names are used, it shows
-what they change (entities added, removed, replaced) and waits for your confirmation.
+the PLC gets a new program, a notice appears under **Settings → Repairs**, because the new
+program may have placed variables elsewhere in the PLC's memory. Until you answer it, the
+entities that Home Assistant switches or sets through these variables are unavailable (lights
+and sockets with command variables, numbers, selects and other variables that can be set), so
+nothing is written to a wrong place; values shown can still be wrong. Ignoring the notice hides
+it and leaves those entities unavailable. The notice offers to reload the names from the PLC
+(or to load the new `.pub` file, when the names came from a file or the PLC stores none), or to
+keep the current ones when the new program has exactly the same variables. Before the reloaded
+names are used, it shows what they change (entities added, removed, replaced) and waits for
+your confirmation.
 
 **Configure** on the integration offers:
 

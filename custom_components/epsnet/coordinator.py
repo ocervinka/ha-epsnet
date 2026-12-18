@@ -13,6 +13,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .client import EpsnetClient
+from .const import CONF_MAP
 from .epsnet_udp import EpsnetError
 from typing import TYPE_CHECKING
 
@@ -127,6 +128,35 @@ class EpsnetDataCoordinator(
         # True while a changed PLC program has not been re-read: values placed by
         # the old program layout may be wrong, so those entities are unavailable.
         self.program_layout_stale = False
+        # The checksum of the program the PLC runs, as last read (program_watch).
+        self.plc_program_checksum: int | None = None
+
+    @property
+    def names_outdated(self) -> bool:
+        """The variable names were loaded for another program than the PLC runs.
+
+        A variable may lie elsewhere in the PLC's memory now, so nothing is
+        written through the names until they are loaded again or the user
+        confirms that they still fit (the Repairs notice, ``repairs.py``).
+        """
+        entry = self.config_entry
+        if entry is None or self.plc_program_checksum is None:
+            return False
+        names = entry.data.get(CONF_MAP) or {}
+        loaded_for = names.get("program_checksum")
+        return (
+            bool(names.get("entries"))
+            and loaded_for is not None
+            and loaded_for != self.plc_program_checksum
+        )
+
+    @callback
+    def program_seen(self, checksum: int) -> None:
+        """Take the checksum of the program the PLC runs now."""
+        before = self.names_outdated
+        self.plc_program_checksum = checksum
+        if self.names_outdated != before:
+            self.async_update_listeners()
 
     @callback
     def add_state_name(self, state_name: str) -> None:

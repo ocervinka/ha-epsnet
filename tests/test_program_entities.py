@@ -395,6 +395,9 @@ async def test_watcher_settles_reloads_or_reports(monkeypatch):
         def async_update_listeners(self):
             pass
 
+        def program_seen(self, checksum):
+            pass
+
     async def no_sleep(_):
         return None
 

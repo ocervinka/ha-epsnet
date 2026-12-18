@@ -111,9 +111,12 @@ Na další věci se nastavení ptá jen tehdy, když je z PLC samo nezjistí:
 
 Názvy proměnných se uloží do konfigurace integrace a samy se znovu nenačítají, protože jejich
 čtení obsadí servisní spojení s PLC. Když PLC dostane nový program, objeví se upozornění
-v **Nastavení → Opravy**: dokud názvy nenačtete znovu, mohou být hodnoty i ovládání chybné,
-pokud nový program umístil proměnné v paměti PLC jinam. Upozornění nabídne načíst názvy znovu
-z PLC (nebo nahrát nový soubor `.pub`, pokud názvy pocházejí ze souboru nebo v PLC žádné nejsou),
+v **Nastavení → Opravy**, protože nový program mohl proměnné umístit v paměti PLC jinam. Dokud
+na něj neodpovíte, jsou entity, které Home Assistant přes tyto proměnné spíná nebo nastavuje,
+nedostupné (světla a zásuvky s povelovými proměnnými, čísla, výběry a další proměnné, které lze
+nastavit), aby se nic nezapsalo na špatné místo. Zobrazené hodnoty mohou být i tak chybné. Když
+upozornění ignorujete, skryje se a tyto entity zůstanou nedostupné. Upozornění nabídne načíst
+názvy znovu z PLC (nebo nahrát nový soubor `.pub`, pokud názvy pocházejí ze souboru nebo v PLC žádné nejsou),
 případně stávající názvy ponechat, když má nový program úplně stejné proměnné. Než se nově
 načtené názvy použijí, ukáže, co změní (kolik entit přibude, ubude a kolik se jich nahradí),
 a počká na potvrzení.

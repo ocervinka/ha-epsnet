@@ -11,8 +11,10 @@ by the program layout are unavailable.
 
 The variable names are a second matter. They are stored with the checksum of the
 program they were loaded for and are never re-read on their own (reading them
-takes the PLC's management session). When the PLC runs another program, a
-fixable Repairs notice offers to load them again (``repairs.py``).
+takes the PLC's management session). When the PLC runs another program, the
+entities that write through the names are unavailable (a variable may lie
+elsewhere in the PLC's memory now) and a fixable Repairs notice offers to load
+the names again or to keep them (``repairs.py``).
 """
 
 from __future__ import annotations
@@ -85,12 +87,19 @@ class ProgramWatcher:
         while True:
             value = await read_program_checksum(self.client)
             if value is not None:
+                # at once: nothing is written through names of another program
+                self.coordinator.program_seen(value)
                 if self.baseline is None:
                     self.baseline = value
                     # Also catches a program sent while Home Assistant was off.
                     self.check_names(value)
                 elif value != self.baseline:
-                    await self.handle_change()
+                    if self._fingerprint is None:
+                        # no layout was read from this PLC: only the names matter
+                        self.baseline = value
+                        self.check_names(value)
+                    else:
+                        await self.handle_change()
             await self._sleep(CHECK_INTERVAL)
 
     def check_names(self, checksum: int) -> None:
@@ -135,6 +144,8 @@ class ProgramWatcher:
         last, stable = None, 0.0
         while stable < STABLE_FOR:
             value = await read_program_checksum(self.client)
+            if value is not None:
+                self.coordinator.program_seen(value)
             if value is not None and value == last:
                 stable += STABLE_POLL
             else:

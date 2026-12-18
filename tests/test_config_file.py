@@ -1887,3 +1887,83 @@ def test_a_counter_a_button_uses_is_linked_to_it():
     assert "HALL_1_DOUBLE" not in {v.name for v in linked.other}
     assert link_used(linked) == linked
     assert load_config(update_text(text, linked)) == linked
+
+
+# -- names of another program: nothing is written through them ----------------
+
+def _states_by_key(hass: HomeAssistant, entry) -> dict[str, tuple[object, str]]:
+    """Every entity that has a state: (what it is made from, the state), by its key."""
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    found = {}
+    for spec in hass.data[DOMAIN][entry.entry_id].catalog.entities:
+        entity_id = registry.async_get_entity_id(
+            spec.platform, DOMAIN, f"{entry.entry_id}_{spec.key}"
+        )
+        state = hass.states.get(entity_id) if entity_id else None
+        if state is not None:
+            found[spec.key] = (spec, state.state)
+    return found
+
+
+def _unavailable(hass: HomeAssistant, entry) -> set[str]:
+    return {
+        key for key, (_, state) in _states_by_key(hass, entry).items() if state == "unavailable"
+    }
+
+
+async def test_nothing_is_written_through_names_of_another_program(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.epsnet.program_watch import ProgramWatcher, names_issue_id
+
+    checksum = AsyncMock(return_value=0x1111)
+    with _patch_plc_with_a_program_layout(COMMANDS), patch(
+        "custom_components.epsnet.program_watch.read_program_checksum", checksum
+    ):
+        entry = await _set_up(hass)
+        assert entry.data["map"]["program_checksum"] == 0x1111
+        runtime = hass.data[DOMAIN][entry.entry_id]
+        before = _states_by_key(hass, entry)
+        by_names = {
+            key for key, (spec, _) in before.items()
+            if spec.on_command_name or spec.off_command_name
+            or spec.toggle_command_name or spec.set_value_name
+        }
+        # relays and a dimmer output with command variables; and beside them
+        # inputs, and outputs that are written into directly
+        assert {before[key][0].platform for key in by_names} >= {"light", "switch"}
+        assert any(spec.direct_output for key, (spec, _) in before.items() if key not in by_names)
+        assert not _unavailable(hass, entry)
+
+        # a new program is sent: seen at the next read of its checksum
+        runtime.coordinator.program_seen(0x2222)
+        ProgramWatcher(
+            hass, entry, runtime.client, runtime.coordinator, runtime.catalog
+        ).check_names(0x2222)
+        await hass.async_block_till_done()
+        assert _unavailable(hass, entry) == by_names
+        issue_id = names_issue_id(entry.entry_id, 0x2222)
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+        # the same after a start of Home Assistant: read before anything is set up
+        checksum.return_value = 0x2222
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert _unavailable(hass, entry) == by_names
+
+        # the user says the names fit the new program too
+        manager = hass.data["repairs"]["flow_manager"]
+        result = await manager.async_init(DOMAIN, data={"issue_id": issue_id})
+        result = await manager.async_configure(result["flow_id"], {"next_step_id": "keep"})
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert entry.data["map"]["program_checksum"] == 0x2222
+        assert not _unavailable(hass, entry)
+
+        # the program before is sent again: the names are confirmed for the other one
+        hass.data[DOMAIN][entry.entry_id].coordinator.program_seen(0x1111)
+        await hass.async_block_till_done()
+        assert _unavailable(hass, entry) == by_names
+        await hass.config_entries.async_unload(entry.entry_id)

@@ -390,7 +390,7 @@
         "step": {
           "init": {
             "title": "V PLC je nový program",
-            "description": "Home Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- hodnoty aj ovládanie môžu byť chybné, ak nový program umiestnil premenné v pamäti PLC inde.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
+            "description": "Home Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- svetlá, zásuvky a nastavenia, ktoré Home Assistant ovláda cez tieto premenné, sú nedostupné, pretože nový program mohol premenné umiestniť v pamäti PLC inde;\n- zobrazené hodnoty môžu byť z rovnakého dôvodu chybné.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
             "menu_options": {
               "reimport_plc": "Načítať názvy znova z PLC",
               "reimport_file": "Načítať názvy z nového súboru .pub",
@@ -404,7 +404,7 @@
           },
           "init_plc_busy": {
             "title": "V PLC je nový program",
-            "description": "⚠️ PLC práve používa iný program. Zatvorte ho a skúste to znova.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- hodnoty aj ovládanie môžu byť chybné, ak nový program umiestnil premenné v pamäti PLC inde.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
+            "description": "⚠️ PLC práve používa iný program. Zatvorte ho a skúste to znova.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- svetlá, zásuvky a nastavenia, ktoré Home Assistant ovláda cez tieto premenné, sú nedostupné, pretože nový program mohol premenné umiestniť v pamäti PLC inde;\n- zobrazené hodnoty môžu byť z rovnakého dôvodu chybné.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
             "menu_options": {
               "reimport_plc": "Načítať názvy znova z PLC",
               "reimport_file": "Načítať názvy z nového súboru .pub",
@@ -418,7 +418,7 @@
           },
           "init_cannot_connect": {
             "title": "V PLC je nový program",
-            "description": "⚠️ PLC neodpovedá, názvy premenných sa preto nenačítali.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- hodnoty aj ovládanie môžu byť chybné, ak nový program umiestnil premenné v pamäti PLC inde.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
+            "description": "⚠️ PLC neodpovedá, názvy premenných sa preto nenačítali.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- svetlá, zásuvky a nastavenia, ktoré Home Assistant ovláda cez tieto premenné, sú nedostupné, pretože nový program mohol premenné umiestniť v pamäti PLC inde;\n- zobrazené hodnoty môžu byť z rovnakého dôvodu chybné.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
             "menu_options": {
               "reimport_plc": "Načítať názvy znova z PLC",
               "reimport_file": "Načítať názvy z nového súboru .pub",
@@ -432,7 +432,7 @@
           },
           "init_no_map": {
             "title": "V PLC je nový program",
-            "description": "⚠️ V PLC nie sú názvy premenných uložené, zostali preto tie doterajšie. Načítajte ich zo súboru .pub.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- hodnoty aj ovládanie môžu byť chybné, ak nový program umiestnil premenné v pamäti PLC inde.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
+            "description": "⚠️ V PLC nie sú názvy premenných uložené, zostali preto tie doterajšie. Načítajte ich zo súboru .pub.\n\nHome Assistant stále používa zoznam premenných z predchádzajúceho programu. Kým ho nenačítate znova:\n\n- chýbajú svetlá, zásuvky a snímače, ktoré ste pridali;\n- svetlá, zásuvky a nastavenia, ktoré Home Assistant ovláda cez tieto premenné, sú nedostupné, pretože nový program mohol premenné umiestniť v pamäti PLC inde;\n- zobrazené hodnoty môžu byť z rovnakého dôvodu chybné.\n\nEntity premenných, ktoré sa nezmenili, zostanú aj s históriou.",
             "menu_options": {
               "reimport_plc": "Načítať názvy znova z PLC",
               "reimport_file": "Načítať názvy z nového súboru .pub",

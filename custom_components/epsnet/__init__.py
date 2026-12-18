@@ -511,6 +511,15 @@ async def async_setup_entry(hass, entry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
     coordinator.start_fast_lane()
+    from .program_watch import ProgramWatcher, read_program_checksum
+
+    # before any entity can write: the names may be from the program before
+    # the one that was sent while Home Assistant was off
+    checksum = await read_program_checksum(client)
+    if checksum is not None:
+        coordinator.program_seen(checksum)
+    # the names were loaded again, or confirmed to fit the new program
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     _async_register_devices(hass, entry_id=entry.entry_id, catalog=catalog)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = EpsnetRuntimeData(
@@ -530,15 +539,18 @@ async def async_setup_entry(hass, entry) -> bool:
     from .editor import async_setup_editor
 
     await async_setup_editor(hass)
-    from .program_layout import layout_fingerprint
-    from .program_watch import ProgramWatcher
-
-    if layout_fingerprint(catalog.runtime_inventory.program_layout) is not None:
-        watcher = ProgramWatcher(hass, entry, client, coordinator, catalog)
-        entry.async_create_background_task(
-            hass, watcher.run(), name=f"{entry.title} - program watch"
-        )
+    watcher = ProgramWatcher(hass, entry, client, coordinator, catalog)
+    entry.async_create_background_task(
+        hass, watcher.run(), name=f"{entry.title} - program watch"
+    )
     return True
+
+
+async def _async_entry_updated(hass, entry) -> None:
+    """Let the entities see whether the names still fit the PLC's program."""
+    runtime = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if runtime is not None:
+        runtime.coordinator.async_update_listeners()
 
 
 # Repairs issues are keyed by entry; HA does not remove them with the entry.
