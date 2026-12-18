@@ -237,8 +237,8 @@ async def async_apply(hass, entry, plan: ApplyPlan, *, rename_entity_ids: bool) 
         # the plan put modules of the PLC into the file
         await async_write_file(hass, entry, plan.text)
     await async_save_applied(hass, entry, plan.text)
+    # the reload returns when the entry is set up again, its entities included
     await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
 
     by_key = {
         item.unique_id.removeprefix(prefix): item
