@@ -66,7 +66,7 @@ from .epsnet_udp import (
 )
 from .map_sources import SetupResult, freeze_setup, run_setup
 from .models import PubEntry
-from .program_watch import clear_names_issues
+from .program_watch import clear_names_issues, names_stored
 from .pubfile import PubFileParseError, load_pub_entries
 
 LOGGER = logging.getLogger(__name__)
@@ -771,6 +771,8 @@ def apply_reimport(hass, entry, result: SetupResult, *, notify: bool) -> NamesCh
     clear_names_issues(hass, entry.entry_id)
     if changed:
         hass.config_entries.async_schedule_reload(entry.entry_id)
+    else:
+        names_stored(hass, entry.entry_id)
     return NamesChange(
         changed=changed,
         variables=len(new_places),

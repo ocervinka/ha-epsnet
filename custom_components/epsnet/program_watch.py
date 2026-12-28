@@ -58,6 +58,16 @@ def clear_names_issues(hass, entry_id: str, *, keep: str | None = None) -> None:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
+def names_stored(hass, entry_id: str) -> None:
+    """The entry's names were loaded again or confirmed for the PLC's program.
+
+    The running entities look again at whether they may write through them.
+    """
+    runtime = (hass.data.get(DOMAIN) or {}).get(entry_id)
+    if runtime is not None:
+        runtime.coordinator.async_update_listeners()
+
+
 async def read_program_checksum(client) -> int | None:
     """S 70 (DWORD) holds the program checksum on the PLCs tested so far."""
     try:

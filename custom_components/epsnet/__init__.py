@@ -518,8 +518,6 @@ async def async_setup_entry(hass, entry) -> bool:
     checksum = await read_program_checksum(client)
     if checksum is not None:
         coordinator.program_seen(checksum)
-    # the names were loaded again, or confirmed to fit the new program
-    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     _async_register_devices(hass, entry_id=entry.entry_id, catalog=catalog)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = EpsnetRuntimeData(
@@ -544,13 +542,6 @@ async def async_setup_entry(hass, entry) -> bool:
         hass, watcher.run(), name=f"{entry.title} - program watch"
     )
     return True
-
-
-async def _async_entry_updated(hass, entry) -> None:
-    """Let the entities see whether the names still fit the PLC's program."""
-    runtime = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-    if runtime is not None:
-        runtime.coordinator.async_update_listeners()
 
 
 # Repairs issues are keyed by entry; HA does not remove them with the entry.

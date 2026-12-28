@@ -1963,7 +1963,28 @@ async def test_nothing_is_written_through_names_of_another_program(hass: HomeAss
         assert not _unavailable(hass, entry)
 
         # the program before is sent again: the names are confirmed for the other one
-        hass.data[DOMAIN][entry.entry_id].coordinator.program_seen(0x1111)
+        runtime = hass.data[DOMAIN][entry.entry_id]
+        runtime.coordinator.program_seen(0x1111)
         await hass.async_block_till_done()
         assert _unavailable(hass, entry) == by_names
+
+        # the names are loaded again and are the same: the entry is left
+        # running, and its entities may write again
+        checksum.return_value = 0x1111
+        ProgramWatcher(
+            hass, entry, runtime.client, runtime.coordinator, runtime.catalog
+        ).check_names(0x1111)
+        result = await manager.async_init(
+            DOMAIN, data={"issue_id": names_issue_id(entry.entry_id, 0x1111)}
+        )
+        result = await manager.async_configure(
+            result["flow_id"], {"next_step_id": "reimport_plc"}
+        )
+        assert result["type"] == FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        result = await manager.async_configure(result["flow_id"])
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "done_unchanged")
+        assert hass.data[DOMAIN][entry.entry_id] is runtime
+        assert entry.data["map"]["program_checksum"] == 0x1111
+        assert not _unavailable(hass, entry)
         await hass.config_entries.async_unload(entry.entry_id)

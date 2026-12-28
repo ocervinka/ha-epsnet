@@ -1484,6 +1484,35 @@ async def test_names_stored_before_take_the_current_program(hass: HomeAssistant)
         assert entry.data["map"]["program_checksum"] == 0x2222
 
 
+async def test_reconfigure_changes_the_connection_and_loads_the_entry_again(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    with _patch_client(AsyncMock()):
+        entry = (await _run_discover_flow(hass))["result"]
+        await hass.async_block_till_done()
+        before = hass.data[DOMAIN][entry.entry_id]
+        # Home Assistant loads an entry again after Reconfigure only when the
+        # entry has no update listener of its own
+        assert entry.update_listeners == []
+
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "reconfigure")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "127.0.0.2", "port": 61682, "local_port": 61683}
+        )
+        assert (result["type"], result["reason"]) == (
+            FlowResultType.ABORT, "reconfigure_successful",
+        )
+        await hass.async_block_till_done()
+
+        assert (entry.data["host"], entry.data["local_port"]) == ("127.0.0.2", 61683)
+        assert entry.state is ConfigEntryState.LOADED
+        assert hass.data[DOMAIN][entry.entry_id] is not before
+        assert "update listener" not in caplog.text
+
+
 async def test_keeping_the_names_from_the_notice(hass: HomeAssistant) -> None:
     with _patch_client(AsyncMock()), patch(_CHECKSUM, AsyncMock(return_value=0x1111)):
         entry = (await _run_discover_flow(hass))["result"]

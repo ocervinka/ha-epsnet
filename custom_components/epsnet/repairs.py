@@ -19,6 +19,7 @@ import voluptuous as vol
 
 from .config_flow import NamesChange, ReimportSteps, apply_reimport
 from .const import CONF_MAP, DOMAIN
+from .program_watch import names_stored
 
 
 class NamesOutdatedRepairFlow(ReimportSteps, RepairsFlow):
@@ -90,6 +91,7 @@ class NamesOutdatedRepairFlow(ReimportSteps, RepairsFlow):
                 },
             },
         )
+        names_stored(self.hass, entry.entry_id)
         return self.async_create_entry(data={})
 
     async def async_step_reimport_done(
