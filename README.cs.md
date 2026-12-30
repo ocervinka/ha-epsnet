@@ -63,16 +63,14 @@ v upozornění v **Opravách**, takže víte, co chybí.
 
 ### Marketplace (Home Assistant 2026.11 a novější)
 
-1. **Nastavení → Marketplace → Add from link** (přidat z odkazu), zadejte `ocervinka/ha-epsnet`
-   a potvrďte.
-2. Nainstalujte **Teco Foxtrot / iNELS 2 (EPSNET)**.
+1. **Nastavení → Marketplace**, vyhledejte *EPSNET* (nebo *Teco*, *Foxtrot*, *iNELS*).
+2. Otevřete **Teco Foxtrot / iNELS 2 (EPSNET)** a nainstalujte ji.
 3. Restartujte Home Assistant.
 
 ### HACS (Home Assistant starší než 2026.11)
 
-1. V HACS přidejte `https://github.com/ocervinka/ha-epsnet` jako vlastní repozitář (custom
-   repository) s kategorií **Integration**.
-2. Nainstalujte **Teco Foxtrot / iNELS 2 (EPSNET)**.
+1. V HACS vyhledejte *EPSNET* (nebo *Teco*, *Foxtrot*, *iNELS*).
+2. Otevřete **Teco Foxtrot / iNELS 2 (EPSNET)** a stáhněte ji.
 3. Restartujte Home Assistant.
 
 ### Ručně

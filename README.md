@@ -64,15 +64,14 @@ Modules the integration doesn't know yet are not created as devices; they are li
 
 ### Marketplace (Home Assistant 2026.11 and later)
 
-1. **Settings → Marketplace → Add from link**, enter `ocervinka/ha-epsnet` and select **Add**.
-2. Install **Teco Foxtrot / iNELS 2 (EPSNET)**.
+1. **Settings → Marketplace**, search for *EPSNET* (or *Teco*, *Foxtrot*, *iNELS*).
+2. Open **Teco Foxtrot / iNELS 2 (EPSNET)** and install it.
 3. Restart Home Assistant.
 
 ### HACS (Home Assistant before 2026.11)
 
-1. Add `https://github.com/ocervinka/ha-epsnet` as a custom repository in HACS with category
-   **Integration**.
-2. Install **Teco Foxtrot / iNELS 2 (EPSNET)** from HACS.
+1. In HACS, search for *EPSNET* (or *Teco*, *Foxtrot*, *iNELS*).
+2. Open **Teco Foxtrot / iNELS 2 (EPSNET)** and download it.
 3. Restart Home Assistant.
 
 ### Manual
